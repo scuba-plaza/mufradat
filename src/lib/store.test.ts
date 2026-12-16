@@ -568,7 +568,7 @@ describe("what the last sync saw in Anki", () => {
     });
   });
 
-  it("is replaced as a whole by the next sync, and ignores what is not a card here", () => {
+  it("is replaced as a whole by the next sync, and ignores what is not a word in Mufradat", () => {
     const s = openStore(":memory:");
     const a = s.createNote(kitab);
     const b = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen" });

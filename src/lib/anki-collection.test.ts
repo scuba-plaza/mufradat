@@ -107,7 +107,7 @@ describe("reading the deck tree", () => {
 
   it("names the decks it found when there is no deck of the root's name", () => {
     expect(() => read(["Spanish"], [], [], ROOT)).toThrow(
-      'Anki has no deck named "Arabic MSA Core". The decks in the collection are Default and Spanish. Set deck_name in config.toml to the one to sync.',
+      'Anki has no deck named “Arabic MSA Core”. The decks in the collection are “Default” and “Spanish”. Set deck_name in config.toml to the deck you want to sync.',
     );
   });
 });

@@ -3,6 +3,7 @@ import { cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, LEECH_ORD,
 import { changedHere } from "@/lib/anki-time";
 import { FLAGS, flagOf, flagTitle, type AnkiEdit, type Note } from "@/lib/types";
 import { FlagGlyph } from "./AnkiMarks";
+import { ankiStatus } from "./anki-sentences";
 
 const CARD_NAMES = ["Recognition", "Production"];
 
@@ -53,18 +54,10 @@ function CardLine({ note, ord, onEdit }: { note: Note; ord: number; onEdit: OnEd
   );
 }
 
-function status(note: Note): string | null {
-  const anki = note.anki;
-  if (anki === null) return "Not synced yet. Choose Sync with Anki in the menu.";
-  if (anki.inDeck) return null;
-  if (anki.elsewhere.length > 0) return `In Anki, but outside the deck, in ${anki.elsewhere.join(", ")}.`;
-  return note.status === "approved" ? "Not in Anki. Export it to add it." : "Not in Anki. It is exported once it is approved.";
-}
-
 /** What the last sync saw of this card in Anki, and the flag, suspension and leech tag it should have there. */
 export default function AnkiPanel({ note, onEdit }: { note: Note; onEdit: OnEdit }) {
   const anki = note.anki;
-  const said = status(note);
+  const said = ankiStatus(anki, note.status === "approved");
   return (
     <section aria-label="In Anki" className="panel mx-auto mt-3 max-w-2xl px-4 py-3 text-left text-sm min-[1024px]:mt-5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -82,7 +75,7 @@ export default function AnkiPanel({ note, onEdit }: { note: Note; onEdit: OnEdit
       {note.ankiEdits.some((e) => e.waiting) && (
         <p className="mt-2 text-quiet">The Mufradat add-on in Anki applies waiting changes after an import, or from Tools, Apply Mufradat changes.</p>
       )}
-      {anki?.inDeck && changedHere(note) && <p className="mt-2 text-warn">Changed here since Anki last had it. Export again to update it.</p>}
+      {anki?.inDeck && changedHere(note) && <p className="mt-2 text-warn">Changed in Mufradat since Anki last had it. Export again to update it.</p>}
     </section>
   );
 }

@@ -35,7 +35,10 @@ def _apply(quiet: bool) -> None:
         if report.problems:
             showInfo("Mufradat changes: " + " ".join(report.problems))
         elif report.applied or not quiet:
-            tooltip(f"Mufradat: applied {len(report.applied)} change(s), {len(report.waiting)} waiting.")
+            message = f"Mufradat: applied {len(report.applied)} of your changes."
+            if report.waiting:
+                message += f" Waiting for a card that Anki does not have yet: {len(report.waiting)}."
+            tooltip(message)
 
     CollectionOp(mw, op).success(done).run_in_background(initiator=_ours)
 

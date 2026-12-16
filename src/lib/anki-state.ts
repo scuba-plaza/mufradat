@@ -20,7 +20,7 @@ const editOf = (n: Seen, field: AnkiEditField, ord: number): AnkiEdit | undefine
 
 const observed = (n: Seen, ord: number) => (n.anki?.inDeck ? n.anki.cards.find((c) => c.ord === ord) : undefined);
 
-/** What a card has: what the edits made here say, else what Anki showed at the last sync. */
+/** What a card has: what the edits made in Mufradat say, else what Anki showed at the last sync. */
 export const effectiveFlag = (n: Seen, ord: number): number => editOf(n, "flag", ord)?.value ?? observed(n, ord)?.flag ?? 0;
 
 export const effectiveSuspended = (n: Seen, ord: number): boolean => {

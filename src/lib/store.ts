@@ -391,7 +391,7 @@ export function openStore(dir: string) {
     return row ? { root: row.root, syncedAt: row.synced_at } : null;
   }
 
-  /** Replaces everything seen in Anki by what this sync read. What is not a card here is ignored; returns how many notes matched. */
+  /** Replaces everything seen in Anki by what this sync read. What is not a word in Mufradat is ignored; returns how many notes matched. */
   function replaceAnkiSync(root: string, tree: Tree): number {
     const known = new Set((db.prepare("SELECT id FROM notes").all() as { id: string }[]).map((r) => r.id));
     const matched = new Set<string>();

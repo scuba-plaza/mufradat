@@ -2,7 +2,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { parseSubdeck } from "@/lib/subdeck";
 import { api, refusal } from "./api";
-import { plural, when } from "./format";
+import { exportSentences, subdeckHint } from "./anki-sentences";
+import { plural } from "./format";
 import Modal from "./Modal";
 import Spinner from "./Spinner";
 
@@ -13,19 +14,6 @@ interface Settings {
 }
 
 const LAST_SUBDECK = "mufradat.subdeck";
-
-/** What the export will do with each card, from what the last sync found of Anki. */
-function sentences(settings: Settings, target: string, count: number, known: number): string[] {
-  if (settings.syncedAt === null) {
-    return [`Anki has not been synced, so every card goes to ${target}. Anki keeps a card it already has where it is, and an empty deck may appear.`];
-  }
-  const fresh = count - known;
-  const lines: string[] = [];
-  if (fresh > 0) lines.push(`${fresh} ${plural(fresh, "card")} ${fresh === 1 ? "is" : "are"} new to Anki and ${fresh === 1 ? "goes" : "go"} to ${target}.`);
-  if (known > 0) lines.push(`${known} ${plural(known, "card")} ${known === 1 ? "is" : "are"} already in Anki and ${known === 1 ? "stays where it is" : "stay where they are"}.`);
-  lines.push(`Last synced ${when(settings.syncedAt)}.`);
-  return lines;
-}
 
 export default function ExportButton({ q, count, known }: { q: string; count: number; known: number }) {
   const [message, setMessage] = useState("");
@@ -109,7 +97,7 @@ export default function ExportButton({ q, count, known }: { q: string; count: nu
           <h2 id={`${id}-title`} className="text-xl font-semibold tracking-title">Export approved cards</h2>
           {settings && target !== null && (
             <div className="mt-2 space-y-1">
-              {sentences(settings, target, count, known).map((line) => <p key={line}>{line}</p>)}
+              {exportSentences(settings, target, count, known).map((line) => <p key={line}>{line}</p>)}
             </div>
           )}
           <label className="mt-4 block font-medium">
@@ -132,7 +120,7 @@ export default function ExportButton({ q, count, known }: { q: string; count: nu
             <p id={`${id}-hint`} role="alert" className="mt-1 break-words text-danger">{parsed.error}</p>
           ) : (
             <p id={`${id}-hint`} className="mt-1 text-quiet">
-              Inside {settings?.root ?? "the deck"}. Leave it blank to use the deck itself; write :: for a deeper level.
+              {subdeckHint(settings?.root ?? null)}
             </p>
           )}
           <div className="mt-6 flex justify-end gap-3">

@@ -170,7 +170,7 @@ describe("exporting through the API", () => {
       expect(fs.readdirSync(store.root, { recursive: true }).filter((file) => String(file).endsWith(".apkg"))).toEqual([]);
     });
 
-    it("puts every card in the root when no subdeck is named or it is blank, as before", async () => {
+    it("puts every card in the root when no subdeck is named or it is blank", async () => {
       const { store } = context();
       const ids = [card(store, 1, [], true), card(store, 2, [], true)].sort();
       for (const sub of [undefined, "", "   "]) {
@@ -198,7 +198,7 @@ describe("exporting through the API", () => {
       expect(await refused("Lec 3::")).toBe("A subdeck name cannot have an empty part between ::.");
       expect(await refused("Lec\u001f3")).toBe("A subdeck name cannot hold control characters.");
       expect(await refused("a".repeat(201))).toBe("A subdeck name is at most 200 characters.");
-      expect(await refused(`${ROOT}::Lec 3`)).toBe(`Leave ${ROOT} out of the subdeck: it is added for you.`);
+      expect(await refused(`${ROOT}::Lec 3`)).toBe(`Leave “${ROOT}” out of the subdeck name: it is added for you.`);
     });
 
     it("reads the subdeck before it looks for cards, so a bad name is named even when nothing is approved", async () => {

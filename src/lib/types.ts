@@ -59,13 +59,13 @@ export interface Note {
   tags: string[];
   /** What the last sync saw of the card in Anki: null before any sync. */
   anki: AnkiState | null;
-  /** Changes made here to the cards in Anki; they win over what the sync saw until Anki has taken them. */
+  /** Changes made in Mufradat to the word's Anki cards; they win over what the sync saw until Anki has taken them. */
   ankiEdits: AnkiEdit[];
 }
 
 export type AnkiEditField = "flag" | "suspended" | "leech";
 
-/** A flag (0 to 7), a suspension (0 or 1) or the leech tag (0 or 1) set here for an Anki card; ord is -1 for the leech, which belongs to the word. */
+/** A flag (0 to 7), a suspension (0 or 1) or the leech tag (0 or 1) set in Mufradat for an Anki card; ord is -1 for the leech, which belongs to the word. */
 export interface AnkiEdit {
   ord: number;
   field: AnkiEditField;
@@ -89,7 +89,7 @@ export type AnkiState =
   | { inDeck: false; elsewhere: string[] }
   | { inDeck: true; modified: number; leech: boolean; marked: boolean; cards: AnkiCard[] };
 
-/** One of Anki's seven flags. Six are reserved here for a kind of error each; `fix` is the word the search takes for it. */
+/** One of Anki's seven flags. Six are reserved in Mufradat for a kind of error each; `fix` is the word the search takes for it. */
 export interface Flag {
   number: number;
   colour: string;
@@ -152,9 +152,9 @@ export interface WordRow {
   status: WordStatus;
   edited: string | null;
   tags: string[];
-  /** What Anki will show once the changes made here have reached it. */
+  /** What Anki will show once the changes made in Mufradat have reached it. */
   anki: AnkiRow | null;
-  /** A change made here is waiting for Anki to take it. */
+  /** A change made in Mufradat is waiting for Anki to take it. */
   pending: boolean;
 }
 

@@ -272,7 +272,7 @@ describe("finding words by what Anki shows of their cards", () => {
     expect(ask("fix:any")).toEqual(["purple", "red and parked", "pink and leech", "two flags"]);
   });
 
-  it("finds suspended, leech, marked, changed here and missing from Anki", () => {
+  it("finds suspended, leech, marked, changed in Mufradat and missing from Anki", () => {
     expect(ask("anki:suspended")).toEqual(["red and parked"]);
     expect(ask("anki:leech")).toEqual(["pink and leech"]);
     expect(ask("anki:marked")).toEqual(["marked"]);

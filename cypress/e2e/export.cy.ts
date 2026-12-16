@@ -211,17 +211,17 @@ describe("the export icon", () => {
       cy.get(exportButton).click();
       cy.get(dialog).within(() => {
         cy.contains("h2", "Export approved cards");
-        cy.contains(`1 card is new to Anki and goes to ${ROOT}.`);
+        cy.contains(`1 card is new to Anki and goes to the Anki deck “${ROOT}”.`);
         cy.contains("1 card is already in Anki and stays where it is.");
         cy.get('datalist option[value="Lec 1"]').should("exist");
         cy.get("input").should("have.value", "");
         cy.get("input").type("Lec 3 :: Verbs");
-        cy.contains(`goes to ${ROOT}::Lec 3::Verbs.`);
+        cy.contains(`goes to the Anki deck “${ROOT}::Lec 3::Verbs”.`);
         cy.get("input").clear().type("Lec 3::");
         cy.get('[role="alert"]').should("contain", "A subdeck name cannot have an empty part between ::.");
         cy.contains("button", exportNow).should("be.disabled");
         cy.get("input").clear().type(`${ROOT}::Lec 3`);
-        cy.get('[role="alert"]').should("contain", `Leave ${ROOT} out of the subdeck: it is added for you.`);
+        cy.get('[role="alert"]').should("contain", `Leave “${ROOT}” out of the subdeck name: it is added for you.`);
         cy.get("input").clear().type("Lec 3");
       });
       cy.axe(dialog);
@@ -248,9 +248,9 @@ describe("the export icon", () => {
       cy.intercept("GET", "/api/anki", { body: { root: ROOT, syncedAt: null, subdecks: [] } });
       visit("/");
       cy.get(exportButton).click();
-      cy.get(dialog).should("contain", "Anki has not been synced, so every card goes to " + ROOT + ".");
+      cy.get(dialog).should("contain", "Mufradat has not synced with Anki yet, so every card goes to the Anki deck “" + ROOT + "”.");
       cy.get(dialog).find("input").type("Lec 3");
-      cy.get(dialog).should("contain", `every card goes to ${ROOT}::Lec 3.`);
+      cy.get(dialog).should("contain", `every card goes to the Anki deck “${ROOT}::Lec 3”.`);
     });
 
     it("closes with Escape or Cancel and asks for nothing", () => {

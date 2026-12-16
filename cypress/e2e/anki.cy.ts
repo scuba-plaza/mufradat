@@ -52,10 +52,11 @@ describe("Anki", () => {
   it("says in the menu dialog what Anki shows, and marks the cards it flags in the list, in search and on the card page", () => {
     fixture();
     sync();
-    cy.get(`${dialog} [role="status"]`).should("contain", "2 cards here are in Anki, 4 Anki cards.");
-    cy.get(`${dialog} [role="status"]`).should("contain", "Flagged: 1 Hint missing, 1 Audio wrong.");
-    cy.get(`${dialog} [role="status"]`).should("contain", "1 suspended, 1 leech, 1 marked.");
-    cy.get(`${dialog} [role="status"]`).should("contain", "1 changed here since Anki had it: export again to update.");
+    cy.get(dialog).should("contain", `Reads the Anki deck “${ROOT}” and its subdecks`);
+    cy.get(`${dialog} [role="status"]`).should("contain", "2 words are in Anki, as 4 Anki cards: each word has a Recognition card, and the commonest also a Production card.");
+    cy.get(`${dialog} [role="status"]`).should("contain", "Flagged Anki cards: 1 Hint missing, 1 Audio wrong.");
+    cy.get(`${dialog} [role="status"]`).should("contain", "1 Anki card suspended, 1 word with the leech tag, 1 word with the marked tag.");
+    cy.get(`${dialog} [role="status"]`).should("contain", "1 word changed in Mufradat since Anki had it: export again to update.");
     cy.axe(dialog);
     cy.colorScheme("dark");
     cy.axe(dialog);
@@ -92,7 +93,7 @@ describe("Anki", () => {
       cy.get('select[aria-label="Production flag"]').should("have.value", "1");
       cy.contains("li", "Production").should("contain", `${ROOT}::Lec 2`).find('input[type="checkbox"]').should("be.checked");
       cy.get('[aria-label="The word in Anki"]').should("contain", "Marked in Anki").find('input[type="checkbox"]').should("be.checked");
-      cy.contains("Changed here since Anki last had it");
+      cy.contains("Changed in Mufradat since Anki last had it");
     });
     cy.axe();
     cy.colorScheme("dark");

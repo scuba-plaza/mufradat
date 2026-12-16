@@ -40,7 +40,7 @@ describe("the subdeck an export puts new cards in", () => {
   });
 
   it("refuses a name that starts with the root, since the root is put in front for you, but not one that only looks like it", () => {
-    const refusal = { error: `Leave ${ROOT} out of the subdeck: it is added for you.` };
+    const refusal = { error: `Leave “${ROOT}” out of the subdeck name: it is added for you.` };
     expect(parse(ROOT)).toEqual(refusal);
     expect(parse(`${ROOT}::Lec 3`)).toEqual(refusal);
     expect(parse(`  ${ROOT.toLowerCase()} :: Lec 3`)).toEqual(refusal);
@@ -50,7 +50,7 @@ describe("the subdeck an export puts new cards in", () => {
 
   it("knows a root of its own that is itself nested", () => {
     expect(parse("Languages::Lec 3", "Languages::Arabic")).toEqual({ sub: "Languages::Lec 3" });
-    expect(parse("Languages::Arabic::Lec 3", "Languages::Arabic")).toEqual({ error: "Leave Languages::Arabic out of the subdeck: it is added for you." });
+    expect(parse("Languages::Arabic::Lec 3", "Languages::Arabic")).toEqual({ error: "Leave “Languages::Arabic” out of the subdeck name: it is added for you." });
   });
 });
 

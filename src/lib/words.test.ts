@@ -533,7 +533,7 @@ describe("the list after a sync with Anki", () => {
   });
 });
 
-describe("the list once the cards have been changed here for Anki", () => {
+describe("the list once the words have been changed in Mufradat for Anki", () => {
   const seen = (guid: string, ord: number, over: Partial<{ flag: number; suspended: boolean; leech: boolean }> = {}) =>
     ({ guid, ord, flag: 0, suspended: false, deck: "Arabic MSA Core", modified: 0, leech: false, marked: false, ...over });
   const found = (s: Store, text: string) => view(s, text).rows.map((r) => r.id);

@@ -18,7 +18,7 @@ export function parseSubdeck(raw: string, root: string): Subdeck {
   if (/\p{Cc}/u.test(sub)) return { error: "A subdeck name cannot hold control characters." };
   if ([...sub].length > MAX_LENGTH) return { error: `A subdeck name is at most ${MAX_LENGTH} characters.` };
   if (deckKey(sub) === deckKey(root) || deckKey(sub).startsWith(`${deckKey(root)}::`)) {
-    return { error: `Leave ${root} out of the subdeck: it is added for you.` };
+    return { error: `Leave “${root}” out of the subdeck name: it is added for you.` };
   }
   return { sub };
 }
@@ -34,3 +34,6 @@ export function subdecksOf(root: string, decks: readonly string[]): string[] {
   const subdecks = decks.filter((deck) => deckKey(deck).startsWith(inside)).map((deck) => deck.split("::").slice(depth).join("::"));
   return [...new Set(subdecks)].sort();
 }
+
+/** How a sentence names a deck of Anki: always as an Anki deck and always in quotes, so that a name like Arabic cannot be read as a word of the sentence. */
+export const ankiDeck = (name: string): string => `the Anki deck “${name}”`;

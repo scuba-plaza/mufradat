@@ -62,8 +62,9 @@ export function withCollection<T>(file: string, read: (db: Database.Database) =>
 const shown = (name: string) => name.replaceAll("\x1f", "::");
 
 function sentence(names: string[]): string {
-  if (names.length === 1) return `The only deck in the collection is ${names[0]}.`;
-  return `The decks in the collection are ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}.`;
+  const quoted = names.map((name) => `“${name}”`);
+  if (quoted.length === 1) return `The only deck in the collection is ${quoted[0]}.`;
+  return `The decks in the collection are ${quoted.slice(0, -1).join(", ")} and ${quoted[quoted.length - 1]}.`;
 }
 
 /**
@@ -78,7 +79,7 @@ export function readTree(db: Database.Database, root: string, known: ReadonlySet
   );
   if (inTree.size === 0) {
     const names = [...decks.values()].map(shown).sort();
-    throw new Error(`Anki has no deck named "${root}". ${sentence(names)} Set deck_name in config.toml to the one to sync.`);
+    throw new Error(`Anki has no deck named “${root}”. ${sentence(names)} Set deck_name in config.toml to the deck you want to sync.`);
   }
   const rows = db.prepare(CARDS).all() as
     { guid: string; modified: number; tags: string; ord: number; queue: number; flag: number; home: number }[];
