@@ -1,9 +1,15 @@
+import { changedHere } from "./anki-time";
 import { cardForRank, lookup, rankedWords, wiktionaryWords } from "./lexicon";
 import { wordStatus } from "./missing";
 import { parseQuery, type Query } from "./query/parse";
 import { runQuery } from "./query/run";
 import type { Store } from "./store";
-import { POS_VALUES, type NewNote, type Note, type POS, type WordRow } from "./types";
+import { POS_VALUES, type AnkiRow, type NewNote, type Note, type POS, type WordRow } from "./types";
+
+const ankiRow = (n: Note): AnkiRow | null =>
+  n.anki && (n.anki.inDeck
+    ? { inDeck: true, leech: n.anki.leech, marked: n.anki.marked, changed: changedHere(n), cards: n.anki.cards }
+    : { inDeck: false, elsewhere: n.anki.elsewhere });
 
 const fromCard = (n: Note): WordRow => ({
   id: n.id,
@@ -17,6 +23,7 @@ const fromCard = (n: Note): WordRow => ({
   status: wordStatus(n),
   edited: n.updatedAt,
   tags: n.tags,
+  anki: ankiRow(n),
 });
 
 const notStarted = (row: Pick<WordRow, "rank" | "lemma" | "english" | "pos" | "gender" | "root" | "verbForm">): WordRow => ({
@@ -25,6 +32,7 @@ const notStarted = (row: Pick<WordRow, "rank" | "lemma" | "english" | "pos" | "g
   status: "todo",
   edited: null,
   tags: [],
+  anki: null,
 });
 
 const entryKey = (lemma: string, pos: POS) => `${lemma}|${pos}`;

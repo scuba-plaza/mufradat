@@ -4,6 +4,7 @@ import { listPath } from "@/lib/paging";
 import type { Note } from "@/lib/types";
 import { plainExample } from "@/lib/validate";
 import ActionBar from "./ActionBar";
+import AnkiPanel from "./AnkiPanel";
 import { api, post, put, type Refusal } from "./api";
 import Clip from "./Clip";
 import ExampleText from "./ExampleText";
@@ -252,6 +253,8 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
           <InlineText label="Example in English" placeholder="Add the English translation" value={note.exampleEn} className="mt-2 text-center text-lg" onSave={(exampleEn) => save({ exampleEn })} />
         </Clip>
       </div>
+
+      <AnkiPanel note={note} />
 
       <TagsAndDetailsDialog note={note} open={tagsOpen} onClose={() => setTagsOpen(false)} save={save} saveTags={saveTags} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
       <FormsDialog note={note} open={formsOpen} onClose={() => setFormsOpen(false)} save={save} onNote={setNote} />

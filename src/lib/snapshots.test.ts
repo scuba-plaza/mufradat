@@ -73,6 +73,16 @@ describe("restoring a snapshot", () => {
     expect([back.tags, back.tagsEditedAt]).toEqual([["lesson_1"], stamp]);
   });
 
+  it("brings back what the last sync saw in Anki", () => {
+    const { root, store } = workspace();
+    const card = store.createNote(kitab);
+    store.replaceAnkiSync("Arabic MSA Core", { cards: [{ guid: card.id, ord: 0, flag: 7, suspended: false, deck: "Arabic MSA Core", modified: 5, leech: false, marked: false }], outside: [] });
+    const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
+    store.replaceAnkiSync("Arabic MSA Core", { cards: [], outside: [] });
+    restoreSnapshot(store, snapshot.id, at("2026-11-06T11:00:00Z"));
+    expect(openStore(root).getNote(card.id)!.anki).toMatchObject({ inDeck: true, cards: [{ flag: 7 }] });
+  });
+
   it("plays the card's clip after a restore, also after Prune audio", () => {
     const { root, store } = workspace();
     const card = store.createNote(kitab);

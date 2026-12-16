@@ -1,5 +1,6 @@
 import ExportButton from "@/components/ExportButton";
 import Pager from "@/components/Pager";
+import AnkiMarks from "@/components/AnkiMarks";
 import StatusMark from "@/components/StatusMark";
 import WordBar from "@/components/WordBar";
 import { rankingSize } from "@/lib/lexicon";
@@ -100,7 +101,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
                   <a href={rowHref(w, q)} className={`entry ${GRID}`}>
                     <span className="num text-right text-xs text-quiet">{w.rank ?? "—"}</span>
                     <span className="ar justify-self-end text-ar-sm" lang="ar" dir="rtl">{w.lemma}</span>
-                    <span className="truncate">{w.english}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate">{w.english}</span>
+                      <AnkiMarks anki={w.anki} />
+                    </span>
                     <span className="justify-self-end">{w.status !== "todo" && <StatusMark status={w.status} />}</span>
                   </a>
                 </li>

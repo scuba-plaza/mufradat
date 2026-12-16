@@ -1,10 +1,11 @@
 "use client";
 import { useId, useRef, useState } from "react";
+import AnkiSync from "./AnkiSync";
 import Backups from "./Backups";
 import Shortcuts from "./Shortcuts";
 import UnusedAudio from "./UnusedAudio";
 
-type Open = "backups" | "audio" | "shortcuts" | null;
+type Open = "anki" | "backups" | "audio" | "shortcuts" | null;
 
 export default function Menu() {
   const id = useId();
@@ -25,6 +26,9 @@ export default function Menu() {
         </svg>
       </button>
       <div id={id} popover="auto" className="options options-end" style={{ positionAnchor: anchor }}>
+        <button className="options-item" popoverTarget={id} popoverTargetAction="hide" onClick={() => setOpen("anki")}>
+          Sync with Anki
+        </button>
         <button className="options-item" popoverTarget={id} popoverTargetAction="hide" onClick={() => setOpen("backups")}>
           Backups
         </button>
@@ -35,6 +39,7 @@ export default function Menu() {
           Keyboard shortcuts
         </button>
       </div>
+      <AnkiSync open={open === "anki"} onClose={close} />
       <Backups open={open === "backups"} onClose={close} />
       <UnusedAudio open={open === "audio"} onClose={close} />
       <Shortcuts open={open === "shortcuts"} onClose={close} />

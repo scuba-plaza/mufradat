@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { audioKey, audioPath } from "./audio";
 import { missingParts } from "./missing";
 import { openStore, type Store } from "./store";
+import type { TreeCard } from "./anki-collection";
 
 const mp3 = Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]);
 const kitab = {
@@ -521,6 +522,92 @@ describe("suspending a card", () => {
   });
 });
 
+const seen = (guid: string, over: Partial<TreeCard> = {}): TreeCard => ({
+  guid, ord: 0, flag: 0, suspended: false, deck: "Arabic MSA Core", modified: 1_700_000_000, leech: false, marked: false, ...over,
+});
+
+describe("what the last sync saw in Anki", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("is nothing before a sync, and says so", () => {
+    const s = openStore(":memory:");
+    const n = s.createNote(kitab);
+    expect(s.ankiSync()).toBeNull();
+    expect(s.getNote(n.id)!.anki).toBeNull();
+    expect(s.allNotes()[0].anki).toBeNull();
+  });
+
+  it("keeps a card's state as Anki has it, a card elsewhere in Anki with its decks, and a card Anki does not have as nowhere", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-10T08:00:00.000Z"));
+    const s = openStore(":memory:");
+    const a = s.createNote(kitab);
+    const b = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen" });
+    const c = s.createNote({ ...kitab, lemma: "بَاب", english: "door" });
+    const matched = s.replaceAnkiSync("Arabic MSA Core", {
+      cards: [
+        seen(a.id, { ord: 1, flag: 3, suspended: true, deck: "Arabic MSA Core::Lec 2", leech: true }),
+        seen(a.id, { ord: 0, flag: 7, marked: true }),
+      ],
+      outside: [{ guid: c.id, deck: "Other" }, { guid: c.id, deck: "Archive" }, { guid: c.id, deck: "Other" }, { guid: "a-stranger", deck: "Other" }],
+    });
+    expect(matched).toBe(1);
+    expect(s.ankiSync()).toEqual({ root: "Arabic MSA Core", syncedAt: "2026-11-10T08:00:00.000Z" });
+    const expected = {
+      inDeck: true, modified: 1_700_000_000, leech: true, marked: false,
+      cards: [
+        { ord: 0, flag: 7, suspended: false, deck: "Arabic MSA Core" },
+        { ord: 1, flag: 3, suspended: true, deck: "Arabic MSA Core::Lec 2" },
+      ],
+    };
+    expect(s.getNote(a.id)!.anki).toEqual(expected);
+    expect(s.getNote(b.id)!.anki).toEqual({ inDeck: false, elsewhere: [] });
+    expect(s.getNote(c.id)!.anki).toEqual({ inDeck: false, elsewhere: ["Archive", "Other"] });
+    expect(Object.fromEntries(s.allNotes().map((n) => [n.id, n.anki]))).toEqual({
+      [a.id]: expected, [b.id]: { inDeck: false, elsewhere: [] }, [c.id]: { inDeck: false, elsewhere: ["Archive", "Other"] },
+    });
+  });
+
+  it("is replaced as a whole by the next sync, and ignores what is not a card here", () => {
+    const s = openStore(":memory:");
+    const a = s.createNote(kitab);
+    const b = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen" });
+    s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(a.id, { flag: 7 })], outside: [{ guid: b.id, deck: "Other" }] });
+    const matched = s.replaceAnkiSync("Another", { cards: [seen(b.id, { flag: 1 }), seen("a-stranger")], outside: [] });
+    expect(matched).toBe(1);
+    expect(s.ankiSync()!.root).toBe("Another");
+    expect(s.getNote(a.id)!.anki).toEqual({ inDeck: false, elsewhere: [] });
+    expect(s.getNote(b.id)!.anki).toMatchObject({ inDeck: true, cards: [{ flag: 1 }] });
+  });
+
+  it("changes nothing of the card, its approval or its edit times", () => {
+    const s = openStore(":memory:");
+    const n = withExample(s);
+    s.setTags(n.id, ["lesson_1"]);
+    s.approve(n.id);
+    const before = { ...s.getNote(n.id)!, anki: null };
+    s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(n.id, { flag: 7 })], outside: [] });
+    expect({ ...s.getNote(n.id)!, anki: null }).toEqual(before);
+    expect(s.getNote(n.id)!.status).toBe("approved");
+  });
+
+  it("goes with the card when it is deleted", () => {
+    inTempDir((dir) => {
+      const s = openStore(dir);
+      const n = s.createNote(kitab);
+      const m = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen" });
+      s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(n.id, { flag: 7 })], outside: [{ guid: m.id, deck: "Other" }] });
+      s.deleteNote(n.id);
+      s.deleteNote(m.id);
+      s.close();
+      const db = new Database(path.join(dir, "vocabulary.db"), { readonly: true });
+      const count = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+      expect([count("anki_notes"), count("anki_cards"), count("anki_outside")]).toEqual([0, 0, 0]);
+      db.close();
+    });
+  });
+});
+
 describe("the workspace version", () => {
   function reopenedAfter(change: string, version: number, use: (again: Store, id: string) => void) {
     inTempDir((dir) => {
@@ -561,6 +648,14 @@ describe("the workspace version", () => {
     reopenedAfter("ALTER TABLE notes DROP COLUMN suspended", 2, (again, id) => {
       expect(again.getNote(id)!.suspended).toBe(false);
       expect(again.suspend(id).suspended).toBe(true);
+    });
+  });
+
+  it("opens a database made before the Anki sync and gives its cards nothing seen in Anki", () => {
+    reopenedAfter("DROP TABLE anki_outside; DROP TABLE anki_cards; DROP TABLE anki_notes; DROP TABLE anki_sync", 5, (again, id) => {
+      expect(again.ankiSync()).toBeNull();
+      expect(again.getNote(id)!.anki).toBeNull();
+      expect(again.replaceAnkiSync("Arabic MSA Core", { cards: [seen(id)], outside: [] })).toBe(1);
     });
   });
 

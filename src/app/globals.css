@@ -23,6 +23,13 @@
   --ok-ink: 47 107 75;
   --wip-bg: 251 243 219;
   --wip-ink: 122 82 0;
+  --flag-red: 200 40 40;
+  --flag-orange: 190 90 0;
+  --flag-green: 30 125 55;
+  --flag-blue: 30 100 200;
+  --flag-pink: 205 50 125;
+  --flag-turquoise: 0 125 135;
+  --flag-purple: 125 55 190;
   --radius-control: 4px;
   --radius-surface: 6px;
   --radius-modal: 8px;
@@ -69,6 +76,13 @@
     --ok-ink: 108 187 143;
     --wip-bg: 51 43 20;
     --wip-ink: 242 201 76;
+    --flag-red: 240 100 100;
+    --flag-orange: 245 150 50;
+    --flag-green: 90 200 110;
+    --flag-blue: 100 160 255;
+    --flag-pink: 245 120 180;
+    --flag-turquoise: 60 200 210;
+    --flag-purple: 190 140 245;
     --shadow-modal: 0 12px 40px rgba(0, 0, 0, 0.56), 0 4px 12px rgba(0, 0, 0, 0.36);
   }
 }

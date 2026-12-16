@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { defineConfig } from "cypress";
+import { ankiCollection as buildAnkiCollection } from "./src/lib/testing/anki-collection.ts";
 
 export default defineConfig({
   video: false,
@@ -23,6 +24,18 @@ export default defineConfig({
         workspaceExports() {
           const dir = path.join(config.env.WORKSPACE, "exports");
           return fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+        },
+        // The collection the app syncs from, written with the guids of cards the spec has just opened.
+        ankiCollection(spec) {
+          const file = config.env.ANKI_COLLECTION;
+          fs.rmSync(path.dirname(file), { recursive: true, force: true });
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          buildAnkiCollection(file, spec).close();
+          return null;
+        },
+        removeAnkiCollection() {
+          fs.rmSync(path.dirname(config.env.ANKI_COLLECTION), { recursive: true, force: true });
+          return null;
         },
         removeAudio(key) {
           fs.rmSync(path.join(config.env.WORKSPACE, "audio", key.slice(0, 2), `${key}.mp3`), { force: true });

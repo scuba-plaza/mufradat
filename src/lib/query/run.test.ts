@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { WordRow } from "../types";
+import type { AnkiCard, AnkiRow, WordRow } from "../types";
 import { parseQuery } from "./parse";
 import { runQuery } from "./run";
 
@@ -7,7 +7,7 @@ const now = new Date(2026, 10, 6, 12, 0, 0);
 const at = (day: number, hour = 12) => new Date(2026, 10, day, hour, 0, 0).toISOString();
 
 const row = (over: Partial<WordRow>): WordRow => ({
-  id: null, rank: null, lemma: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], ...over,
+  id: null, rank: null, lemma: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], anki: null, ...over,
 });
 
 const rows: WordRow[] = [
@@ -234,5 +234,58 @@ describe("a pattern is folded like the text it looks in", () => {
     expect(ask("tag:re:Lesson_[0-9]")).toEqual(["eat"]);
     expect(ask("root:re:^أ.ل$")).toEqual(["eat"]);
     expect(ask("root:re:^ك.َ?ب$")).toEqual(["other"]);
+  });
+});
+
+describe("finding words by what Anki shows of their cards", () => {
+  const card = (flag: number, over: Partial<AnkiCard> = {}): AnkiCard => ({ ord: 0, flag, suspended: false, deck: "Arabic MSA Core", ...over });
+  const inDeck = (cards: AnkiCard[], over: Partial<Extract<AnkiRow, { inDeck: true }>> = {}): AnkiRow =>
+    ({ inDeck: true, leech: false, marked: false, changed: false, cards, ...over });
+  const word = (english: string, anki: AnkiRow | null) => row({ english, id: english, anki });
+  const synced: WordRow[] = [
+    word("purple", inDeck([card(7), card(0, { ord: 1 })])),
+    word("red and parked", inDeck([card(1, { suspended: true })])),
+    word("pink and leech", inDeck([card(5)], { leech: true })),
+    word("turquoise", inDeck([card(6)])),
+    word("marked", inDeck([card(0)], { marked: true })),
+    word("two flags", inDeck([card(2), card(4, { ord: 1 })], { changed: true })),
+    word("not in anki", { inDeck: false, elsewhere: [] }),
+    word("in another deck", { inDeck: false, elsewhere: ["Other"] }),
+    row({ english: "no card", anki: null }),
+  ];
+  const ask = (text: string) => findIn(synced, text);
+
+  it("finds a flag by its colour, one colour or several, on any of the word's cards", () => {
+    expect(ask("flag:purple")).toEqual(["purple"]);
+    expect(ask("flag:red,pink")).toEqual(["red and parked", "pink and leech"]);
+    expect(ask("flag:blue")).toEqual(["two flags"]);
+    expect(ask("flag:any")).toEqual(["purple", "red and parked", "pink and leech", "turquoise", "two flags"]);
+    expect(ask("flag:none")).toEqual(["marked"]);
+    expect(ask("-flag:any status:todo")).toEqual(["marked", "not in anki", "in another deck", "no card"]);
+  });
+
+  it("finds a kind of error by its name, and leaves the free flag out of any", () => {
+    expect(ask("fix:hint")).toEqual(["purple"]);
+    expect(ask("fix:audio,forms")).toEqual(["red and parked", "pink and leech"]);
+    expect(ask("fix:arabic")).toEqual(["two flags"]);
+    expect(ask("fix:english")).toEqual(["two flags"]);
+    expect(ask("fix:any")).toEqual(["purple", "red and parked", "pink and leech", "two flags"]);
+  });
+
+  it("finds suspended, leech, marked, changed here and missing from Anki", () => {
+    expect(ask("anki:suspended")).toEqual(["red and parked"]);
+    expect(ask("anki:leech")).toEqual(["pink and leech"]);
+    expect(ask("anki:marked")).toEqual(["marked"]);
+    expect(ask("anki:changed")).toEqual(["two flags"]);
+    expect(ask("anki:missing")).toEqual(["not in anki"]);
+    expect(ask("fix:any anki:changed")).toEqual(["two flags"]);
+    expect(ask("flag:any -anki:suspended")).toEqual(["purple", "pink and leech", "turquoise", "two flags"]);
+  });
+
+  it("finds nothing by any of these before a sync, and never calls a word without a card missing", () => {
+    const before = [word("never synced", null), row({ english: "no card", anki: null })];
+    for (const text of ["flag:any", "flag:none", "fix:any", "anki:suspended", "anki:leech", "anki:marked", "anki:changed", "anki:missing"]) {
+      expect(findIn(before, text)).toEqual([]);
+    }
   });
 });

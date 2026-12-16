@@ -11,6 +11,8 @@ export interface Config {
   googleCredentials: string;
   ttsVoice: string;
   audioRate: number;
+  /** Anki's collection file, read by the sync and never written. */
+  ankiCollection: string;
   deckName: string;
   deckId: number;
   modelId: number;
@@ -53,6 +55,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     googleCredentials: env.GOOGLE_APPLICATION_CREDENTIALS || text("google_credentials_file", ""),
     ttsVoice: text("tts_voice", "ar-XA-Chirp3-HD-Achernar"),
     audioRate: num("audio_rate", 0.9),
+    ankiCollection: expand(env.MUFRADAT_ANKI_COLLECTION || text("anki_collection", path.join(home(), ".local", "share", "Anki2", "User 1", "collection.anki2"))),
     deckName: text("deck_name", "Arabic MSA Core"),
     deckId: num("deck_id", 1_700_000_000_001),
     modelId: num("model_id", 1_700_000_000_002),

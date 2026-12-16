@@ -13,7 +13,7 @@ function finish(s: Store, id: string) {
 }
 
 const blank: WordRow = {
-  id: null, rank: null, lemma: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [],
+  id: null, rank: null, lemma: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], anki: null,
 };
 
 const row = (rank: number | null, status: WordRow["status"], edited: string | null, lemma = String(rank)): WordRow => ({
@@ -501,5 +501,34 @@ describe("the word an arrow leads to", () => {
     expect(lemmas()).toEqual(before);
     expect(neighbour(s, id, query, "previous", now)).toMatchObject({ lemma: before[1] });
     expect(neighbour(s, id, query, "next", now)).toMatchObject({ lemma: before[3] });
+  });
+});
+
+describe("the list after a sync with Anki", () => {
+  const seen = (guid: string, over: Partial<{ flag: number; modified: number; leech: boolean }> = {}) =>
+    ({ guid, ord: 0, flag: 0, suspended: false, deck: "Arabic MSA Core", modified: 0, leech: false, marked: false, ...over });
+  const found = (s: Store, text: string) => view(s, text).rows.map((r) => r.id);
+
+  it("finds cards by what Anki shows, and calls a card changed when its export is newer than Anki's note", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-10T10:00:00Z"));
+    const s = openStore(":memory:");
+    const [flagged, older, absent] = [1, 2, 3].map((rank) => s.createNote({ lemma: String(rank), english: "x", pos: "noun", rank }).id);
+    const same = Date.parse("2026-11-10T10:00:00Z") / 1000;
+    s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(flagged, { flag: 7, modified: same }), seen(older, { modified: same - 60, leech: true })], outside: [] });
+    expect(found(s, "flag:purple")).toEqual([flagged]);
+    expect(found(s, "anki:leech")).toEqual([older]);
+    expect(found(s, "anki:changed")).toEqual([older]);
+    expect(found(s, "anki:missing")).toEqual([absent]);
+    vi.setSystemTime(new Date("2026-11-11T10:00:00Z"));
+    s.setTags(flagged, ["lesson_1"]);
+    expect(found(s, "anki:changed")).toEqual([flagged, older]);
+  });
+
+  it("shows nothing of Anki before a sync, on a card or on a word without one", () => {
+    const s = openStore(":memory:");
+    s.createNote({ lemma: "1", english: "x", pos: "noun", rank: 1 });
+    expect(wordRows(s).every((r) => r.anki === null)).toBe(true);
+    expect(found(s, "anki:missing")).toEqual([]);
   });
 });

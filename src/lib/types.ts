@@ -57,7 +57,49 @@ export interface Note {
   forms: Form[];
   audio: Record<Slot, Clip>;
   tags: string[];
+  /** What the last sync saw of the card in Anki: null before any sync. */
+  anki: AnkiState | null;
 }
+
+/** One card of a note as Anki has it. */
+export interface AnkiCard {
+  ord: number;
+  /** 0 for none, else Anki's flag number (see FLAGS). */
+  flag: number;
+  suspended: boolean;
+  /** The deck it lives in, `::` between a deck and its subdeck. */
+  deck: string;
+}
+
+/** inDeck is false when no card is in the root deck; `elsewhere` then lists the other decks that hold one, none meaning the card is not in Anki. */
+export type AnkiState =
+  | { inDeck: false; elsewhere: string[] }
+  | { inDeck: true; modified: number; leech: boolean; marked: boolean; cards: AnkiCard[] };
+
+/** One of Anki's seven flags. Six are reserved here for a kind of error each; `fix` is the word the search takes for it. */
+export interface Flag {
+  number: number;
+  colour: string;
+  fix: string | null;
+  label: string;
+  meaning: string;
+}
+
+/** In the order they are offered. The colours and numbers are Anki's own. */
+export const FLAGS: readonly Flag[] = [
+  { number: 7, colour: "purple", fix: "hint", label: "Hint missing", meaning: "a similar card exists and the hint (disambiguation note) is missing" },
+  { number: 1, colour: "red", fix: "audio", label: "Audio wrong", meaning: "the audio is missing or wrong" },
+  { number: 2, colour: "orange", fix: "arabic", label: "Arabic wrong", meaning: "the vowel marks or the spelling are wrong" },
+  { number: 4, colour: "blue", fix: "english", label: "English wrong", meaning: "the English meaning or the example translation is wrong" },
+  { number: 3, colour: "green", fix: "example", label: "Example poor", meaning: "the example sentence is unnatural or does not make the word clear" },
+  { number: 5, colour: "pink", fix: "forms", label: "Forms/details wrong", meaning: "a plural, masdar, root, gender, verb form or part of speech is wrong" },
+  { number: 6, colour: "turquoise", fix: null, label: "Free", meaning: "free for your own use" },
+];
+
+export const flagOf = (number: number): Flag | undefined => FLAGS.find((f) => f.number === number);
+
+/** The colour and, for a reserved flag, the error it stands for. */
+export const flagTitle = (f: Flag): string => `${f.colour[0].toUpperCase()}${f.colour.slice(1)} flag${f.fix ? `: ${f.label}` : ""}`;
 
 export interface NewNote {
   lemma: string;
@@ -97,7 +139,13 @@ export interface WordRow {
   status: WordStatus;
   edited: string | null;
   tags: string[];
+  anki: AnkiRow | null;
 }
+
+/** What a search needs of a card's state in Anki; changed is set when an export would update the note. */
+export type AnkiRow =
+  | { inDeck: false; elsewhere: string[] }
+  | { inDeck: true; leech: boolean; marked: boolean; changed: boolean; cards: AnkiCard[] };
 
 interface MissingAudio {
   noteId: string;

@@ -1,4 +1,4 @@
-import { POS_VALUES, type WordRow } from "../types";
+import { FLAGS, POS_VALUES, flagOf, type WordRow } from "../types";
 import { fold } from "./fuzzy";
 import type { Matcher } from "@mufradat/regex";
 
@@ -84,6 +84,31 @@ const tag: Field = {
   pattern: (p) => (row) => row.tags.some((t) => p.test(fold(t))),
 };
 
+/** The flags on the word's cards in Anki; none before a sync or when the word is not in Anki. */
+const flagsOf = (row: WordRow) => (row.anki?.inDeck ? row.anki.cards.flatMap((c) => flagOf(c.flag) ?? []) : []);
+
+const flag = choice([...FLAGS.map((f) => f.colour), "any", "none"], (row) => {
+  if (!row.anki?.inDeck) return [];
+  const flags = flagsOf(row);
+  return [...flags.map((f) => f.colour), flags.length > 0 ? "any" : "none"];
+});
+
+const fix = choice([...FLAGS.flatMap((f) => f.fix ?? []), "any"], (row) => {
+  const kinds = flagsOf(row).flatMap((f) => f.fix ?? []);
+  return kinds.length > 0 ? [...kinds, "any"] : [];
+});
+
+const anki = choice(["suspended", "leech", "marked", "missing", "changed"], (row) => {
+  if (!row.anki) return [];
+  if (!row.anki.inDeck) return row.id === null || row.anki.elsewhere.length > 0 ? [] : ["missing"];
+  return [
+    ...(row.anki.cards.some((c) => c.suspended) ? ["suspended"] : []),
+    ...(row.anki.leech ? ["leech"] : []),
+    ...(row.anki.marked ? ["marked"] : []),
+    ...(row.anki.changed ? ["changed"] : []),
+  ];
+});
+
 export const FIELDS: Record<string, Field> = {
   status: choice(STATUSES, (row) => row.status),
   pos: choice(POS_VALUES, (row) => row.pos),
@@ -93,4 +118,7 @@ export const FIELDS: Record<string, Field> = {
   verbform: choice(VERB_FORMS, (row) => row.verbForm),
   edited,
   tag,
+  flag,
+  fix,
+  anki,
 };
