@@ -608,6 +608,105 @@ describe("what the last sync saw in Anki", () => {
   });
 });
 
+describe("changing a card in Anki from here", () => {
+  afterEach(() => vi.useRealTimers());
+  const tree = (cards: TreeCard[]) => ({ cards, outside: [] });
+
+  it("keeps an edit with the card, one per card and field, the later one replacing the earlier, and an edit taken back gone", () => {
+    const s = openStore(":memory:");
+    const n = s.createNote(kitab);
+    expect(n.ankiEdits).toEqual([]);
+    s.setAnkiEdit(n.id, 0, "flag", 7);
+    s.setAnkiEdit(n.id, 1, "flag", 1);
+    s.setAnkiEdit(n.id, 0, "suspended", 1);
+    s.setAnkiEdit(n.id, -1, "leech", 1);
+    const replaced = s.setAnkiEdit(n.id, 0, "flag", 3);
+    expect(replaced.ankiEdits).toEqual([
+      { ord: -1, field: "leech", value: 1, waiting: true },
+      { ord: 0, field: "flag", value: 3, waiting: true },
+      { ord: 0, field: "suspended", value: 1, waiting: true },
+      { ord: 1, field: "flag", value: 1, waiting: true },
+    ]);
+    expect(s.allNotes()[0].ankiEdits).toEqual(replaced.ankiEdits);
+    const back = s.setAnkiEdit(n.id, 0, "flag", null);
+    expect(back.ankiEdits.map((e) => [e.ord, e.field])).toEqual([[-1, "leech"], [0, "suspended"], [1, "flag"]]);
+    expect(() => s.setAnkiEdit("no-such-card", 0, "flag", 1)).toThrow("There is no such card.");
+  });
+
+  it("changes nothing of the card, its approval or its edit times", () => {
+    const s = openStore(":memory:");
+    const n = withExample(s);
+    s.setTags(n.id, ["lesson_1"]);
+    s.approve(n.id);
+    const before = { ...s.getNote(n.id)!, ankiEdits: [] };
+    s.setAnkiEdit(n.id, 0, "flag", 7);
+    expect({ ...s.getNote(n.id)!, ankiEdits: [] }).toEqual(before);
+    expect(s.getNote(n.id)!.status).toBe("approved");
+  });
+
+  it("lists what Anki has yet to take, each with an id of its own that a newer edit of the same thing replaces", () => {
+    const s = openStore(":memory:");
+    const a = s.createNote(kitab);
+    const b = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen" });
+    s.setAnkiEdit(a.id, 0, "flag", 7);
+    s.setAnkiEdit(b.id, -1, "leech", 1);
+    const first = s.ankiPending();
+    expect(first.map(({ guid, ord, field, value }) => ({ guid, ord, field, value }))).toEqual(
+      expect.arrayContaining([{ guid: a.id, ord: 0, field: "flag", value: 7 }, { guid: b.id, ord: -1, field: "leech", value: 1 }]),
+    );
+    expect(first).toHaveLength(2);
+    expect(new Set(first.map((p) => p.id)).size).toBe(2);
+    s.setAnkiEdit(a.id, 0, "flag", 2);
+    const second = s.ankiPending();
+    const flagNow = second.find((p) => p.guid === a.id)!;
+    expect(flagNow.value).toBe(2);
+    expect(first.map((p) => p.id)).not.toContain(flagNow.id);
+  });
+
+  it("is done once Anki has taken it: no longer waiting, still counted until the next sync, and an old id takes nothing", () => {
+    const s = openStore(":memory:");
+    const n = s.createNote(kitab);
+    s.setAnkiEdit(n.id, 0, "flag", 7);
+    s.setAnkiEdit(n.id, 1, "flag", 1);
+    const [old] = s.ankiPending().filter((p) => p.ord === 0);
+    s.setAnkiEdit(n.id, 0, "flag", 2);
+    const [current] = s.ankiPending().filter((p) => p.ord === 0);
+    expect(s.acknowledgeAnki([old.id, "not-an-id"])).toBe(0);
+    expect(s.acknowledgeAnki([current.id])).toBe(1);
+    expect(s.acknowledgeAnki([current.id])).toBe(0);
+    expect(s.getNote(n.id)!.ankiEdits).toEqual([
+      { ord: 0, field: "flag", value: 2, waiting: false },
+      { ord: 1, field: "flag", value: 1, waiting: true },
+    ]);
+    expect(s.ankiPending().map((p) => p.ord)).toEqual([1]);
+  });
+
+  it("is dropped by a sync once Anki has taken it, and kept while Anki has not", () => {
+    const s = openStore(":memory:");
+    const n = s.createNote(kitab);
+    s.setAnkiEdit(n.id, 0, "flag", 7);
+    s.setAnkiEdit(n.id, 1, "flag", 1);
+    s.acknowledgeAnki(s.ankiPending().filter((p) => p.ord === 0).map((p) => p.id));
+    s.replaceAnkiSync("Arabic MSA Core", tree([seen(n.id, { flag: 7 })]));
+    expect(s.getNote(n.id)!.ankiEdits).toEqual([{ ord: 1, field: "flag", value: 1, waiting: true }]);
+  });
+
+  it("goes with the card when it is deleted, and comes back with a restored workspace", () => {
+    inTempDir((dir) => {
+      const s = openStore(dir);
+      const n = s.createNote(kitab);
+      const m = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen" });
+      s.setAnkiEdit(n.id, 0, "flag", 7);
+      s.setAnkiEdit(m.id, 0, "flag", 7);
+      s.deleteNote(n.id);
+      s.close();
+      const db = new Database(path.join(dir, "vocabulary.db"), { readonly: true });
+      expect((db.prepare("SELECT COUNT(*) AS n FROM anki_edits").get() as { n: number }).n).toBe(1);
+      db.close();
+    });
+  });
+});
+
 describe("the workspace version", () => {
   function reopenedAfter(change: string, version: number, use: (again: Store, id: string) => void) {
     inTempDir((dir) => {
@@ -648,6 +747,13 @@ describe("the workspace version", () => {
     reopenedAfter("ALTER TABLE notes DROP COLUMN suspended", 2, (again, id) => {
       expect(again.getNote(id)!.suspended).toBe(false);
       expect(again.suspend(id).suspended).toBe(true);
+    });
+  });
+
+  it("opens a database made before edits to Anki and gives its cards none", () => {
+    reopenedAfter("DROP TABLE anki_edits", 6, (again, id) => {
+      expect(again.getNote(id)!.ankiEdits).toEqual([]);
+      expect(again.setAnkiEdit(id, 0, "flag", 7).ankiEdits).toHaveLength(1);
     });
   });
 

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import type { AnkiEditRequest } from "@/lib/anki-state";
 import { listPath } from "@/lib/paging";
 import type { Note } from "@/lib/types";
 import { plainExample } from "@/lib/validate";
@@ -122,6 +123,16 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
       } catch (e) {
         setLeaving(false);
         setResetOpen(false);
+        setProblems([(e as Error).message]);
+      }
+    });
+  }
+
+  function editAnki(requests: AnkiEditRequest[]) {
+    later(async () => {
+      try {
+        for (const request of requests) setNote((await put<{ note: Note }>(`/api/notes/${note.id}/anki`, request)).note);
+      } catch (e) {
         setProblems([(e as Error).message]);
       }
     });
@@ -254,7 +265,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
         </Clip>
       </div>
 
-      <AnkiPanel note={note} />
+      <AnkiPanel note={note} onEdit={editAnki} />
 
       <TagsAndDetailsDialog note={note} open={tagsOpen} onClose={() => setTagsOpen(false)} save={save} saveTags={saveTags} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
       <FormsDialog note={note} open={formsOpen} onClose={() => setFormsOpen(false)} save={save} onNote={setNote} />

@@ -59,6 +59,19 @@ export interface Note {
   tags: string[];
   /** What the last sync saw of the card in Anki: null before any sync. */
   anki: AnkiState | null;
+  /** Changes made here to the cards in Anki; they win over what the sync saw until Anki has taken them. */
+  ankiEdits: AnkiEdit[];
+}
+
+export type AnkiEditField = "flag" | "suspended" | "leech";
+
+/** A flag (0 to 7), a suspension (0 or 1) or the leech tag (0 or 1) set here for an Anki card; ord is -1 for the leech, which belongs to the word. */
+export interface AnkiEdit {
+  ord: number;
+  field: AnkiEditField;
+  value: number;
+  /** True until the add-on in Anki has applied it. */
+  waiting: boolean;
 }
 
 /** One card of a note as Anki has it. */
@@ -139,7 +152,10 @@ export interface WordRow {
   status: WordStatus;
   edited: string | null;
   tags: string[];
+  /** What Anki will show once the changes made here have reached it. */
   anki: AnkiRow | null;
+  /** A change made here is waiting for Anki to take it. */
+  pending: boolean;
 }
 
 /** What a search needs of a card's state in Anki; changed is set when an export would update the note. */

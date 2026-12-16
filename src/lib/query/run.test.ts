@@ -7,7 +7,7 @@ const now = new Date(2026, 10, 6, 12, 0, 0);
 const at = (day: number, hour = 12) => new Date(2026, 10, day, hour, 0, 0).toISOString();
 
 const row = (over: Partial<WordRow>): WordRow => ({
-  id: null, rank: null, lemma: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], anki: null, ...over,
+  id: null, rank: null, lemma: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], anki: null, pending: false, ...over,
 });
 
 const rows: WordRow[] = [
@@ -280,6 +280,12 @@ describe("finding words by what Anki shows of their cards", () => {
     expect(ask("anki:missing")).toEqual(["not in anki"]);
     expect(ask("fix:any anki:changed")).toEqual(["two flags"]);
     expect(ask("flag:any -anki:suspended")).toEqual(["purple", "pink and leech", "turquoise", "two flags"]);
+  });
+
+  it("finds the words with a change waiting for Anki, synced or not", () => {
+    const waiting = [...synced, row({ english: "waiting, never synced", id: "w", anki: null, pending: true }), row({ english: "waiting in anki", id: "x", anki: inDeck([card(0)]), pending: true })];
+    expect(findIn(waiting, "anki:pending")).toEqual(["waiting, never synced", "waiting in anki"]);
+    expect(findIn(waiting, "-anki:pending").length).toBe(waiting.length - 2);
   });
 
   it("finds nothing by any of these before a sync, and never calls a word without a card missing", () => {

@@ -37,6 +37,16 @@ export default defineConfig({
           fs.rmSync(path.dirname(config.env.ANKI_COLLECTION), { recursive: true, force: true });
           return null;
         },
+        // What the add-on in Anki would read, and what it would write once it has applied the changes.
+        ankiChanges() {
+          return JSON.parse(fs.readFileSync(path.join(config.env.WORKSPACE, "anki-changes.json"), "utf8"));
+        },
+        ankiApplied(ids) {
+          const file = path.join(config.env.WORKSPACE, "anki-applied.json");
+          if (ids === null) fs.rmSync(file, { force: true });
+          else fs.writeFileSync(file, JSON.stringify({ applied: ids }));
+          return null;
+        },
         removeAudio(key) {
           fs.rmSync(path.join(config.env.WORKSPACE, "audio", key.slice(0, 2), `${key}.mp3`), { force: true });
           return null;

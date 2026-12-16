@@ -6,9 +6,9 @@ import path from "node:path";
 import { audioFiles, audioKey, audioPath, mp3Problem, slotLabel, type AudioFile } from "./audio";
 import { approvalProblems, plainExample } from "./validate";
 import type { Tree } from "./anki-collection";
-import type { AnkiState, AudioSource, Clip, Form, Note, NoteEdit, NewNote, POS, Slot, WorkspaceCheck } from "./types";
+import type { AnkiEdit, AnkiEditField, AnkiState, AudioSource, Clip, Form, Note, NoteEdit, NewNote, POS, Slot, WorkspaceCheck } from "./types";
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS notes (
@@ -73,6 +73,16 @@ CREATE TABLE IF NOT EXISTS anki_notes (
   leech INTEGER NOT NULL,
   marked INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS anki_edits (
+  id TEXT PRIMARY KEY,
+  note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  ord INTEGER NOT NULL,
+  field TEXT NOT NULL CHECK (field IN ('flag', 'suspended', 'leech')),
+  value INTEGER NOT NULL,
+  applied INTEGER NOT NULL DEFAULT 0,
+  edited_at TEXT NOT NULL,
+  UNIQUE (note_id, ord, field)
+);
 CREATE TABLE IF NOT EXISTS anki_outside (
   note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
   deck TEXT NOT NULL,
@@ -97,6 +107,8 @@ interface NoteRow {
 
 interface AnkiNoteRow { note_id: string; modified: number; leech: number; marked: number }
 interface AnkiCardRow { note_id: string; ord: number; flag: number; suspended: number; deck: string }
+
+interface AnkiEditRow { note_id: string; ord: number; field: AnkiEditField; value: number; applied: number }
 
 interface ClipRow {
   slot: string; key: string | null; source: AudioSource | null; text: string; error: string | null;
@@ -143,7 +155,9 @@ export function openStore(dir: string) {
     };
   };
 
-  function build(row: NoteRow, forms: Form[], clips: ClipRow[], tags: string[], tagsEditedAt: string | null, anki: AnkiState | null): Note {
+  const ankiEdit = (r: AnkiEditRow): AnkiEdit => ({ ord: r.ord, field: r.field, value: r.value, waiting: r.applied === 0 });
+
+  function build(row: NoteRow, forms: Form[], clips: ClipRow[], tags: string[], tagsEditedAt: string | null, anki: AnkiState | null, ankiEdits: AnkiEdit[]): Note {
     const card = { lemma: row.lemma, example: row.example, forms };
     const audio: Record<Slot, Clip> = {};
     for (const c of clips) {
@@ -156,7 +170,7 @@ export function openStore(dir: string) {
       root: row.root, verbForm: row.verb_form, hint: row.hint, hintAr: row.hint_ar, example: row.example,
       exampleEn: row.example_en, exampleError: row.example_error, rank: row.rank,
       status: row.status, suspended: row.suspended === 1, lemmaSource: row.lemma_source, exampleSource: row.example_source,
-      createdAt: row.created_at, updatedAt: row.updated_at, tagsEditedAt, forms, audio, tags, anki,
+      createdAt: row.created_at, updatedAt: row.updated_at, tagsEditedAt, forms, audio, tags, anki, ankiEdits,
     };
   }
 
@@ -173,7 +187,8 @@ export function openStore(dir: string) {
       db.prepare("SELECT * FROM anki_cards WHERE note_id = ? ORDER BY ord").all(id) as AnkiCardRow[],
       (db.prepare("SELECT deck FROM anki_outside WHERE note_id = ? ORDER BY deck").all(id) as { deck: string }[]).map((r) => r.deck),
     );
-    return build(row, forms, clips, tags, edited?.edited_at ?? null, anki);
+    const ankiEdits = (db.prepare("SELECT * FROM anki_edits WHERE note_id = ? ORDER BY ord, field").all(id) as AnkiEditRow[]).map(ankiEdit);
+    return build(row, forms, clips, tags, edited?.edited_at ?? null, anki, ankiEdits);
   }
 
   function allNotes(): Note[] {
@@ -195,6 +210,7 @@ export function openStore(dir: string) {
     const synced = db.prepare("SELECT 1 FROM anki_sync").get() !== undefined;
     const ankiNotes = new Map((db.prepare("SELECT * FROM anki_notes").all() as AnkiNoteRow[]).map((r) => [r.note_id, r]));
     const ankiCards = group(db.prepare("SELECT * FROM anki_cards ORDER BY ord").all() as AnkiCardRow[]);
+    const ankiEdits = group(db.prepare("SELECT * FROM anki_edits ORDER BY ord, field").all() as AnkiEditRow[]);
     const ankiOutside = group(db.prepare("SELECT note_id, deck FROM anki_outside ORDER BY deck").all() as { note_id: string; deck: string }[]);
     return (db.prepare("SELECT * FROM notes").all() as NoteRow[]).map((row) =>
       build(
@@ -204,6 +220,7 @@ export function openStore(dir: string) {
         (tags.get(row.id) ?? []).map((t) => t.tag),
         tagsEdited.get(row.id) ?? null,
         ankiState(synced, ankiNotes.get(row.id), ankiCards.get(row.id) ?? [], (ankiOutside.get(row.id) ?? []).map((r) => r.deck)),
+        (ankiEdits.get(row.id) ?? []).map(ankiEdit),
       ),
     );
   }
@@ -383,6 +400,7 @@ export function openStore(dir: string) {
     const insertCard = db.prepare("INSERT OR REPLACE INTO anki_cards (note_id, ord, flag, suspended, deck) VALUES (?, ?, ?, ?, ?)");
     db.transaction(() => {
       for (const table of ["anki_outside", "anki_cards", "anki_notes", "anki_sync"]) db.prepare(`DELETE FROM ${table}`).run();
+      db.prepare("DELETE FROM anki_edits WHERE applied = 1").run();
       db.prepare("INSERT INTO anki_sync (id, root, synced_at) VALUES (1, ?, ?)").run(root, now());
       for (const o of tree.outside) if (known.has(o.guid)) insertOutside.run(o.guid, o.deck);
       for (const c of tree.cards) {
@@ -395,6 +413,31 @@ export function openStore(dir: string) {
       }
     })();
     return matched.size;
+  }
+
+  /** Sets what Anki should have for a card (or, with ord -1, for the word's leech tag), or takes the edit back with null. It is not a change to the card. */
+  function setAnkiEdit(id: string, ord: number, field: AnkiEditField, value: number | null): Note {
+    need(id);
+    db.transaction(() => {
+      db.prepare("DELETE FROM anki_edits WHERE note_id = ? AND ord = ? AND field = ?").run(id, ord, field);
+      if (value !== null) {
+        db.prepare("INSERT INTO anki_edits (id, note_id, ord, field, value, applied, edited_at) VALUES (?, ?, ?, ?, ?, 0, ?)")
+          .run(randomUUID(), id, ord, field, value, now());
+      }
+    })();
+    return getNote(id)!;
+  }
+
+  /** The edits Anki has yet to take, each under an id that only that edit has; guid is the note's id, which the package carries as its guid. */
+  function ankiPending(): { id: string; guid: string; ord: number; field: AnkiEditField; value: number }[] {
+    return db.prepare("SELECT id, note_id AS guid, ord, field, value FROM anki_edits WHERE applied = 0 ORDER BY note_id, ord, field").all() as
+      { id: string; guid: string; ord: number; field: AnkiEditField; value: number }[];
+  }
+
+  /** Marks the edits with these ids as taken by Anki; returns how many were still waiting. An id of an edit since replaced takes nothing. */
+  function acknowledgeAnki(ids: readonly string[]): number {
+    const take = db.prepare("UPDATE anki_edits SET applied = 1 WHERE id = ? AND applied = 0");
+    return db.transaction(() => ids.reduce((sum, id) => sum + take.run(id).changes, 0))();
   }
 
   function deleteNote(id: string): void {
@@ -451,7 +494,7 @@ export function openStore(dir: string) {
   }
 
   return {
-    root, findNote, allNotes, counts, check, exportDatabase, audioKeys, isOpen: () => db.open, close: () => db.close(), getNote, deleteNote, ankiSync, replaceAnkiSync, unusedAudio, deleteUnusedAudio, createNote, updateNote, setTags, setAudio, removeAudio, setAudioError, setExampleError,
+    root, findNote, allNotes, counts, check, exportDatabase, audioKeys, isOpen: () => db.open, close: () => db.close(), getNote, deleteNote, ankiSync, replaceAnkiSync, setAnkiEdit, ankiPending, acknowledgeAnki, unusedAudio, deleteUnusedAudio, createNote, updateNote, setTags, setAudio, removeAudio, setAudioError, setExampleError,
     applyGeneratedExample, approve, suspend, unsuspend,
   };
 }

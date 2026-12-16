@@ -259,6 +259,18 @@
     box-shadow: 0 0 0 1px rgb(var(--focus));
   }
 
+  .toggle {
+    @apply flex items-center gap-2;
+  }
+  .toggle input {
+    @apply h-4 w-4 text-base;
+  }
+  @media (pointer: coarse) {
+    .toggle {
+      min-height: var(--control-h-sm);
+    }
+  }
+
   .edit {
     @apply w-full bg-transparent px-2;
     border: 1px solid transparent;

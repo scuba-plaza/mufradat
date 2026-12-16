@@ -13,7 +13,7 @@ function finish(s: Store, id: string) {
 }
 
 const blank: WordRow = {
-  id: null, rank: null, lemma: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], anki: null,
+  id: null, rank: null, lemma: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], anki: null, pending: false,
 };
 
 const row = (rank: number | null, status: WordRow["status"], edited: string | null, lemma = String(rank)): WordRow => ({
@@ -530,5 +530,44 @@ describe("the list after a sync with Anki", () => {
     s.createNote({ lemma: "1", english: "x", pos: "noun", rank: 1 });
     expect(wordRows(s).every((r) => r.anki === null)).toBe(true);
     expect(found(s, "anki:missing")).toEqual([]);
+  });
+});
+
+describe("the list once the cards have been changed here for Anki", () => {
+  const seen = (guid: string, ord: number, over: Partial<{ flag: number; suspended: boolean; leech: boolean }> = {}) =>
+    ({ guid, ord, flag: 0, suspended: false, deck: "Arabic MSA Core", modified: 0, leech: false, marked: false, ...over });
+  const found = (s: Store, text: string) => view(s, text).rows.map((r) => r.id);
+
+  it("finds a card by what it will have in Anki, not by what Anki showed, and says what is still waiting", () => {
+    const s = openStore(":memory:");
+    const [a, b, c] = [1, 2, 3].map((rank) => s.createNote({ lemma: String(rank), english: "x", pos: "noun", rank }).id);
+    s.replaceAnkiSync("Arabic MSA Core", {
+      cards: [seen(a, 0, { flag: 7 }), seen(a, 1), seen(b, 0, { suspended: true }), seen(b, 1), seen(c, 0, { leech: true }), seen(c, 1, { leech: true })],
+      outside: [],
+    });
+    expect([found(s, "flag:purple"), found(s, "anki:suspended"), found(s, "anki:leech"), found(s, "anki:pending")]).toEqual([[a], [b], [c], []]);
+    s.setAnkiEdit(a, 0, "flag", 2);
+    s.setAnkiEdit(a, 1, "flag", 1);
+    s.setAnkiEdit(b, 0, "suspended", 0);
+    s.setAnkiEdit(c, -1, "leech", 0);
+    expect(found(s, "flag:purple")).toEqual([]);
+    expect(found(s, "fix:arabic")).toEqual([a]);
+    expect(found(s, "fix:audio")).toEqual([a]);
+    expect(found(s, "anki:suspended")).toEqual([]);
+    expect(found(s, "anki:leech")).toEqual([]);
+    expect(found(s, "anki:pending")).toEqual([a, b, c]);
+    s.acknowledgeAnki(s.ankiPending().map((p) => p.id));
+    expect(found(s, "anki:pending")).toEqual([]);
+    expect(found(s, "fix:arabic")).toEqual([a]);
+    expect(found(s, "anki:leech")).toEqual([]);
+  });
+
+  it("finds a card that has an edit but is not in Anki yet only as pending", () => {
+    const s = openStore(":memory:");
+    const a = s.createNote({ lemma: "1", english: "x", pos: "noun", rank: 1 }).id;
+    s.setAnkiEdit(a, 0, "flag", 7);
+    expect([found(s, "anki:pending"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], []]);
+    s.replaceAnkiSync("Arabic MSA Core", { cards: [], outside: [] });
+    expect([found(s, "anki:pending"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], [a]]);
   });
 });

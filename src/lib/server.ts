@@ -1,4 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
 import { NextResponse } from "next/server";
+import { APPLIED_FILE, ingestAcks, writeChanges } from "./anki-changes";
 import { loadConfig, type Config } from "./config";
 import { createSnapshot, dailyDue, listSnapshots, localDay } from "./snapshots";
 import { openStore, type Store } from "./store";
@@ -7,6 +10,8 @@ interface Entry {
   workspace: string;
   store: Store;
   dailyDay?: string;
+  /** When the add-on's file of applied edits last changed, as last read; null for no file. */
+  appliedStamp?: number | null;
 }
 
 const g = globalThis as unknown as { __mufradat?: Entry };
@@ -24,13 +29,36 @@ function ensureDaily(entry: Entry, now: Date): void {
   }
 }
 
+/** Learns which edits the add-on in Anki has applied, when it has written its file since the last look. */
+function ensureAcks(entry: Entry): void {
+  let stamp: number | null = null;
+  try {
+    stamp = fs.statSync(path.join(entry.store.root, APPLIED_FILE)).mtimeMs;
+  } catch {
+    // The add-on has not written one.
+  }
+  if (entry.appliedStamp === stamp) return;
+  entry.appliedStamp = stamp;
+  try {
+    if (stamp !== null) ingestAcks(entry.store);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
 /** The config as it is now, and the store for its workspace. */
 export function context(): { cfg: Config; store: Store } {
   const cfg = loadConfig();
   if (!g.__mufradat || g.__mufradat.workspace !== cfg.workspace || !g.__mufradat.store.isOpen()) {
     g.__mufradat?.store.close();
     g.__mufradat = { workspace: cfg.workspace, store: openStore(cfg.workspace) };
+    try {
+      writeChanges(g.__mufradat.store);
+    } catch (error) {
+      console.error(error);
+    }
   }
+  ensureAcks(g.__mufradat);
   ensureDaily(g.__mufradat, new Date());
   return { cfg, store: g.__mufradat.store };
 }

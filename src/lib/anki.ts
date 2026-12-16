@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { cardOrds } from "./anki-state";
 import { exportMod } from "./anki-time";
 import { audioFileName, slotLabel, type ClipPlace } from "./audio";
 import { plainExample, splitExample } from "./validate";
@@ -11,7 +12,6 @@ import { zipStored } from "./zip";
 const MODEL_NAME = "Arabic MSA Word";
 const FONT_FILE = "ScheherazadeNew-Regular.ttf";
 const FONT_MEDIA_NAME = "_" + FONT_FILE;
-const PRODUCTION_TOP = 1000;
 const PRODUCTION_DELAY = 20;
 const UNRANKED_BASE = 5000;
 const TEMPLATES_REVISED = Date.UTC(2026, 11, 11, 12, 0, 0);
@@ -188,7 +188,7 @@ export function buildApkg(notes: Note[], readAudio: (key: string, place: ClipPla
 
     const due = n.rank > 0 ? n.rank : UNRANKED_BASE + unranked.get(n.id)!;
     const cards = [{ ord: 0, due }];
-    if (n.rank > 0 && n.rank <= PRODUCTION_TOP) {
+    if (cardOrds(n).includes(1)) {
       v.Production = "y";
       cards.push({ ord: 1, due: due + PRODUCTION_DELAY });
     }

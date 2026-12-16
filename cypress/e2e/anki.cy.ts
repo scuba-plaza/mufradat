@@ -2,7 +2,7 @@ export {};
 
 const ROOT = "Arabic MSA Core";
 const dialog = "dialog[open]";
-const ranks = { flagged: 4411, quiet: 4412, absent: 4413 };
+const ranks = { flagged: 991, quiet: 992, absent: 993 };
 const ids: Record<number, string> = {};
 const FAR_FUTURE = 4_102_444_800;
 
@@ -13,7 +13,9 @@ function sync() {
   cy.get(dialog).contains("button", "Sync").click();
 }
 
-describe("syncing with Anki", () => {
+const panel = 'section[aria-label="In Anki"]';
+
+describe("Anki", () => {
   before(() => {
     for (const rank of Object.values(ranks)) {
       cy.visit(`/open?rank=${rank}`);
@@ -24,6 +26,10 @@ describe("syncing with Anki", () => {
   });
 
   afterEach(() => {
+    for (const [field, ord] of [["flag", 0], ["flag", 1], ["suspended", 0], ["suspended", 1], ["leech", undefined]] as const) {
+      cy.request({ method: "PUT", url: `/api/notes/${ids[ranks.flagged]}/anki`, body: { field, ord, value: null } });
+    }
+    cy.task("ankiApplied", null);
     cy.task("ankiCollection", { decks: [ROOT], notes: [] });
     cy.request("POST", "/api/anki/sync");
   });
@@ -71,7 +77,7 @@ describe("syncing with Anki", () => {
     cy.axe();
     cy.colorScheme("light");
 
-    for (const [query, rank] of [["fix:hint", ranks.flagged], ["flag:red", ranks.flagged], ["anki:leech", ranks.flagged], ["anki:suspended", ranks.flagged], ["anki:changed", ranks.flagged], ["anki:missing rank:4413", ranks.absent]] as const) {
+    for (const [query, rank] of [["fix:hint", ranks.flagged], ["flag:red", ranks.flagged], ["anki:leech", ranks.flagged], ["anki:suspended", ranks.flagged], ["anki:changed", ranks.flagged], [`anki:missing rank:${ranks.absent}`, ranks.absent]] as const) {
       cy.visit(`/?q=${encodeURIComponent(query)}`);
       cy.get('[aria-label="Word list"] > li').should("have.length", 1);
       cy.wordRow(rank).should("exist");
@@ -80,17 +86,19 @@ describe("syncing with Anki", () => {
     cy.get('[aria-label="Word list"] > li').should("have.length", 0);
 
     cy.visit(`/cards/${ids[ranks.flagged]}`);
-    cy.get('section[aria-label="In Anki"]').within(() => {
-      cy.contains("li", "Recognition").should("contain", "Purple flag: Hint missing").and("contain", ROOT);
-      cy.contains("li", "Production").should("contain", "Red flag: Audio wrong").and("contain", "Suspended").and("contain", `${ROOT}::Lec 2`);
-      cy.contains("Leech and Marked");
+    cy.get(panel).within(() => {
+      cy.get('select[aria-label="Recognition flag"]').should("have.value", "7");
+      cy.contains("li", "Recognition").should("contain", ROOT);
+      cy.get('select[aria-label="Production flag"]').should("have.value", "1");
+      cy.contains("li", "Production").should("contain", `${ROOT}::Lec 2`).find('input[type="checkbox"]').should("be.checked");
+      cy.get('[aria-label="The word in Anki"]').should("contain", "Marked in Anki").find('input[type="checkbox"]').should("be.checked");
       cy.contains("Changed here since Anki last had it");
     });
     cy.axe();
     cy.colorScheme("dark");
     cy.axe();
     cy.visit(`/cards/${ids[ranks.absent]}`);
-    cy.get('section[aria-label="In Anki"]').should("contain", "Not in Anki.");
+    cy.get(panel).should("contain", "Not in Anki.");
   });
 
   it("says in words what is wrong when the collection cannot be read, and changes nothing", () => {
@@ -100,6 +108,86 @@ describe("syncing with Anki", () => {
     cy.axe(dialog);
     cy.get(dialog).contains("button", "Close").click();
     cy.visit(`/cards/${ids[ranks.flagged]}`);
-    cy.get('section[aria-label="In Anki"]').should("not.contain", "Purple flag");
+    cy.get('select[aria-label="Recognition flag"]').should("have.value", "0");
+  });
+
+  it("changes the flag, suspension and leech of a card from its page, says what is waiting for Anki, and takes a change back", () => {
+    fixture();
+    sync();
+    cy.get(dialog).contains("button", "Close").click();
+    cy.visit(`/cards/${ids[ranks.flagged]}`);
+    cy.hydrated('select[aria-label="Recognition flag"]');
+    cy.get(panel).should("not.contain", "Waiting for Anki");
+
+    cy.get('select[aria-label="Recognition flag"]').select("Green flag: Example poor");
+    cy.get(panel).contains("li", "Recognition").should("contain", "Waiting for Anki");
+    cy.get('select[aria-label="Recognition flag"]').should("have.value", "3");
+    cy.get(panel).contains("li", "Production").contains("button", "Clear flag").click();
+    cy.get('select[aria-label="Production flag"]').should("have.value", "0");
+    cy.get(panel).contains("li", "Production").find('input[type="checkbox"]').uncheck();
+    cy.get(panel).contains("label", "Leech in Anki").find("input").uncheck();
+    cy.get('[aria-label="The word in Anki"]').should("contain", "Waiting for Anki");
+    cy.get(panel).contains("li", "Production").should("not.contain", "Clear flag");
+
+    cy.task("ankiChanges").then((file) => {
+      const { changes } = file as { changes: { guid: string; ord: number; field: string; value: number }[] };
+      expect(changes.map(({ guid, ord, field, value }) => ({ guid, ord, field, value }))).to.have.deep.members([
+        { guid: ids[ranks.flagged], ord: 0, field: "flag", value: 3 },
+        { guid: ids[ranks.flagged], ord: 1, field: "flag", value: 0 },
+        { guid: ids[ranks.flagged], ord: 1, field: "suspended", value: 0 },
+        { guid: ids[ranks.flagged], ord: -1, field: "leech", value: 0 },
+      ]);
+    });
+    cy.axe();
+    cy.colorScheme("dark");
+    cy.axe();
+    cy.colorScheme("light");
+
+    cy.reload();
+    cy.hydrated('select[aria-label="Recognition flag"]');
+    cy.get('select[aria-label="Recognition flag"]').should("have.value", "3");
+    cy.get('select[aria-label="Production flag"]').should("have.value", "0");
+    cy.get('[aria-label="The word in Anki"]').should("contain", "Waiting for Anki");
+    for (const [query, count] of [["flag:green", 1], ["flag:purple", 0], ["flag:red", 0], ["anki:pending", 1], ["anki:suspended", 0], ["anki:leech", 0]] as const) {
+      cy.visit(`/?q=${encodeURIComponent(query)}`);
+      cy.get('[aria-label="Word list"] > li').should("have.length", count);
+    }
+
+    cy.visit(`/cards/${ids[ranks.flagged]}`);
+    cy.hydrated('select[aria-label="Recognition flag"]');
+    cy.get(panel).contains("li", "Recognition").contains("button", "Discard").click();
+    cy.get('select[aria-label="Recognition flag"]').should("have.value", "7");
+    cy.get(panel).contains("li", "Recognition").should("not.contain", "Waiting for Anki");
+    cy.get(panel).contains("li", "Production").should("contain", "Waiting for Anki");
+    cy.task("ankiChanges").then((file) => expect((file as { changes: unknown[] }).changes).to.have.length(3));
+  });
+
+  it("keeps a change that Anki has applied until the next sync shows what Anki has", () => {
+    fixture();
+    sync();
+    cy.get(dialog).contains("button", "Close").click();
+    cy.request("PUT", `/api/notes/${ids[ranks.flagged]}/anki`, { field: "flag", ord: 0, value: 3 });
+    cy.task("ankiChanges").then((file) => {
+      const { changes } = file as { changes: { id: string }[] };
+      expect(changes).to.have.length(1);
+      cy.task("ankiApplied", changes.map((c) => c.id));
+    });
+    cy.visit(`/cards/${ids[ranks.flagged]}`);
+    cy.hydrated('select[aria-label="Recognition flag"]');
+    cy.get('select[aria-label="Recognition flag"]').should("have.value", "3");
+    cy.get(panel).should("not.contain", "Waiting for Anki");
+    cy.task("ankiChanges").then((file) => expect((file as { changes: unknown[] }).changes).to.have.length(0));
+    cy.visit("/?q=anki%3Apending");
+    cy.get('[aria-label="Word list"] > li').should("have.length", 0);
+
+    cy.task("ankiCollection", {
+      decks: [ROOT],
+      notes: [{ guid: ids[ranks.flagged], mod: 0, cards: [{ ord: 0, flags: 3, deck: ROOT }, { ord: 1, flags: 1, deck: ROOT }] }],
+    });
+    cy.request("POST", "/api/anki/sync");
+    cy.visit(`/cards/${ids[ranks.flagged]}`);
+    cy.hydrated('select[aria-label="Recognition flag"]');
+    cy.get('select[aria-label="Recognition flag"]').should("have.value", "3");
+    cy.get(panel).should("not.contain", "Waiting for Anki");
   });
 });

@@ -52,7 +52,7 @@ describe("what the bar says about a term it cannot use", () => {
     expect(failure("gender:x")).toBe('gender: expects m, f or m+f, not "x".');
     expect(failure("flag:mauve")).toBe('flag: expects purple, red, orange, blue, green, pink, turquoise, any or none, not "mauve".');
     expect(failure("fix:turquoise")).toBe('fix: expects hint, audio, arabic, english, example, forms or any, not "turquoise".');
-    expect(failure("anki:flagged")).toBe('anki: expects suspended, leech, marked, missing or changed, not "flagged".');
+    expect(failure("anki:flagged")).toBe('anki: expects suspended, leech, marked, missing, changed or pending, not "flagged".');
     expect(failure("verbform:XIV")).toBe(
       'verbform: expects I, II, III, IV, V, VI, VII, VIII, IX, X, XI, XII, XIII, Iq, IIq, IIIq or IVq, not "XIV".',
     );
