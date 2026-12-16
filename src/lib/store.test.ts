@@ -150,6 +150,33 @@ describe("tagging a card", () => {
     expect(s.allNotes()[0].tags).toEqual(["a", "b"]);
   });
 
+  describe("the time the tags last changed", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("is unset until the tags change, then follows each real change and ignores a repeat", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-01T10:00:00.000Z"));
+      const s = openStore(":memory:");
+      const n = s.createNote(kitab);
+      expect(n.tagsEditedAt).toBeNull();
+      vi.setSystemTime(new Date("2026-11-02T10:00:00.000Z"));
+      expect(s.setTags(n.id, ["b", "a"]).tagsEditedAt).toBe("2026-11-02T10:00:00.000Z");
+      vi.setSystemTime(new Date("2026-11-03T10:00:00.000Z"));
+      expect(s.setTags(n.id, ["a", "b"]).tagsEditedAt).toBe("2026-11-02T10:00:00.000Z");
+      expect(s.setTags(n.id, ["a"]).tagsEditedAt).toBe("2026-11-03T10:00:00.000Z");
+      expect(s.getNote(n.id)!.tagsEditedAt).toBe("2026-11-03T10:00:00.000Z");
+      expect(s.allNotes()[0].tagsEditedAt).toBe("2026-11-03T10:00:00.000Z");
+    });
+
+    it("does not change when the card was edited", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-01T10:00:00.000Z"));
+      const s = openStore(":memory:");
+      const n = s.createNote(kitab);
+      expect(s.setTags(n.id, ["a"]).updatedAt).toBe("2026-11-01T10:00:00.000Z");
+    });
+  });
+
   describe("an approved card", () => {
     afterEach(() => vi.useRealTimers());
 
@@ -320,7 +347,7 @@ describe("deleting a card", () => {
       s.close();
       const db = new Database(path.join(dir, "vocabulary.db"), { readonly: true });
       const count = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
-      expect([count("notes"), count("forms"), count("audio"), count("note_tags")]).toEqual([0, 0, 0, 0]);
+      expect([count("notes"), count("forms"), count("audio"), count("note_tags"), count("tags_edited")]).toEqual([0, 0, 0, 0, 0]);
       db.close();
     });
   });
@@ -534,6 +561,13 @@ describe("the workspace version", () => {
     reopenedAfter("ALTER TABLE notes DROP COLUMN suspended", 2, (again, id) => {
       expect(again.getNote(id)!.suspended).toBe(false);
       expect(again.suspend(id).suspended).toBe(true);
+    });
+  });
+
+  it("opens a database made before the tag edit time and gives its cards none", () => {
+    reopenedAfter("DROP TABLE tags_edited", 4, (again, id) => {
+      expect(again.getNote(id)!.tagsEditedAt).toBeNull();
+      expect(again.setTags(id, ["a"]).tagsEditedAt).not.toBeNull();
     });
   });
 

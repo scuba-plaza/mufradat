@@ -61,6 +61,18 @@ describe("restoring a snapshot", () => {
     expect(listSnapshots(root).map((s) => s.reason)).toEqual(["manual"]);
   });
 
+  it("brings back when a card's tags last changed, so the next export still tells Anki", () => {
+    const { root, store } = workspace();
+    const card = store.createNote(kitab);
+    store.setTags(card.id, ["lesson_1"]);
+    const stamp = store.getNote(card.id)!.tagsEditedAt;
+    const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
+    store.setTags(card.id, ["lesson_2"]);
+    restoreSnapshot(store, snapshot.id, at("2026-11-06T11:00:00Z"));
+    const back = openStore(root).getNote(card.id)!;
+    expect([back.tags, back.tagsEditedAt]).toEqual([["lesson_1"], stamp]);
+  });
+
   it("plays the card's clip after a restore, also after Prune audio", () => {
     const { root, store } = workspace();
     const card = store.createNote(kitab);

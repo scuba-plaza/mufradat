@@ -16,7 +16,7 @@ const clip = (n: number) => Buffer.from([0xff, 0xfb, 0x90, 0x00, n, n, n, n]);
 function collection(apkg: Buffer) {
   const files = unzip(apkg);
   const db = new Database(files.get("collection.anki2")!);
-  const notes = db.prepare("SELECT * FROM notes ORDER BY id").all() as { flds: string; tags: string; guid: string }[];
+  const notes = db.prepare("SELECT * FROM notes ORDER BY id").all() as { flds: string; tags: string; guid: string; mod: number }[];
   const cards = db.prepare("SELECT c.ord, c.due, n.guid FROM cards c JOIN notes n ON n.id = c.nid ORDER BY n.guid, c.ord").all() as
     { ord: number; due: number; guid: string }[];
   const col = db.prepare("SELECT models, decks FROM col").get() as { models: string; decks: string };
@@ -79,6 +79,32 @@ describe("exporting approved cards", () => {
     const { s, id } = approvedStore();
     s.setTags(id, ["lesson_1", "pos::noun", "grammar"]);
     expect(collection(buildApkg([s.getNote(id)!], read(s), options)).notes[0].tags).toBe(" pos::noun rank::0001-0500 grammar lesson_1 ");
+  });
+
+  describe("the modification time Anki compares on a re-import", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("is the later of the last edit of the card and the last change of its tags", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-01T10:00:00.000Z"));
+      const { s, id } = approvedStore();
+      const modOf = () => collection(buildApkg([s.getNote(id)!], read(s), options)).notes[0].mod;
+      expect(modOf()).toBe(Date.parse("2026-11-01T10:00:00.000Z") / 1000);
+      vi.setSystemTime(new Date("2026-11-05T10:00:00.999Z"));
+      s.setTags(id, ["lesson_1"]);
+      expect(modOf()).toBe(Date.parse("2026-11-05T10:00:00.000Z") / 1000);
+      vi.setSystemTime(new Date("2026-11-09T10:00:00.000Z"));
+      s.updateNote(id, { english: "a book" });
+      expect(modOf()).toBe(Date.parse("2026-11-09T10:00:00.000Z") / 1000);
+    });
+
+    it("moves only with the content, so exporting twice gives the same file", () => {
+      const { s, id } = approvedStore();
+      s.setTags(id, ["lesson_1"]);
+      const once = buildApkg([s.getNote(id)!], read(s), options);
+      expect(buildApkg([s.getNote(id)!], read(s), options).equals(once)).toBe(true);
+      expect(buildApkg([s.getNote(id)!], read(s), options).equals(once)).toBe(true);
+    });
   });
 
   it("shows the Arabic hint on the front of the recognition card and the English hint on the English sides", () => {

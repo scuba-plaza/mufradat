@@ -52,6 +52,8 @@ export interface Note {
   exampleSource: "mistral" | "user" | "";
   createdAt: string;
   updatedAt: string;
+  /** When the tags last really changed. Tags never touch updatedAt, so the export reads this one too. */
+  tagsEditedAt: string | null;
   forms: Form[];
   audio: Record<Slot, Clip>;
   tags: string[];

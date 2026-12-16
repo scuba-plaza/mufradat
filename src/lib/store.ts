@@ -7,7 +7,7 @@ import { audioFiles, audioKey, audioPath, mp3Problem, slotLabel, type AudioFile 
 import { approvalProblems, plainExample } from "./validate";
 import type { AudioSource, Clip, Form, Note, NoteEdit, NewNote, POS, Slot, WorkspaceCheck } from "./types";
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS notes (
@@ -57,6 +57,10 @@ CREATE TABLE IF NOT EXISTS note_tags (
   tag TEXT NOT NULL,
   PRIMARY KEY (note_id, tag)
 );
+CREATE TABLE IF NOT EXISTS tags_edited (
+  note_id TEXT PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
+  edited_at TEXT NOT NULL
+);
 `;
 
 interface NoteRow {
@@ -101,7 +105,7 @@ export function openStore(dir: string) {
 
   const now = () => new Date().toISOString();
 
-  function build(row: NoteRow, forms: Form[], clips: ClipRow[], tags: string[]): Note {
+  function build(row: NoteRow, forms: Form[], clips: ClipRow[], tags: string[], tagsEditedAt: string | null): Note {
     const card = { lemma: row.lemma, example: row.example, forms };
     const audio: Record<Slot, Clip> = {};
     for (const c of clips) {
@@ -114,7 +118,7 @@ export function openStore(dir: string) {
       root: row.root, verbForm: row.verb_form, hint: row.hint, hintAr: row.hint_ar, example: row.example,
       exampleEn: row.example_en, exampleError: row.example_error, rank: row.rank,
       status: row.status, suspended: row.suspended === 1, lemmaSource: row.lemma_source, exampleSource: row.example_source,
-      createdAt: row.created_at, updatedAt: row.updated_at, forms, audio, tags,
+      createdAt: row.created_at, updatedAt: row.updated_at, tagsEditedAt, forms, audio, tags,
     };
   }
 
@@ -124,7 +128,8 @@ export function openStore(dir: string) {
     const forms = db.prepare("SELECT id, label, arabic FROM forms WHERE note_id = ? ORDER BY ord").all(id) as Form[];
     const clips = db.prepare("SELECT slot, key, source, text, error FROM audio WHERE note_id = ?").all(id) as ClipRow[];
     const tags = (db.prepare("SELECT tag FROM note_tags WHERE note_id = ? ORDER BY tag").all(id) as { tag: string }[]).map((r) => r.tag);
-    return build(row, forms, clips, tags);
+    const edited = db.prepare("SELECT edited_at FROM tags_edited WHERE note_id = ?").get(id) as { edited_at: string } | undefined;
+    return build(row, forms, clips, tags, edited?.edited_at ?? null);
   }
 
   function allNotes(): Note[] {
@@ -140,12 +145,16 @@ export function openStore(dir: string) {
     const forms = group(db.prepare("SELECT note_id, id, label, arabic FROM forms ORDER BY ord").all() as (Form & { note_id: string })[]);
     const clips = group(db.prepare("SELECT note_id, slot, key, source, text, error FROM audio").all() as (ClipRow & { note_id: string })[]);
     const tags = group(db.prepare("SELECT note_id, tag FROM note_tags ORDER BY tag").all() as { note_id: string; tag: string }[]);
+    const tagsEdited = new Map(
+      (db.prepare("SELECT note_id, edited_at FROM tags_edited").all() as { note_id: string; edited_at: string }[]).map((r) => [r.note_id, r.edited_at]),
+    );
     return (db.prepare("SELECT * FROM notes").all() as NoteRow[]).map((row) =>
       build(
         row,
         (forms.get(row.id) ?? []).map(({ id, label, arabic }) => ({ id, label, arabic })),
         clips.get(row.id) ?? [],
         (tags.get(row.id) ?? []).map((t) => t.tag),
+        tagsEdited.get(row.id) ?? null,
       ),
     );
   }
@@ -220,12 +229,16 @@ export function openStore(dir: string) {
     return touch(id);
   }
 
+  /** Replaces the tags. A real change is stamped in tags_edited so the export can tell Anki; updated_at and approval stay. */
   function setTags(id: string, tags: readonly string[]): Note {
-    need(id);
+    const before = new Set(need(id).tags);
+    const after = [...new Set(tags)];
+    if (after.length === before.size && after.every((tag) => before.has(tag))) return getNote(id)!;
     const insert = db.prepare("INSERT INTO note_tags (note_id, tag) VALUES (?, ?)");
     db.transaction(() => {
       db.prepare("DELETE FROM note_tags WHERE note_id = ?").run(id);
-      for (const tag of tags) insert.run(id, tag);
+      for (const tag of after) insert.run(id, tag);
+      db.prepare("INSERT INTO tags_edited (note_id, edited_at) VALUES (?, ?) ON CONFLICT (note_id) DO UPDATE SET edited_at = excluded.edited_at").run(id, now());
     })();
     return getNote(id)!;
   }

@@ -92,6 +92,11 @@ function stableId(...parts: string[]): number {
 const stripHtml = (s: string) => s.replace(/<[^>]*>/g, "").trim();
 const checksum = (s: string) => parseInt(createHash("sha1").update(stripHtml(s)).digest("hex").slice(0, 8), 16);
 
+/** The note's modification time in seconds. Anki's re-import compares it, so a tag change has to move it as well as an edit. */
+export function exportMod(n: Pick<Note, "updatedAt" | "tagsEditedAt">): number {
+  return Math.floor(Math.max(Date.parse(n.updatedAt), n.tagsEditedAt ? Date.parse(n.tagsEditedAt) : 0) / 1000);
+}
+
 function studyOrder(a: Note, b: Note): number {
   if (a.rank > 0 && b.rank > 0 && a.rank !== b.rank) return a.rank - b.rank;
   if ((a.rank > 0) !== (b.rank > 0)) return a.rank > 0 ? -1 : 1;
@@ -191,7 +196,7 @@ export function buildApkg(notes: Note[], readAudio: (key: string, place: ClipPla
       v.Production = "y";
       cards.push({ ord: 1, due: due + PRODUCTION_DELAY });
     }
-    return { n, v, cards, mod: Math.floor(Date.parse(n.updatedAt) / 1000), tags: [...new Set(["pos::" + n.pos, rankBucket(n.rank), ...n.tags])] };
+    return { n, v, cards, mod: exportMod(n), tags: [...new Set(["pos::" + n.pos, rankBucket(n.rank), ...n.tags])] };
   });
 
   const created = opts.deckId;
