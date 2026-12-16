@@ -10,7 +10,26 @@ import { openCard } from "@/lib/words";
 import { mp3, tempWorkspace } from "@/lib/testing/workspace";
 import { GET } from "./route";
 
-const request = (q?: string) => new Request(`http://127.0.0.1/api/export${q === undefined ? "" : `?q=${encodeURIComponent(q)}`}`);
+const request = (q?: string, sub?: string) => {
+  const params = new URLSearchParams();
+  if (q !== undefined) params.set("q", q);
+  if (sub !== undefined) params.set("sub", sub);
+  return new Request(`http://127.0.0.1/api/export${params.size > 0 ? `?${params}` : ""}`);
+};
+
+/** The guids in each deck of a package. */
+function decksOf(apkg: Buffer): Record<string, string[]> {
+  const db = new Database(unzip(apkg).get("collection.anki2")!);
+  const decks = Object.values(JSON.parse((db.prepare("SELECT decks FROM col").get() as { decks: string }).decks)) as { id: number; name: string }[];
+  const rows = db.prepare("SELECT c.did, n.guid FROM cards c JOIN notes n ON n.id = c.nid").all() as { did: number; guid: string }[];
+  db.close();
+  const placed: Record<string, string[]> = {};
+  for (const { did, guid } of rows) {
+    const name = decks.find((d) => d.id === did)!.name;
+    placed[name] = [...new Set([...(placed[name] ?? []), guid])].sort();
+  }
+  return placed;
+}
 
 function card(store: Store, rank: number, tags: string[], approved: boolean): string {
   const id = openCard(store, { rank })!;
@@ -133,5 +152,60 @@ describe("exporting through the API", () => {
     const cards = db.prepare("SELECT c.due, n.guid FROM cards c JOIN notes n ON n.id = c.nid").all();
     db.close();
     expect(cards).toEqual([{ due: 5002, guid: wanted }]);
+  });
+
+  describe("into a subdeck", () => {
+    const ROOT = "Arabic MSA Core";
+    const seen = (guid: string, ord: number, deck: string) => ({ guid, ord, flag: 0, suspended: false, deck, modified: 0, leech: false, marked: false });
+
+    it("puts the cards new to Anki in the subdeck of the root and the cards Anki has in the root, and says the subdeck in the file name", async () => {
+      const { store } = context();
+      const known = card(store, 1, ["wanted"], true);
+      const fresh = card(store, 2, ["wanted"], true);
+      store.replaceAnkiSync(ROOT, { cards: [seen(known, 0, `${ROOT}::Lec 1`)], outside: [] });
+      const res = await GET(request("tag:wanted", "  Lec 3 :: Verbs "));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Disposition")).toMatch(/^attachment; filename="arabic-deck-\d{4}-\d{2}-\d{2}-tag-wanted-lec-3-verbs\.apkg"$/);
+      expect(decksOf(Buffer.from(await res.arrayBuffer()))).toEqual({ [ROOT]: [known], [`${ROOT}::Lec 3::Verbs`]: [fresh] });
+      expect(fs.readdirSync(store.root, { recursive: true }).filter((file) => String(file).endsWith(".apkg"))).toEqual([]);
+    });
+
+    it("puts every card in the root when no subdeck is named or it is blank, as before", async () => {
+      const { store } = context();
+      const ids = [card(store, 1, [], true), card(store, 2, [], true)].sort();
+      for (const sub of [undefined, "", "   "]) {
+        const res = await GET(request(undefined, sub));
+        expect(res.headers.get("Content-Disposition")).toMatch(/^attachment; filename="arabic-deck-\d{4}-\d{2}-\d{2}\.apkg"$/);
+        expect(decksOf(Buffer.from(await res.arrayBuffer()))).toEqual({ [ROOT]: ids });
+      }
+    });
+
+    it("gives the same bytes for the same search and subdeck", async () => {
+      const { store } = context();
+      card(store, 1, [], true);
+      const bytes = async () => Buffer.from(await (await GET(request(undefined, "Lec 3"))).arrayBuffer());
+      expect((await bytes()).equals(await bytes())).toBe(true);
+    });
+
+    it("refuses a subdeck name Anki would not keep as it is, in words, and exports nothing", async () => {
+      const { store } = context();
+      card(store, 1, [], true);
+      const refused = async (sub: string) => {
+        const res = await GET(request(undefined, sub));
+        expect(res.status).toBe(400);
+        return (await res.json()).error;
+      };
+      expect(await refused("Lec 3::")).toBe("A subdeck name cannot have an empty part between ::.");
+      expect(await refused("Lec\u001f3")).toBe("A subdeck name cannot hold control characters.");
+      expect(await refused("a".repeat(201))).toBe("A subdeck name is at most 200 characters.");
+      expect(await refused(`${ROOT}::Lec 3`)).toBe(`Leave ${ROOT} out of the subdeck: it is added for you.`);
+    });
+
+    it("reads the subdeck before it looks for cards, so a bad name is named even when nothing is approved", async () => {
+      context();
+      const res = await GET(request(undefined, "::"));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "A subdeck name cannot have an empty part between ::." });
+    });
   });
 });

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SyncSummary } from "@/lib/anki-sync";
 import { flagOf } from "@/lib/types";
 import { api } from "./api";
-import { plural } from "./format";
+import { plural, when } from "./format";
 import Modal from "./Modal";
 import Spinner from "./Spinner";
 
@@ -11,8 +11,6 @@ interface Settings {
   root: string;
   syncedAt: string | null;
 }
-
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 /** One sentence per thing worth knowing; a count of nothing says nothing. */
 export function sentences(s: SyncSummary): string[] {

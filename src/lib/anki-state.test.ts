@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, parseAnkiEdit } from "./anki-state";
+import { cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, inAnki, parseAnkiEdit } from "./anki-state";
 import type { AnkiEdit, AnkiState } from "./types";
 
 const inDeck = (over: Partial<Extract<AnkiState, { inDeck: true }>> = {}): AnkiState => ({
@@ -69,5 +69,14 @@ describe("reading a request to change a card in Anki", () => {
     expect(error({ field: "flag", ord: 1, value: 1 }, { rank: 5000 })).toBe("This word has no such card in Anki.");
     expect(error({ field: "flag", value: 1 })).toBe("This word has no such card in Anki.");
     expect(error({ field: "leech", ord: 0, value: true })).toBe("leech belongs to the word, not to one of its cards.");
+  });
+});
+
+describe("whether Anki has a card", () => {
+  it("is known only after a sync: in the deck or anywhere else in Anki is yes, absent is no, and never synced is no", () => {
+    expect(inAnki(null)).toBe(false);
+    expect(inAnki({ inDeck: false, elsewhere: [] })).toBe(false);
+    expect(inAnki({ inDeck: false, elsewhere: ["Default"] })).toBe(true);
+    expect(inAnki(inDeck())).toBe(true);
   });
 });

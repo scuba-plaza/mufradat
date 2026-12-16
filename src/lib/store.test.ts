@@ -608,6 +608,19 @@ describe("what the last sync saw in Anki", () => {
   });
 });
 
+describe("the decks the last sync found", () => {
+  it("are those of the cards seen in Anki, each once, and none before a sync", () => {
+    const s = openStore(":memory:");
+    const a = s.createNote(kitab);
+    expect(s.ankiDecks()).toEqual([]);
+    const seen = (ord: number, deck: string) => ({ guid: a.id, ord, flag: 0, suspended: false, deck, modified: 0, leech: false, marked: false });
+    s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(0, "Arabic MSA Core::Lec 3"), seen(1, "Arabic MSA Core::Lec 3")], outside: [] });
+    expect(s.ankiDecks()).toEqual(["Arabic MSA Core::Lec 3"]);
+    s.replaceAnkiSync("Arabic MSA Core", { cards: [], outside: [] });
+    expect(s.ankiDecks()).toEqual([]);
+  });
+});
+
 describe("changing a card in Anki from here", () => {
   afterEach(() => vi.useRealTimers());
   const tree = (cards: TreeCard[]) => ({ cards, outside: [] });

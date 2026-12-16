@@ -9,6 +9,10 @@ export const LEECH_ORD = -1;
 /** Which cards of the word Anki has: the recognition card, and the production card for the commonest words. */
 export const cardOrds = (n: Pick<Note, "rank">): number[] => (n.rank > 0 && n.rank <= PRODUCTION_TOP ? [0, 1] : [0]);
 
+/** Whether the last sync found the card anywhere in Anki. Before the first sync nothing is known, which counts as no. */
+export const inAnki = (anki: { inDeck: true } | { inDeck: false; elsewhere: readonly string[] } | null): boolean =>
+  anki !== null && (anki.inDeck || anki.elsewhere.length > 0);
+
 type Seen = Pick<Note, "anki" | "ankiEdits">;
 
 const editOf = (n: Seen, field: AnkiEditField, ord: number): AnkiEdit | undefined =>

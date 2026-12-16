@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { deckKey } from "./subdeck";
 
 /** One card of the tree, joined with its note. */
 export interface TreeCard {
@@ -58,8 +59,6 @@ export function withCollection<T>(file: string, read: (db: Database.Database) =>
   }
 }
 
-/** How Anki compares deck names: ignoring case and Unicode form. */
-const same = (name: string) => name.normalize("NFC").toLowerCase();
 const shown = (name: string) => name.replaceAll("\x1f", "::");
 
 function sentence(names: string[]): string {
@@ -73,9 +72,9 @@ function sentence(names: string[]): string {
  */
 export function readTree(db: Database.Database, root: string, known: ReadonlySet<string>): Tree {
   const decks = new Map((db.prepare(DECKS).all() as { id: number; name: string }[]).map((d) => [d.id, d.name]));
-  const wanted = same(root);
+  const wanted = deckKey(root);
   const inTree = new Set(
-    [...decks].filter(([, name]) => same(name) === wanted || same(name).startsWith(`${wanted}\x1f`)).map(([id]) => id),
+    [...decks].filter(([, name]) => deckKey(name) === wanted || deckKey(name).startsWith(`${wanted}\x1f`)).map(([id]) => id),
   );
   if (inTree.size === 0) {
     const names = [...decks.values()].map(shown).sort();

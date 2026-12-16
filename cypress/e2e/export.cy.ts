@@ -10,6 +10,9 @@ const deckHeaders = {
   "Content-Type": "application/octet-stream",
   "Content-Disposition": 'attachment; filename="arabic-deck-2026-01-01.apkg"',
 };
+const dialog = "dialog[open]";
+const ROOT = "Arabic MSA Core";
+const exportNow = /^Export \d+ cards?$/;
 const tagged: string[] = [];
 const title = (count: number) => `Export ${count} approved ${count === 1 ? "card" : "cards"}`;
 
@@ -21,6 +24,12 @@ function approvedCard(rank: number, tags: string[] = []) {
     cy.request("POST", `/api/notes/${id}/approve`, {});
     cy.request("PUT", `/api/notes/${id}/tags`, { tags });
   });
+}
+
+/** Opens the dialog and presses its Export button. */
+function startExport() {
+  cy.get(exportButton).click();
+  cy.get(dialog).contains("button", exportNow).click();
 }
 
 function visit(path: string) {
@@ -57,7 +66,7 @@ describe("the export icon", () => {
     });
     cy.task<string[]>("downloads").then((before) => {
       cy.intercept("GET", "/api/export?q=*").as("export");
-      cy.get(exportButton).click();
+      startExport();
       cy.wait("@export").its("request.url").should("include", `q=${encodeURIComponent(`tag:${tag}`)}`);
       cy.get("@export.all").should("have.length", 1);
       cy.task<string[]>("downloads", before.length + 1).should((after) => expect(after).to.have.length(before.length + 1));
@@ -73,7 +82,7 @@ describe("the export icon", () => {
       cy.get(exportButton).should("have.attr", "title", title(approved));
     });
     cy.intercept("GET", "/api/export*").as("export");
-    cy.get(exportButton).click();
+    startExport();
     cy.wait("@export").its("request.url").should("not.include", "q=");
   });
 
@@ -90,35 +99,37 @@ describe("the export icon", () => {
       cy.get(searchBar).clear().type("tag:other");
       cy.get(exportButton).should("have.attr", "title", before);
       cy.intercept("GET", "/api/export*", { headers: deckHeaders, body: "x" }).as("export");
-      cy.get(exportButton).click();
+      startExport();
       cy.wait("@export").its("request.url").should("include", `q=${encodeURIComponent(`tag:${tag}`)}`);
     });
   });
 
-  it("shows a spinner in place of the icon while the deck is built, moves nothing, and asks for the deck once however often it is clicked", () => {
+  it("shows a spinner in the dialog's button while the deck is built, moves nothing behind it, and asks for the deck once however often it is pressed", () => {
     approvedCard(4403);
     visit("/");
     cy.intercept("GET", "/api/export*", { delay: 1500, headers: deckHeaders, body: "x" }).as("export");
-    cy.get(exportButton).then(($icon) => {
-      cy.get(searchBar).then(($input) => {
-        const page = $icon[0].ownerDocument;
-        const place = (el: Element) => {
-          const box = el.getBoundingClientRect();
-          return [box.left, box.top + page.defaultView!.scrollY, box.width, box.height];
-        };
-        const before = [$icon[0], $input[0], page.querySelector("main")!].map(place);
-        cy.wrap($icon).dblclick();
-        cy.get(exportButton).should("have.attr", "aria-busy", "true");
-        cy.get(`${exportButton} path[d="M12 15V3"]`).should("not.exist");
-        cy.get(exportButton).should(($now) => {
-          const after = [$now[0], page.querySelector(searchBar)!, page.querySelector("main")!].map(place);
-          expect(after).to.deep.equal(before);
+    cy.get(exportButton).click();
+    cy.get(dialog).contains("button", exportNow).then(($submit) => {
+      cy.get(exportButton).then(($icon) => {
+        cy.get(searchBar).then(($input) => {
+          const page = $icon[0].ownerDocument;
+          const place = (el: Element) => {
+            const box = el.getBoundingClientRect();
+            return [box.left, box.top + page.defaultView!.scrollY, box.width, box.height];
+          };
+          const before = [$icon[0], $input[0], page.querySelector("main")!].map(place);
+          cy.wrap($submit).dblclick();
+          cy.get(`${dialog} button[aria-busy="true"]`).should("exist");
+          cy.get(`${dialog} button[aria-busy="true"] svg`).should("exist");
+          cy.get(exportButton).should(($now) => {
+            const after = [$now[0], page.querySelector(searchBar)!, page.querySelector("main")!].map(place);
+            expect(after).to.deep.equal(before);
+          });
+          cy.get(status).then(($line) => expect($line[0].getBoundingClientRect().height).to.be.at.most(1));
+          cy.get(status).should("have.text", "Preparing the deck…");
+          cy.get(dialog).should("not.exist");
+          cy.get(status).should("have.text", "");
         });
-        cy.get(status).then(($line) => expect($line[0].getBoundingClientRect().height).to.be.at.most(1));
-        cy.get(status).should("have.text", "Preparing the deck…");
-        cy.get(exportButton).should("not.have.attr", "aria-busy");
-        cy.get(`${exportButton} path[d="M12 15V3"]`).should("exist");
-        cy.get(status).should("have.text", "");
       });
     });
     cy.get("@export.all").should("have.length", 1);
@@ -132,7 +143,7 @@ describe("the export icon", () => {
       cy.intercept("GET", "/api/export*", { statusCode: 400, body: { error: "The card of the word X has no audio file." } });
       cy.get('nav[aria-label="Status"]').then(($tabs) => {
         const top = placed($tabs);
-        cy.get(exportButton).click();
+        startExport();
         cy.get(notice).should("be.visible").and("have.text", "The card of the word X has no audio file.");
         cy.get('nav[aria-label="Status"]').should(($now) => expect(placed($now)).to.equal(top));
       });
@@ -146,7 +157,7 @@ describe("the export icon", () => {
     approvedCard(4403);
     visit("/");
     cy.intercept("GET", "/api/export*", { statusCode: 500, headers: { "Content-Type": "text/html" }, body: "<!DOCTYPE html><p>oops</p>" });
-    cy.get(exportButton).click();
+    startExport();
     cy.get(notice).should("be.visible").and("have.text", "Request failed (500).");
   });
 
@@ -154,7 +165,7 @@ describe("the export icon", () => {
     approvedCard(4403);
     visit("/");
     cy.intercept("GET", "/api/export*", { statusCode: 400, body: {} });
-    cy.get(exportButton).click();
+    startExport();
     cy.get(notice).should("be.visible").and("have.text", "Request failed (400).");
   });
 
@@ -163,7 +174,7 @@ describe("the export icon", () => {
     approvedCard(4403);
     visit("/");
     cy.intercept("GET", "/api/export*", { statusCode: 400, body: { error: "The audio for كِتَابٌ (word) is missing from the workspace. ".repeat(4) } });
-    cy.get(exportButton).click();
+    startExport();
     cy.get(notice).should("be.visible").and("contain", "is missing from the workspace");
     cy.get(searchButton).then(($search) => {
       cy.get(exportButton).then(($icon) => {
@@ -178,6 +189,83 @@ describe("the export icon", () => {
       });
     });
     cy.document().should((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(doc.documentElement.clientWidth));
+  });
+
+  describe("the dialog", () => {
+    afterEach(() => {
+      cy.task("ankiCollection", { decks: [ROOT], notes: [] });
+      cy.request("POST", "/api/anki/sync");
+    });
+
+    it("says where the cards go and which stay, exports into the named subdeck, rejects a name Anki would not keep, and offers the subdecks it knows", () => {
+      approvedCard(4401, [tag]);
+      approvedCard(4402, [tag]);
+      cy.then(() => {
+        cy.task("ankiCollection", {
+          decks: [ROOT, `${ROOT}::Lec 1`],
+          notes: [{ guid: tagged[tagged.length - 1], cards: [{ ord: 0, deck: `${ROOT}::Lec 1` }] }],
+        });
+      });
+      cy.request("POST", "/api/anki/sync");
+      visit(`/?q=${encodeURIComponent(`tag:${tag}`)}`);
+      cy.get(exportButton).click();
+      cy.get(dialog).within(() => {
+        cy.contains("h2", "Export approved cards");
+        cy.contains(`1 card is new to Anki and goes to ${ROOT}.`);
+        cy.contains("1 card is already in Anki and stays where it is.");
+        cy.get('datalist option[value="Lec 1"]').should("exist");
+        cy.get("input").should("have.value", "");
+        cy.get("input").type("Lec 3 :: Verbs");
+        cy.contains(`goes to ${ROOT}::Lec 3::Verbs.`);
+        cy.get("input").clear().type("Lec 3::");
+        cy.get('[role="alert"]').should("contain", "A subdeck name cannot have an empty part between ::.");
+        cy.contains("button", exportNow).should("be.disabled");
+        cy.get("input").clear().type(`${ROOT}::Lec 3`);
+        cy.get('[role="alert"]').should("contain", `Leave ${ROOT} out of the subdeck: it is added for you.`);
+        cy.get("input").clear().type("Lec 3");
+      });
+      cy.axe(dialog);
+      cy.colorScheme("dark");
+      cy.axe(dialog);
+      cy.colorScheme("light");
+      cy.task<string[]>("downloads").then((before) => {
+        cy.intercept("GET", "/api/export*").as("export");
+        cy.get(dialog).contains("button", exportNow).click();
+        cy.wait("@export").its("request.url").should("include", "sub=Lec+3");
+        cy.task<string[]>("downloads", before.length + 1).should((after) => {
+          expect(after).to.have.length(before.length + 1);
+          expect(after.filter((name) => !before.includes(name))[0]).to.match(/-lec-3\.apkg$/);
+        });
+      });
+      cy.get(dialog).should("not.exist");
+      cy.get(exportButton).click();
+      cy.get('dialog[open] datalist option[value="Lec 3"]').should("exist");
+      cy.get("dialog[open] input").should("have.value", "");
+    });
+
+    it("says that nothing is known of Anki before the first sync, and puts every card in the one deck named", () => {
+      approvedCard(4403);
+      cy.intercept("GET", "/api/anki", { body: { root: ROOT, syncedAt: null, subdecks: [] } });
+      visit("/");
+      cy.get(exportButton).click();
+      cy.get(dialog).should("contain", "Anki has not been synced, so every card goes to " + ROOT + ".");
+      cy.get(dialog).find("input").type("Lec 3");
+      cy.get(dialog).should("contain", `every card goes to ${ROOT}::Lec 3.`);
+    });
+
+    it("closes with Escape or Cancel and asks for nothing", () => {
+      approvedCard(4403);
+      visit("/");
+      cy.intercept("GET", "/api/export*").as("export");
+      cy.get(exportButton).click();
+      cy.get(dialog).should("exist");
+      cy.pressEscape();
+      cy.get(dialog).should("not.exist");
+      cy.get(exportButton).click();
+      cy.get(dialog).contains("button", "Cancel").click();
+      cy.get(dialog).should("not.exist");
+      cy.get("@export.all").should("have.length", 0);
+    });
   });
 
   it("has no accessibility problems on the home page with the icon, in light and dark", () => {

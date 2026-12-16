@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { cardOrds } from "./anki-state";
+import { cardOrds, inAnki } from "./anki-state";
 import { exportMod } from "./anki-time";
 import { audioFileName, slotLabel, type ClipPlace } from "./audio";
 import { plainExample, splitExample } from "./validate";
@@ -15,6 +15,8 @@ const FONT_MEDIA_NAME = "_" + FONT_FILE;
 const PRODUCTION_DELAY = 20;
 const UNRANKED_BASE = 5000;
 const TEMPLATES_REVISED = Date.UTC(2026, 11, 11, 12, 0, 0);
+/** The collection's creation date, and the earliest modification time a package has. */
+const CREATED = 1_700_000_000_001;
 const DESCRIPTION =
   "The most common Modern Standard Arabic words in frequency order, with fully vowelled examples.";
 
@@ -25,9 +27,11 @@ const FIELDS = [
 type Field = (typeof FIELDS)[number];
 
 interface ExportOptions {
+  /** The root deck: every card goes in it or in a deck inside it. */
   deckName: string;
-  deckId: number;
   modelId: number;
+  /** Where cards that are new to Anki go, inside the root; none for the root itself. */
+  subdeck?: string | null;
   /** Where the template files and the font live; defaults to the app's own data. */
   resources?: string;
 }
@@ -90,6 +94,9 @@ function stableId(...parts: string[]): number {
   return 1_700_000_000_000 + Number(h.readBigUInt64BE(0) % 100_000_000_000n);
 }
 
+/** Anki matches a deck by its name and ignores the id, so the id is made from the name alone. */
+export const deckIdFor = (name: string): number => stableId("deck", name);
+
 const stripHtml = (s: string) => s.replace(/<[^>]*>/g, "").trim();
 const checksum = (s: string) => parseInt(createHash("sha1").update(stripHtml(s)).digest("hex").slice(0, 8), 16);
 
@@ -105,7 +112,7 @@ function modelJson(templates: Record<string, string>, opts: ExportOptions, mod: 
     name, ord, qfmt: front, afmt: back + panels, did: null, bqfmt: "", bafmt: "",
   });
   return {
-    id: String(opts.modelId), name: MODEL_NAME, type: 0, mod, usn: -1, sortf: 0, did: opts.deckId,
+    id: String(opts.modelId), name: MODEL_NAME, type: 0, mod, usn: -1, sortf: 0, did: deckIdFor(opts.deckName),
     tmpls: [
       tmpl("Recognition", 0, templates["recognition_front.html"], templates["recognition_back.html"]),
       tmpl("Production", 1, templates["production_front.html"], templates["production_back.html"]),
@@ -154,6 +161,8 @@ export function buildApkg(notes: Note[], readAudio: (key: string, place: ClipPla
   );
   const font = fs.readFileSync(path.join(process.cwd(), "public", FONT_FILE));
 
+  // A card Anki has stays in the root, where an import leaves it anyway; naming another deck for it would only make Anki create that deck empty.
+  const target = opts.subdeck ? `${opts.deckName}::${opts.subdeck}` : opts.deckName;
   const ordered = [...notes].sort(studyOrder);
   const unranked = new Map(
     [...new Map([...everyCard, ...notes].map((n) => [n.id, n])).values()]
@@ -192,13 +201,12 @@ export function buildApkg(notes: Note[], readAudio: (key: string, place: ClipPla
       v.Production = "y";
       cards.push({ ord: 1, due: due + PRODUCTION_DELAY });
     }
-    return { n, v, cards, mod: exportMod(n), tags: [...new Set(["pos::" + n.pos, rankBucket(n.rank), ...n.tags])] };
+    return { n, v, cards, deck: inAnki(n.anki) ? opts.deckName : target, mod: exportMod(n), tags: [...new Set(["pos::" + n.pos, rankBucket(n.rank), ...n.tags])] };
   });
 
-  const created = opts.deckId;
-  const latest = Math.max(created, TEMPLATES_REVISED, ...rows.map((r) => r.mod * 1000));
+  const latest = Math.max(CREATED, TEMPLATES_REVISED, ...rows.map((r) => r.mod * 1000));
   const sec = Math.floor(latest / 1000);
-  const createdDate = new Date(created);
+  const createdDate = new Date(CREATED);
   const crt = Date.UTC(createdDate.getUTCFullYear(), createdDate.getUTCMonth(), createdDate.getUTCDate(), 4) / 1000;
 
   const db = new Database(":memory:");
@@ -210,7 +218,12 @@ export function buildApkg(notes: Note[], readAudio: (key: string, place: ClipPla
       curModel: String(opts.modelId), nextPos: 1, sortType: "noteFld", sortBackwards: false, addToCur: true,
     }),
     JSON.stringify({ [opts.modelId]: modelJson(templates, opts, sec) }),
-    JSON.stringify({ "1": deckJson(1, "Default", "", sec), [opts.deckId]: deckJson(opts.deckId, opts.deckName, DESCRIPTION, sec) }),
+    JSON.stringify({
+      "1": deckJson(1, "Default", "", sec),
+      ...Object.fromEntries(
+        [...new Set(rows.map((r) => r.deck))].sort().map((name) => [deckIdFor(name), deckJson(deckIdFor(name), name, name === opts.deckName ? DESCRIPTION : "", sec)]),
+      ),
+    }),
     JSON.stringify(DECK_CONFIG),
   );
   const insertNote = db.prepare("INSERT INTO notes VALUES (?, ?, ?, ?, -1, ?, ?, ?, ?, 0, '')");
@@ -223,7 +236,7 @@ export function buildApkg(notes: Note[], readAudio: (key: string, place: ClipPla
       seen.set(nid, r.n.id);
       insertNote.run(nid, r.n.id, opts.modelId, r.mod, ` ${r.tags.join(" ")} `, FIELDS.map((f) => r.v[f]).join("\x1f"),
         stripHtml(r.v.Arabic), checksum(r.v.Arabic));
-      for (const c of r.cards) insertCard.run(stableId("card", r.n.id, String(c.ord)), nid, opts.deckId, c.ord, r.mod, c.due);
+      for (const c of r.cards) insertCard.run(stableId("card", r.n.id, String(c.ord)), nid, deckIdFor(r.deck), c.ord, r.mod, c.due);
     }
   })();
   const collection = db.serialize();

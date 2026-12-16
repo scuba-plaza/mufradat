@@ -13,8 +13,8 @@ export interface Config {
   audioRate: number;
   /** Anki's collection file, read by the sync and never written. */
   ankiCollection: string;
+  /** The one root deck: cards are exported into it or a subdeck of it, and the sync reads it and its subdecks. */
   deckName: string;
-  deckId: number;
   modelId: number;
 }
 
@@ -57,7 +57,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     audioRate: num("audio_rate", 0.9),
     ankiCollection: expand(env.MUFRADAT_ANKI_COLLECTION || text("anki_collection", path.join(home(), ".local", "share", "Anki2", "User 1", "collection.anki2"))),
     deckName: text("deck_name", "Arabic MSA Core"),
-    deckId: num("deck_id", 1_700_000_000_001),
     modelId: num("model_id", 1_700_000_000_002),
   };
 }

@@ -9,7 +9,7 @@ import type { SortKey } from "@/lib/query/fields";
 import { nextSort, withSort } from "@/lib/query/parse";
 import { context } from "@/lib/server";
 import type { WordStatus } from "@/lib/types";
-import { approvedIds, continueFrom, rowHref, view, wordRows } from "@/lib/words";
+import { approvedIds, approvedInAnki, continueFrom, rowHref, view, wordRows } from "@/lib/words";
 
 const PAGE_SIZE = 30;
 
@@ -59,7 +59,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
         </div>
       </section>
       <WordBar q={q} error={error}>
-        <ExportButton q={q} count={approvedIds(rows).length} />
+        <ExportButton q={q} count={approvedIds(rows).length} known={approvedInAnki(rows)} />
       </WordBar>
       <nav aria-label="Status" className="mt-2 flex flex-wrap gap-1">
         {TABS.map((tab) => (

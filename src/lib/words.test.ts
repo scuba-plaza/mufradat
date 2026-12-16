@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { continueFrom, continueTarget, defaultOrder, cardPath, neighbour, nextCardPath, openCard, rowHref, view, wordRows } from "./words";
+import { approvedIds, approvedInAnki, continueFrom, continueTarget, defaultOrder, cardPath, neighbour, nextCardPath, openCard, rowHref, view, wordRows } from "./words";
 import { openStore, type Store } from "./store";
 import type { WordRow } from "./types";
 
@@ -569,5 +569,31 @@ describe("the list once the cards have been changed here for Anki", () => {
     expect([found(s, "anki:pending"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], []]);
     s.replaceAnkiSync("Arabic MSA Core", { cards: [], outside: [] });
     expect([found(s, "anki:pending"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], [a]]);
+  });
+});
+
+describe("the approved cards Anki already has", () => {
+  const seen = (guid: string) => ({ guid, ord: 0, flag: 0, suspended: false, deck: "Arabic MSA Core", modified: 0, leech: false, marked: false });
+
+  it("are counted from the last sync, among the approved cards of a search, and are none before the first sync", () => {
+    const s = openStore(":memory:");
+    const approve = (rank: number) => {
+      const id = s.createNote({ lemma: ["", "جَ", "دَ", "هَ"][rank], english: "x", pos: "noun", rank }).id;
+      finish(s, id);
+      expect(s.approve(id).ok).toBe(true);
+      return id;
+    };
+    const [inDeck, elsewhere, absent] = [approve(1), approve(2), approve(3)];
+    const draft = s.createNote({ lemma: "وَ", english: "x", pos: "noun", rank: 4 }).id;
+    const counted = () => {
+      const { rows } = view(s, "");
+      return [approvedIds(rows).length, approvedInAnki(rows)];
+    };
+    expect(counted()).toEqual([3, 0]);
+    s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(inDeck), seen(draft)], outside: [{ guid: elsewhere, deck: "Default" }] });
+    expect(counted()).toEqual([3, 2]);
+    expect(absent).toBeTruthy();
+    const { rows } = view(s, "rank:3");
+    expect([approvedIds(rows).length, approvedInAnki(rows)]).toEqual([1, 0]);
   });
 });

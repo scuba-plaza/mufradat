@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildApkg } from "./anki";
+import { buildApkg, deckIdFor } from "./anki";
 import { audioKey, audioPath } from "./audio";
 import { openStore, type Store } from "./store";
 import { unzip } from "./testing/deck";
@@ -17,16 +17,17 @@ function collection(apkg: Buffer) {
   const files = unzip(apkg);
   const db = new Database(files.get("collection.anki2")!);
   const notes = db.prepare("SELECT * FROM notes ORDER BY id").all() as { flds: string; tags: string; guid: string; mod: number }[];
-  const cards = db.prepare("SELECT c.ord, c.due, n.guid FROM cards c JOIN notes n ON n.id = c.nid ORDER BY n.guid, c.ord").all() as
-    { ord: number; due: number; guid: string }[];
-  const col = db.prepare("SELECT models, decks FROM col").get() as { models: string; decks: string };
-  const model = Object.values(JSON.parse(col.models))[0] as { name: string; flds: { name: string }[]; tmpls: { name: string; qfmt: string; afmt: string }[]; css: string };
-  const decks = Object.values(JSON.parse(col.decks)) as { name: string; id: number }[];
+  const cards = db.prepare("SELECT c.ord, c.due, c.did, c.flags, c.queue, c.type, n.guid FROM cards c JOIN notes n ON n.id = c.nid ORDER BY n.guid, c.ord").all() as
+    { ord: number; due: number; did: number; flags: number; queue: number; type: number; guid: string }[];
+  const col = db.prepare("SELECT models, decks, crt FROM col").get() as { models: string; decks: string; crt: number };
+  const model = Object.values(JSON.parse(col.models))[0] as { did: number; name: string; flds: { name: string }[]; tmpls: { name: string; qfmt: string; afmt: string }[]; css: string };
+  const decks = Object.values(JSON.parse(col.decks)) as { name: string; id: number; desc: string }[];
   const media = JSON.parse(files.get("media")!.toString()) as Record<string, string>;
-  return { files, notes, cards, model, decks, media, fieldsOf: (i: number) => Object.fromEntries(notes[i].flds.split("\x1f").map((v, j) => [FIELDS[j], v])) };
+  return { files, notes, cards, model, decks, media, crt: col.crt, fieldsOf: (i: number) => Object.fromEntries(notes[i].flds.split("\x1f").map((v, j) => [FIELDS[j], v])) };
 }
 
-const options = { deckName: "Arabic MSA Core", deckId: 1_700_000_000_123, modelId: 1_700_000_000_456 };
+const ROOT = "Arabic MSA Core";
+const options = { deckName: ROOT, modelId: 1_700_000_000_456 };
 
 function approvedStore() {
   const s = openStore(":memory:");
@@ -205,5 +206,124 @@ describe("exporting approved cards", () => {
 
   it("refuses to build an empty package", () => {
     expect(() => buildApkg([], () => Buffer.alloc(0), options)).toThrow(/no approved cards/);
+  });
+});
+
+describe("the decks of a package", () => {
+  const seen = (guid: string, ord: number, deck: string, over: Partial<{ flag: number; suspended: boolean }> = {}) =>
+    ({ guid, ord, flag: 0, suspended: false, deck, modified: 0, leech: false, marked: false, ...over });
+
+  /** Four cards: one Anki has in the root, one it has in a subdeck, one it has outside the root, and one it does not have. */
+  function cards() {
+    const s = openStore(":memory:");
+    const make = (lemma: string, rank: number) => s.createNote({ lemma, english: lemma, pos: "noun", rank });
+    const [inRoot, inSub, elsewhere, fresh] = [make("جَ", 1), make("دَ", 2), make("هَ", 3), make("وَ", 1500)];
+    const sync = () => s.replaceAnkiSync(ROOT, {
+      cards: [
+        seen(inRoot.id, 0, ROOT), seen(inRoot.id, 1, ROOT), seen(inSub.id, 0, `${ROOT}::Lec 1`), seen(inSub.id, 1, `${ROOT}::Lec 1`),
+      ],
+      outside: [{ guid: elsewhere.id, deck: "Default" }],
+    });
+    const get = (n: Note) => s.getNote(n.id)!;
+    return { s, sync, inRoot, inSub, elsewhere, fresh, get };
+  }
+  const deckNames = (c: ReturnType<typeof collection>) => c.decks.map((d) => d.name).sort();
+  const placed = (c: ReturnType<typeof collection>, n: Note) =>
+    [...new Set(c.cards.filter((x) => x.guid === n.id).map((x) => c.decks.find((d) => d.id === x.did)!.name))];
+
+  it("names every deck by an id made from its name alone, so that the id is the same wherever it is made", () => {
+    expect(deckIdFor(ROOT)).toBe(deckIdFor(ROOT));
+    expect(deckIdFor(ROOT)).not.toBe(deckIdFor(`${ROOT}::Lec 1`));
+    expect(Number.isSafeInteger(deckIdFor(ROOT))).toBe(true);
+    expect(deckIdFor(ROOT)).toBeGreaterThan(1);
+    const { s, inRoot, get } = cards();
+    const c = collection(buildApkg([get(inRoot)], read(s), options));
+    expect(c.decks.find((d) => d.name === ROOT)!.id).toBe(deckIdFor(ROOT));
+    expect(c.model.did).toBe(deckIdFor(ROOT));
+  });
+
+  it("puts every card in the root deck, and declares only it and the default deck, when no subdeck is named", () => {
+    const { s, sync, inRoot, inSub, fresh, get } = cards();
+    sync();
+    const c = collection(buildApkg([get(inRoot), get(inSub), get(fresh)], read(s), options));
+    expect(deckNames(c)).toEqual([ROOT, "Default"]);
+    expect(c.cards.every((x) => x.did === deckIdFor(ROOT))).toBe(true);
+    expect(c.decks.find((d) => d.name === ROOT)!.desc).toContain("frequency order");
+    const blank = collection(buildApkg([get(inRoot), get(inSub), get(fresh)], read(s), { ...options, subdeck: null }));
+    expect(blank.files.get("collection.anki2")).toEqual(c.files.get("collection.anki2"));
+  });
+
+  it("puts a card Anki has in the root and a card new to Anki in the subdeck, whatever the sync found of the first", () => {
+    const { s, sync, inRoot, inSub, elsewhere, fresh, get } = cards();
+    sync();
+    const c = collection(buildApkg([get(inRoot), get(inSub), get(elsewhere), get(fresh)], read(s), { ...options, subdeck: "Lec 3" }));
+    expect([inRoot, inSub, elsewhere, fresh].map((n) => placed(c, n))).toEqual([[ROOT], [ROOT], [ROOT], [`${ROOT}::Lec 3`]]);
+    expect(deckNames(c)).toEqual([ROOT, `${ROOT}::Lec 3`, "Default"]);
+    expect(c.decks.find((d) => d.name === `${ROOT}::Lec 3`)!.id).toBe(deckIdFor(`${ROOT}::Lec 3`));
+    expect(c.decks.find((d) => d.name === `${ROOT}::Lec 3`)!.desc).toBe("");
+  });
+
+  it("puts every card in the subdeck before the first sync, since nothing is known of what Anki has", () => {
+    const { s, inRoot, fresh, get } = cards();
+    const c = collection(buildApkg([get(inRoot), get(fresh)], read(s), { ...options, subdeck: "Lec 3" }));
+    expect([inRoot, fresh].map((n) => placed(c, n))).toEqual([[`${ROOT}::Lec 3`], [`${ROOT}::Lec 3`]]);
+  });
+
+  it("declares only the decks some card is in, so no empty deck is made in Anki, and the same package whatever subdeck is named when it holds nothing new", () => {
+    const { s, sync, inRoot, inSub, fresh, get } = cards();
+    sync();
+    const onlyNew = collection(buildApkg([get(fresh)], read(s), { ...options, subdeck: "Lec 3::Verbs" }));
+    expect(deckNames(onlyNew)).toEqual([`${ROOT}::Lec 3::Verbs`, "Default"]);
+    const known = (subdeck: string | null) => buildApkg([get(inRoot), get(inSub)], read(s), { ...options, subdeck });
+    expect(deckNames(collection(known("Lec 3")))).toEqual([ROOT, "Default"]);
+    expect(known("Lec 3").equals(known("Lec 4"))).toBe(true);
+    expect(known("Lec 3").equals(known(null))).toBe(true);
+  });
+
+  it("never names a deck outside the root, whatever is exported and wherever", () => {
+    const { s, sync, inRoot, inSub, elsewhere, fresh, get } = cards();
+    const everything = [inRoot, inSub, elsewhere, fresh].map(get);
+    for (const synced of [false, true]) {
+      if (synced) sync();
+      for (const subdeck of [null, "Lec 3", "Lec 3::Verbs", "درس"]) {
+        const c = collection(buildApkg(everything.map((n) => get(n)), read(s), { ...options, subdeck }));
+        for (const { name, id } of c.decks) {
+          if (id === 1) continue;
+          expect(name === ROOT || name.startsWith(`${ROOT}::`), `${name} (${synced}, ${subdeck})`).toBe(true);
+        }
+        expect(c.cards.every((x) => c.decks.some((d) => d.id === x.did && d.id !== 1))).toBe(true);
+      }
+    }
+  });
+
+  it("carries no flag, no suspension and no scheduling, whatever Anki showed or Mufradat has waiting for it, since the add-on is the one way those reach Anki", () => {
+    const { s, inRoot, inSub, elsewhere, fresh, get } = cards();
+    s.replaceAnkiSync(ROOT, {
+      cards: [seen(inRoot.id, 0, ROOT, { flag: 7, suspended: true }), seen(inRoot.id, 1, ROOT, { flag: 1 })],
+      outside: [],
+    });
+    s.setAnkiEdit(inRoot.id, 0, "flag", 3);
+    s.setAnkiEdit(inRoot.id, 1, "suspended", 1);
+    s.setAnkiEdit(fresh.id, 0, "flag", 2);
+    const c = collection(buildApkg([inRoot, inSub, elsewhere, fresh].map(get), read(s), { ...options, subdeck: "Lec 3" }));
+    expect(c.cards.length).toBe(7);
+    expect(c.cards.map((x) => [x.flags, x.queue, x.type])).toEqual(c.cards.map(() => [0, 0, 0]));
+  });
+
+  it("gives the same bytes for the same cards and subdeck in any order, and other bytes for another subdeck", () => {
+    const { s, sync, inRoot, fresh, get } = cards();
+    sync();
+    const build = (list: Note[], subdeck: string | null) => buildApkg(list, read(s), { ...options, subdeck });
+    const once = build([get(inRoot), get(fresh)], "Lec 3");
+    expect(build([get(fresh), get(inRoot)], "Lec 3").equals(once)).toBe(true);
+    expect(build([get(inRoot), get(fresh)], "Lec 3").equals(once)).toBe(true);
+    expect(build([get(inRoot), get(fresh)], "Lec 4").equals(once)).toBe(false);
+  });
+
+  it("dates the collection by a constant of its own, not by the name or the id of any deck", () => {
+    const { s, inRoot, get } = cards();
+    const crt = (deckName: string) => collection(buildApkg([get(inRoot)], read(s), { ...options, deckName })).crt;
+    expect(crt(ROOT)).toBe(crt("Another root"));
+    expect(crt(ROOT)).toBe(Date.UTC(2023, 10, 14, 4) / 1000);
   });
 });

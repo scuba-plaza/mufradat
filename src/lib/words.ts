@@ -1,4 +1,4 @@
-import { effectiveFlag, effectiveLeech, effectiveSuspended } from "./anki-state";
+import { effectiveFlag, effectiveLeech, effectiveSuspended, inAnki } from "./anki-state";
 import { changedHere } from "./anki-time";
 import { cardForRank, lookup, rankedWords, wiktionaryWords } from "./lexicon";
 import { wordStatus } from "./missing";
@@ -107,6 +107,10 @@ export const continueTarget = (store: Store): WordRow | null => continueFrom(wor
 
 export const approvedIds = (rows: WordRow[]): string[] =>
   rows.flatMap((r) => (r.status === "approved" && r.id !== null ? [r.id] : []));
+
+/** How many of the approved cards among the rows the last sync found in Anki. */
+export const approvedInAnki = (rows: WordRow[]): number =>
+  rows.filter((r) => r.status === "approved" && r.id !== null && inAnki(r.anki)).length;
 
 interface View {
   rows: WordRow[];

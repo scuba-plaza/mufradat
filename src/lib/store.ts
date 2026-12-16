@@ -440,6 +440,11 @@ export function openStore(dir: string) {
     return db.transaction(() => ids.reduce((sum, id) => sum + take.run(id).changes, 0))();
   }
 
+  /** The decks of the cards the last sync saw in Anki, each once. */
+  function ankiDecks(): string[] {
+    return (db.prepare("SELECT DISTINCT deck FROM anki_cards ORDER BY deck").all() as { deck: string }[]).map((r) => r.deck);
+  }
+
   function deleteNote(id: string): void {
     db.prepare("DELETE FROM notes WHERE id = ?").run(id);
   }
@@ -494,7 +499,7 @@ export function openStore(dir: string) {
   }
 
   return {
-    root, findNote, allNotes, counts, check, exportDatabase, audioKeys, isOpen: () => db.open, close: () => db.close(), getNote, deleteNote, ankiSync, replaceAnkiSync, setAnkiEdit, ankiPending, acknowledgeAnki, unusedAudio, deleteUnusedAudio, createNote, updateNote, setTags, setAudio, removeAudio, setAudioError, setExampleError,
+    root, findNote, allNotes, counts, check, exportDatabase, audioKeys, isOpen: () => db.open, close: () => db.close(), getNote, deleteNote, ankiSync, replaceAnkiSync, setAnkiEdit, ankiPending, acknowledgeAnki, ankiDecks, unusedAudio, deleteUnusedAudio, createNote, updateNote, setTags, setAudio, removeAudio, setAudioError, setExampleError,
     applyGeneratedExample, approve, suspend, unsuspend,
   };
 }

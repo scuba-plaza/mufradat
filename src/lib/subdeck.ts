@@ -1,0 +1,36 @@
+/** How Anki compares deck names: ignoring case and Unicode form. */
+export const deckKey = (name: string): string => name.normalize("NFC").toLowerCase();
+
+const MAX_LENGTH = 200;
+
+export type Subdeck = { sub: string | null } | { error: string };
+
+/**
+ * Reads the subdeck an export puts new cards in, typed inside the root deck: null for none. Every part is trimmed and the name is
+ * Unicode-normalised, so the name written into the package is the one Anki makes.
+ */
+export function parseSubdeck(raw: string, root: string): Subdeck {
+  const typed = raw.trim();
+  if (typed === "") return { sub: null };
+  const parts = typed.normalize("NFC").split("::").map((part) => part.trim());
+  if (parts.some((part) => part === "")) return { error: "A subdeck name cannot have an empty part between ::." };
+  const sub = parts.join("::");
+  if (/\p{Cc}/u.test(sub)) return { error: "A subdeck name cannot hold control characters." };
+  if ([...sub].length > MAX_LENGTH) return { error: `A subdeck name is at most ${MAX_LENGTH} characters.` };
+  if (deckKey(sub) === deckKey(root) || deckKey(sub).startsWith(`${deckKey(root)}::`)) {
+    return { error: `Leave ${root} out of the subdeck: it is added for you.` };
+  }
+  return { sub };
+}
+
+/** The part of a file name that says which subdeck an export is for. */
+export const subdeckSlug = (sub: string | null): string =>
+  (sub ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
+
+/** The subdecks of the root among the decks Anki has, written without the root, sorted, each once. */
+export function subdecksOf(root: string, decks: readonly string[]): string[] {
+  const depth = root.split("::").length;
+  const inside = `${deckKey(root)}::`;
+  const subdecks = decks.filter((deck) => deckKey(deck).startsWith(inside)).map((deck) => deck.split("::").slice(depth).join("::"));
+  return [...new Set(subdecks)].sort();
+}
