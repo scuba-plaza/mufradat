@@ -338,10 +338,7 @@ describe("a suspended word", () => {
   it("is found by what Anki shows of it, since a leech is suspended by definition", () => {
     const s = openStore(":memory:");
     const id = openWord(s, { rank: 1 })!;
-    s.replaceAnkiSync("Arabic MSA Core", {
-      cards: [0, 1].map((ord) => ({ guid: id, ord, flag: 7, suspended: true, deck: "Arabic MSA Core", modified: 0, leech: true, marked: false })),
-      outside: [],
-    });
+    s.replaceAnkiSync("Arabic MSA Core", [0, 1].map((ord) => ({ guid: id, ord, flag: 7, suspended: true, deck: "Arabic MSA Core", modified: 0, leech: true, marked: false })));
     expect(view(s, "anki:leech flag:purple", now).rows.map((r) => [r.id, r.status])).toEqual([[id, "suspended"]]);
   });
 
@@ -528,7 +525,7 @@ describe("the list after a sync with Anki", () => {
     const s = openStore(":memory:");
     const [flagged, older, absent] = [1, 2, 3].map((rank) => s.createWord({ headword: String(rank), english: "x", pos: "noun", rank }).id);
     const same = Date.parse("2026-11-10T10:00:00Z") / 1000;
-    s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(flagged, { flag: 7, modified: same }), seen(older, { modified: same - 60, leech: true })], outside: [] });
+    s.replaceAnkiSync("Arabic MSA Core", [seen(flagged, { flag: 7, modified: same }), seen(older, { modified: same - 60, leech: true })]);
     expect(found(s, "flag:purple")).toEqual([flagged]);
     expect(found(s, "anki:leech")).toEqual([older]);
     expect(found(s, "anki:edited")).toEqual([older]);
@@ -554,10 +551,7 @@ describe("the list once the words have been changed in Mufradat for Anki", () =>
   it("finds a card by what it will have in Anki, not by what Anki showed, and says what is still waiting", () => {
     const s = openStore(":memory:");
     const [a, b, c] = [1, 2, 3].map((rank) => s.createWord({ headword: String(rank), english: "x", pos: "noun", rank }).id);
-    s.replaceAnkiSync("Arabic MSA Core", {
-      cards: [seen(a, 0, { flag: 7 }), seen(a, 1), seen(b, 0, { suspended: true }), seen(b, 1, { suspended: true }), seen(c, 0, { leech: true }), seen(c, 1, { leech: true })],
-      outside: [],
-    });
+    s.replaceAnkiSync("Arabic MSA Core", [seen(a, 0, { flag: 7 }), seen(a, 1), seen(b, 0, { suspended: true }), seen(b, 1, { suspended: true }), seen(c, 0, { leech: true }), seen(c, 1, { leech: true })]);
     expect([found(s, "flag:purple"), found(s, "status:suspended"), found(s, "anki:leech"), found(s, "anki:waiting")]).toEqual([[a], [b], [c], []]);
     s.requestAnkiChange(a, 0, "flag", 2);
     s.requestAnkiChange(a, 1, "flag", 1);
@@ -580,7 +574,7 @@ describe("the list once the words have been changed in Mufradat for Anki", () =>
     const a = s.createWord({ headword: "1", english: "x", pos: "noun", rank: 1 }).id;
     s.requestAnkiChange(a, 0, "flag", 7);
     expect([found(s, "anki:waiting"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], []]);
-    s.replaceAnkiSync("Arabic MSA Core", { cards: [], outside: [] });
+    s.replaceAnkiSync("Arabic MSA Core", []);
     expect([found(s, "anki:waiting"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], [a]]);
   });
 });
@@ -603,7 +597,7 @@ describe("the approved cards Anki already has", () => {
       return [approvedIds(rows).length, approvedInAnki(rows)];
     };
     expect(counted()).toEqual([3, 0]);
-    s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(inDeck), seen(draft)], outside: [{ guid: elsewhere, deck: "Default" }] });
+    s.replaceAnkiSync("Arabic MSA Core", [seen(inDeck), { ...seen(elsewhere), deck: "Other" }, seen(draft)]);
     expect(counted()).toEqual([3, 2]);
     expect(absent).toBeTruthy();
     const { rows } = view(s, "rank:3");

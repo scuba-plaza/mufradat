@@ -86,11 +86,11 @@ const tag: Field = {
 };
 
 /** The flags on the word's cards in Anki; none before a sync or when the word is not in Anki. */
-const flagsOf = (row: WordRow) => (row.anki?.inDeck ? row.anki.cards.flatMap((c) => flagOf(c.flag) ?? []) : []);
+const flagsOf = (row: WordRow) => (row.anki?.cards ?? []).flatMap((c) => flagOf(c.flag) ?? []);
 
 /** A flag is found by its colour or by what it stands for, so flag:red and flag:audio are the same; any and none count every flag. */
 const flag = choice([...FLAGS.map((f) => f.colour), ...FLAGS.flatMap((f) => f.fix ?? []), "any", "none"], (row) => {
-  if (!row.anki?.inDeck) return [];
+  if (!row.anki || row.anki.cards.length === 0) return [];
   const flags = flagsOf(row);
   return [...flags.flatMap((f) => (f.fix ? [f.colour, f.fix] : [f.colour])), flags.length > 0 ? "any" : "none"];
 });
@@ -98,11 +98,11 @@ const flag = choice([...FLAGS.map((f) => f.colour), ...FLAGS.flatMap((f) => f.fi
 const anki = choice(["leech", "marked", "missing", "edited", "waiting"], (row) => {
   const waiting = row.pending ? ["waiting"] : [];
   if (!row.anki) return waiting;
-  if (!row.anki.inDeck) return row.id === null || row.anki.elsewhere.length > 0 ? waiting : ["missing", ...waiting];
+  if (row.anki.cards.length === 0) return ["missing", ...waiting];
   return [
     ...(row.anki.leech ? ["leech"] : []),
     ...(row.anki.marked ? ["marked"] : []),
-    ...(row.anki.changed ? ["edited"] : []),
+    ...(row.anki.edited ? ["edited"] : []),
     ...waiting,
   ];
 });

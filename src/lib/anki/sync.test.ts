@@ -52,8 +52,8 @@ describe("syncing with Anki", () => {
     expect(summary).toEqual({
       root: ROOT,
       syncedAt: s.ankiSync()!.syncedAt,
-      notes: 3,
-      cards: 5,
+      words: 4,
+      cards: 7,
       flags: [
         { number: 7, colour: "purple", label: "Hint missing", cards: 2 },
         { number: 1, colour: "red", label: "Audio wrong", cards: 1 },
@@ -69,9 +69,9 @@ describe("syncing with Anki", () => {
       outside: { cards: 2, decks: ["Archive", "Other"] },
       strangers: 1,
     });
-    expect(s.getWord(a)!.anki).toMatchObject({ inDeck: true, cards: [{ flag: 7 }, { flag: 0 }] });
-    expect(s.getWord(c)!.anki).toEqual({ inDeck: false, elsewhere: [] });
-    expect(s.getWord(d)!.anki).toEqual({ inDeck: false, elsewhere: ["Archive", "Other"] });
+    expect(s.getWord(a)!.anki).toMatchObject({ cards: [{ flag: 7 }, { flag: 0 }] });
+    expect(s.getWord(c)!.anki).toEqual({ modified: 0, leech: false, marked: false, cards: [] });
+    expect(s.getWord(d)!.anki!.cards.map((x) => x.deck)).toEqual(["Other", "Archive"]);
   });
 
   it("tells what Anki has, and apart from that how many words have a change waiting for Anki", () => {
@@ -117,6 +117,6 @@ describe("syncing with Anki", () => {
     );
     expect(() => syncAnki(s, { ankiCollection: file, deckName: "Spanish" })).toThrow('The collection does not have the Anki deck “Spanish”.');
     expect(s.ankiSync()).toEqual(earlier);
-    expect(s.getWord(a)!.anki).toMatchObject({ inDeck: true });
+    expect(s.getWord(a)!.anki!.cards).toHaveLength(1);
   });
 });

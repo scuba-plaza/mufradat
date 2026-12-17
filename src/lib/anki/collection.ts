@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Refused } from "../errors";
-import { ankiDeck, deckKey } from "./deck";
+import { ankiDeck, isInside } from "./deck";
 
 /** One card of the tree, joined with its note. */
 export interface TreeCard {
@@ -18,12 +18,6 @@ export interface TreeCard {
   modified: number;
   leech: boolean;
   marked: boolean;
-}
-
-export interface Tree {
-  cards: TreeCard[];
-  /** Cards of known notes whose home deck is not in the tree. */
-  outside: { guid: string; deck: string }[];
 }
 
 const DECKS = "SELECT id, name FROM decks";
@@ -69,37 +63,24 @@ function sentence(names: string[]): string {
 }
 
 /**
- * Reads the root deck and all its subdecks. A card counts for the deck it came from, not for a filtered deck holding it.
- * Cards of notes in `known` that live elsewhere are listed in `outside`, so a sync can say where they went.
+ * Reads every Anki card of the notes in `known`, wherever it is, and the cards inside the Anki deck of notes that are not known, which
+ * the sync counts as strangers. A card counts for the deck it came from, not for a filtered deck holding it.
  */
-export function readTree(db: Database.Database, root: string, known: ReadonlySet<string>): Tree {
-  const decks = new Map((db.prepare(DECKS).all() as { id: number; name: string }[]).map((d) => [d.id, d.name]));
-  const wanted = deckKey(root);
-  const within = (name: string) => {
-    const key = deckKey(shown(name));
-    return key === wanted || key.startsWith(`${wanted}::`);
-  };
-  const inTree = new Set([...decks].filter(([, name]) => within(name)).map(([id]) => id));
-  if (inTree.size === 0) {
-    const names = [...decks.values()].map(shown).sort();
+export function readAnki(db: Database.Database, root: string, known: ReadonlySet<string>): TreeCard[] {
+  const decks = new Map((db.prepare(DECKS).all() as { id: number; name: string }[]).map((d) => [d.id, shown(d.name)]));
+  if (![...decks.values()].some((name) => isInside(name, root))) {
+    const names = [...decks.values()].sort();
     throw new Refused(`The collection does not have ${ankiDeck(root)}. ${sentence(names)} Set deck_name in config.toml to the Anki deck you want to sync.`);
   }
   const rows = db.prepare(CARDS).all() as
     { guid: string; modified: number; tags: string; ord: number; queue: number; flag: number; home: number }[];
   rows.sort((a, b) => (a.guid < b.guid ? -1 : a.guid > b.guid ? 1 : a.ord - b.ord));
-  const tree: Tree = { cards: [], outside: [] };
+  const cards: TreeCard[] = [];
   for (const r of rows) {
     const deck = decks.get(r.home);
-    if (deck === undefined) continue;
-    if (inTree.has(r.home)) {
-      const tags = new Set(r.tags.toLowerCase().split(/\s+/));
-      tree.cards.push({
-        guid: r.guid, ord: r.ord, flag: r.flag, suspended: r.queue === -1, deck: shown(deck),
-        modified: r.modified, leech: tags.has("leech"), marked: tags.has("marked"),
-      });
-    } else if (known.has(r.guid)) {
-      tree.outside.push({ guid: r.guid, deck: shown(deck) });
-    }
+    if (deck === undefined || !(known.has(r.guid) || isInside(deck, root))) continue;
+    const tags = new Set(r.tags.toLowerCase().split(/\s+/));
+    cards.push({ guid: r.guid, ord: r.ord, flag: r.flag, suspended: r.queue === -1, deck, modified: r.modified, leech: tags.has("leech"), marked: tags.has("marked") });
   }
-  return tree;
+  return cards;
 }

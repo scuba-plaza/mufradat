@@ -3,7 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readTree, withCollection } from "./collection";
+import { readAnki, withCollection } from "./collection";
+import { isInside } from "./deck";
 import { ankiCollection, type FixtureNote } from "../testing/anki-collection";
 
 let dir = "";
@@ -12,12 +13,12 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const ROOT = "Arabic MSA Core";
 
-/** Builds a collection, reads the tree of the root deck, and closes it. */
+/** Builds a collection, reads the Anki cards of the known notes and of the root deck, and closes it. */
 function read(decks: string[], notes: FixtureNote[], known: string[] = [], root = ROOT) {
   const file = path.join(dir, "collection.anki2");
   const db = ankiCollection(file, { decks, notes });
   try {
-    return withCollection(file, (anki) => readTree(anki, root, new Set(known)));
+    return withCollection(file, (anki) => readAnki(anki, root, new Set(known)));
   } finally {
     db.close();
   }
@@ -25,7 +26,7 @@ function read(decks: string[], notes: FixtureNote[], known: string[] = [], root 
 
 describe("reading the deck tree", () => {
   it("takes the root deck and every subdeck of it, and nothing of a deck with a similar name", () => {
-    const tree = read(
+    const cards = read(
       [ROOT, `${ROOT}::Lec 2`, `${ROOT}::Lec 2::Extra`, `${ROOT} 2`, "Other"],
       [
         { guid: "a", cards: [{ deck: ROOT }] },
@@ -35,14 +36,14 @@ describe("reading the deck tree", () => {
         { guid: "e", cards: [{ deck: "Other" }] },
       ],
     );
-    expect(tree.cards.map((c) => [c.guid, c.deck])).toEqual([
+    expect(cards.map((c) => [c.guid, c.deck])).toEqual([
       ["a", ROOT], ["b", `${ROOT}::Lec 2`], ["c", `${ROOT}::Lec 2::Extra`],
     ]);
   });
 
   it("finds a root that is itself a subdeck, with its subdecks, and not its siblings or its parent", () => {
     const root = "Languages::Arabic";
-    const tree = read(
+    const cards = read(
       ["Languages", root, `${root}::Lec 2`, "Languages::Arabic 2", "Languages::French"],
       [
         { guid: "a", cards: [{ deck: root }] },
@@ -54,17 +55,17 @@ describe("reading the deck tree", () => {
       ["c", "d", "e"],
       root,
     );
-    expect(tree.cards.map((c) => [c.guid, c.deck])).toEqual([["a", root], ["b", `${root}::Lec 2`]]);
-    expect(tree.outside.map((o) => [o.guid, o.deck])).toEqual([["c", "Languages"], ["d", "Languages::Arabic 2"], ["e", "Languages::French"]]);
+    expect(cards.filter((c) => isInside(c.deck, root)).map((c) => [c.guid, c.deck])).toEqual([["a", root], ["b", `${root}::Lec 2`]]);
+    expect(cards.filter((c) => !isInside(c.deck, root)).map((c) => [c.guid, c.deck])).toEqual([["c", "Languages"], ["d", "Languages::Arabic 2"], ["e", "Languages::French"]]);
   });
 
   it("finds the root whatever its case or Unicode form, as Anki does", () => {
-    const tree = read(["Café"], [{ guid: "a", cards: [{ deck: "Café" }] }], [], "café".toUpperCase());
-    expect(tree.cards.map((c) => c.guid)).toEqual(["a"]);
+    const cards = read(["Café"], [{ guid: "a", cards: [{ deck: "Café" }] }], [], "café".toUpperCase());
+    expect(cards.map((c) => c.guid)).toEqual(["a"]);
   });
 
   it("reads each card's flag colour, suspension and the note's time", () => {
-    const tree = read(
+    const cards = read(
       [ROOT],
       [{ guid: "a", mod: 1_700_000_123, cards: [
         { ord: 0, flags: 7 },
@@ -74,14 +75,14 @@ describe("reading the deck tree", () => {
         { ord: 4, queue: 2 },
       ].map((c) => ({ ...c, deck: ROOT })) }],
     );
-    expect(tree.cards.map((c) => [c.ord, c.flag, c.suspended])).toEqual([
+    expect(cards.map((c) => [c.ord, c.flag, c.suspended])).toEqual([
       [0, 7, false], [1, 3, true], [2, 0, false], [3, 0, false], [4, 0, false],
     ]);
-    expect(tree.cards.every((c) => c.modified === 1_700_000_123)).toBe(true);
+    expect(cards.every((c) => c.modified === 1_700_000_123)).toBe(true);
   });
 
   it("reads leech and marked as whole tags, whatever their case", () => {
-    const tree = read(
+    const cards = read(
       [ROOT],
       [
         { guid: "a", tags: " lec_2 Leech pos::noun ", cards: [{ deck: ROOT }] },
@@ -90,13 +91,13 @@ describe("reading the deck tree", () => {
         { guid: "d", cards: [{ deck: ROOT }] },
       ],
     );
-    expect(tree.cards.map((c) => [c.guid, c.leech, c.marked])).toEqual([
+    expect(cards.map((c) => [c.guid, c.leech, c.marked])).toEqual([
       ["a", true, false], ["b", false, true], ["c", false, false], ["d", false, false],
     ]);
   });
 
   it("counts a card that sits in a filtered deck for the deck it came from", () => {
-    const tree = read(
+    const cards = read(
       [ROOT, `${ROOT}::Lec 2`, "Filtered", `${ROOT}::Filtered`],
       [
         { guid: "in", cards: [{ deck: `${ROOT}::Lec 2`, filtered: "Filtered" }] },
@@ -105,12 +106,11 @@ describe("reading the deck tree", () => {
       ],
       ["in", "inFilteredInside", "out"],
     );
-    expect(tree.cards.map((c) => [c.guid, c.deck])).toEqual([["in", `${ROOT}::Lec 2`], ["inFilteredInside", `${ROOT}::Lec 2`]]);
-    expect(tree.outside).toEqual([{ guid: "out", deck: "Other" }]);
+    expect(cards.map((c) => [c.guid, c.deck])).toEqual([["in", `${ROOT}::Lec 2`], ["inFilteredInside", `${ROOT}::Lec 2`], ["out", "Other"]]);
   });
 
-  it("reports the cards of the known notes found in other decks, and ignores the rest of the collection", () => {
-    const tree = read(
+  it("reads the cards of the known notes wherever they are, and ignores the rest of the collection", () => {
+    const cards = read(
       [ROOT, "Other"],
       [
         { guid: "mine", cards: [{ ord: 0, deck: ROOT }, { ord: 1, deck: "Other" }] },
@@ -119,8 +119,7 @@ describe("reading the deck tree", () => {
       ],
       ["mine", "moved"],
     );
-    expect(tree.cards.map((c) => [c.guid, c.ord])).toEqual([["mine", 0]]);
-    expect(tree.outside).toEqual([{ guid: "mine", deck: "Other" }, { guid: "moved", deck: "Other" }]);
+    expect(cards.map((c) => [c.guid, c.ord, c.deck])).toEqual([["mine", 0, ROOT], ["mine", 1, "Other"], ["moved", 0, "Other"]]);
   });
 
   it("names the decks it found when there is no deck of the root's name", () => {
@@ -137,7 +136,7 @@ describe("opening a collection", () => {
     db.close();
     const before = [fs.readFileSync(file), fs.statSync(file).mtimeMs] as const;
     let copy = "";
-    withCollection(file, (anki) => { copy = anki.name; return readTree(anki, ROOT, new Set()); });
+    withCollection(file, (anki) => { copy = anki.name; return readAnki(anki, ROOT, new Set()); });
     expect(copy).not.toBe(file);
     expect(fs.existsSync(path.dirname(copy))).toBe(false);
     expect([fs.readFileSync(file), fs.statSync(file).mtimeMs]).toEqual(before);
@@ -150,7 +149,7 @@ describe("opening a collection", () => {
     db.prepare("INSERT INTO notes VALUES (99, 'late', 1, 0, 0, '', '', 0, 0, 0, '')").run();
     db.prepare("INSERT INTO cards VALUES (99, 99, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '')").run();
     expect(fs.existsSync(`${file}-wal`)).toBe(true);
-    expect(withCollection(file, (anki) => readTree(anki, ROOT, new Set()).cards.map((c) => c.guid))).toEqual(["a", "late"]);
+    expect(withCollection(file, (anki) => readAnki(anki, ROOT, new Set()).map((c) => c.guid))).toEqual(["a", "late"]);
     db.close();
   });
 

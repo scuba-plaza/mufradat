@@ -219,12 +219,10 @@ describe("the decks of a package", () => {
     const s = openStore(":memory:");
     const make = (headword: string, rank: number) => s.createWord({ headword, english: headword, pos: "noun", rank });
     const [inRoot, inSub, elsewhere, fresh] = [make("جَ", 1), make("دَ", 2), make("هَ", 3), make("وَ", 1500)];
-    const sync = () => s.replaceAnkiSync(ROOT, {
-      cards: [
-        seen(inRoot.id, 0, ROOT), seen(inRoot.id, 1, ROOT), seen(inSub.id, 0, `${ROOT}::Lec 1`), seen(inSub.id, 1, `${ROOT}::Lec 1`),
-      ],
-      outside: [{ guid: elsewhere.id, deck: "Default" }],
-    });
+    const sync = () => s.replaceAnkiSync(ROOT, [
+      seen(inRoot.id, 0, ROOT), seen(inRoot.id, 1, ROOT), seen(inSub.id, 0, `${ROOT}::Lec 1`), seen(inSub.id, 1, `${ROOT}::Lec 1`),
+      seen(elsewhere.id, 0, "Other"), seen(elsewhere.id, 1, "Other"),
+    ]);
     const get = (n: Word) => s.getWord(n.id)!;
     return { s, sync, inRoot, inSub, elsewhere, fresh, get };
   }
@@ -300,10 +298,7 @@ describe("the decks of a package", () => {
 
   it("carries no flag, no suspension and no scheduling, whatever Anki showed or Mufradat has waiting for it, since the add-on is the one way those reach Anki", () => {
     const { s, inRoot, inSub, elsewhere, fresh, get } = cards();
-    s.replaceAnkiSync(ROOT, {
-      cards: [seen(inRoot.id, 0, ROOT, { flag: 7, suspended: true }), seen(inRoot.id, 1, ROOT, { flag: 1 })],
-      outside: [],
-    });
+    s.replaceAnkiSync(ROOT, [seen(inRoot.id, 0, ROOT, { flag: 7, suspended: true }), seen(inRoot.id, 1, ROOT, { flag: 1 })]);
     s.requestAnkiChange(inRoot.id, 0, "flag", 3);
     s.requestAnkiChange(inRoot.id, 1, "suspended", 1);
     s.requestAnkiChange(fresh.id, 0, "flag", 2);

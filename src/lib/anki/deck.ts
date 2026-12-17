@@ -3,6 +3,13 @@ export const deckKey = (name: string): string => name.normalize("NFC").toLowerCa
 
 const MAX_LENGTH = 200;
 
+/** Whether a deck is the Anki deck or one of its subdecks. */
+export const isInside = (deck: string, root: string): boolean => {
+  const key = deckKey(deck);
+  const top = deckKey(root);
+  return key === top || key.startsWith(`${top}::`);
+};
+
 /** A deck name as Anki makes it: Unicode-normalised, with each part between :: trimmed. Null when a part is empty. */
 export function deckPath(raw: string): string | null {
   const parts = raw.normalize("NFC").split("::").map((part) => part.trim());

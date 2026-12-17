@@ -40,6 +40,7 @@ function sentences(file: string): string[] {
     const parent = node.parent;
     const skip =
       (parent && (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent))) ||
+      (parent && ts.isLiteralTypeNode(parent)) ||
       (parent && ts.isCallExpression(parent) && parent.expression.getText() === "stableId") ||
       inside(node, (n) => ts.isJsxAttribute(n) && ["className", "viewBox", "d", "style"].includes(n.name.getText()));
     if (!skip) {

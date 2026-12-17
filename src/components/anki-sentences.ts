@@ -14,7 +14,7 @@ const be = (count: number) => (count === 1 ? "is" : "are");
 
 /** One sentence per thing worth knowing from a sync; a count of nothing says nothing. */
 export function syncSentences(s: SyncSummary): string[] {
-  const lines = [`${s.notes} ${plural(s.notes, "word")} ${be(s.notes)} in Anki, as ${s.cards} ${plural(s.cards, "Anki card")}: each word has a Recognition card, and the commonest also a Production card.`];
+  const lines = [`${s.words} ${plural(s.words, "word")} ${be(s.words)} in Anki, as ${s.cards} ${plural(s.cards, "Anki card")}: each word has a Recognition card, and the commonest also a Production card.`];
   if (s.flags.length > 0) {
     const kinds = s.flags.map((f) => `${f.cards} ${flagOf(f.number)?.fix ? f.label : `${f.colour} (free)`}`);
     lines.push(`Flagged Anki cards: ${kinds.join(", ")}.`);
@@ -62,8 +62,7 @@ export const subdeckHint = (root: string | null): string =>
 /** Where a word is in Anki, when it is not in the Anki deck that is synced; null when it is. A suspended word is left out of an export. */
 export function ankiStatus(anki: Word["anki"], approved: boolean, suspended: boolean): string | null {
   if (anki === null) return "Not synced yet. Choose Sync with Anki in the menu.";
-  if (anki.inDeck) return null;
-  if (anki.elsewhere.length > 0) return `In Anki, but outside the Anki deck that Mufradat syncs, in ${anki.elsewhere.join(", ")}.`;
+  if (anki.cards.length > 0) return null;
   if (suspended) return approved ? "Not in Anki. It is exported once it is no longer suspended." : "Not in Anki. It is exported once it is approved and no longer suspended.";
   return approved ? "Not in Anki. Export it to add it." : "Not in Anki. It is exported once it is approved.";
 }

@@ -1,4 +1,4 @@
-import { type AnkiChange, type AnkiChangeField, type AnkiRow, type Word } from "../types";
+import { type AnkiChange, type AnkiChangeField, type AnkiRow, type AnkiState, type Word } from "../types";
 import { FLAGS, flagTitle, type Flag } from "./flags";
 import { changedHere } from "./time";
 
@@ -16,15 +16,14 @@ export const LEECH_ORD = -1;
 export const cardOrds = (n: Pick<Word, "rank">): number[] => (n.rank > 0 && n.rank <= PRODUCTION_TOP ? [0, 1] : [0]);
 
 /** Whether the last sync found the card anywhere in Anki. Before the first sync nothing is known, which counts as no. */
-export const inAnki = (anki: { inDeck: true } | { inDeck: false; elsewhere: readonly string[] } | null): boolean =>
-  anki !== null && (anki.inDeck || anki.elsewhere.length > 0);
+export const inAnki = (anki: Pick<AnkiState, "cards"> | null): boolean => anki !== null && anki.cards.length > 0;
 
 type Seen = Pick<Word, "anki" | "ankiChanges">;
 
 const changeOf = (n: Seen, field: AnkiChangeField, ord: number): AnkiChange | undefined =>
   n.ankiChanges.find((e) => e.field === field && e.ord === ord);
 
-const observed = (n: Seen, ord: number) => (n.anki?.inDeck ? n.anki.cards.find((c) => c.ord === ord) : undefined);
+const observed = (n: Seen, ord: number) => n.anki?.cards.find((c) => c.ord === ord);
 
 /** What a card has: what the edits made in Mufradat say, else what Anki showed at the last sync. */
 export const effectiveFlag = (n: Seen, ord: number): number => changeOf(n, "flag", ord)?.value ?? observed(n, ord)?.flag ?? 0;
@@ -35,7 +34,7 @@ export const effectiveSuspended = (n: Seen, ord: number): boolean => {
 };
 
 /** The Anki cards a suspension of the word is about: the ones Anki has when it has the word, else the ones it will have. */
-export const suspensionOrds = (n: Seen & Pick<Word, "rank">): number[] => (n.anki?.inDeck ? n.anki.cards.map((c) => c.ord) : cardOrds(n));
+export const suspensionOrds = (n: Seen & Pick<Word, "rank">): number[] => (inAnki(n.anki) ? n.anki!.cards.map((c) => c.ord) : cardOrds(n));
 
 const suspendedCount = (n: Seen & Pick<Word, "rank">): number => suspensionOrds(n).filter((ord) => effectiveSuspended(n, ord)).length;
 
@@ -53,12 +52,10 @@ export const halfSuspended = (n: Seen & Pick<Word, "rank">): boolean => {
 
 /** What a search and the badges need of a word's Anki side: what its Anki cards will have once the changes made in Mufradat have reached Anki. */
 export const ankiRow = (n: Seen & Pick<Word, "rank" | "editedAt" | "tagsEditedAt">): AnkiRow | null =>
-  n.anki && (n.anki.inDeck
-    ? {
-        inDeck: true, leech: effectiveLeech(n), marked: n.anki.marked, changed: changedHere(n),
-        cards: n.anki.cards.map((c) => ({ ...c, flag: effectiveFlag(n, c.ord), suspended: effectiveSuspended(n, c.ord) })),
-      }
-    : { inDeck: false, elsewhere: n.anki.elsewhere });
+  n.anki && {
+    leech: effectiveLeech(n), marked: n.anki.marked, edited: changedHere(n),
+    cards: n.anki.cards.map((c) => ({ ...c, flag: effectiveFlag(n, c.ord), suspended: effectiveSuspended(n, c.ord) })),
+  };
 
 /** The requests that take back every change still waiting for Anki: a flag by flag, the leech tag, and the suspension of the word. */
 export function takeBackWaiting(n: Pick<Word, "ankiChanges">): AnkiRequest[] {
@@ -79,12 +76,12 @@ export type Badge =
  * Anki cards are), the leech tag, marked, and that a change waits for Anki. The caller says what the row cannot: suspended, waiting.
  */
 export function badgesOf(anki: AnkiRow | null, extra: { suspended?: boolean; waiting?: boolean } = {}): Badge[] {
-  const cards = anki?.inDeck ? anki.cards : [];
+  const cards = anki?.cards ?? [];
   const badges: Badge[] = FLAGS.filter((f) => cards.some((c) => c.flag === f.number)).map((flag) => ({ kind: "flag", flag }));
   if (extra.suspended) badges.push({ kind: "suspended" });
   else if (cards.some((c) => c.suspended) && !cards.every((c) => c.suspended)) badges.push({ kind: "partly-suspended" });
-  if (anki?.inDeck && anki.leech) badges.push({ kind: "leech" });
-  if (anki?.inDeck && anki.marked) badges.push({ kind: "marked" });
+  if (anki?.leech) badges.push({ kind: "leech" });
+  if (anki?.marked) badges.push({ kind: "marked" });
   if (extra.waiting) badges.push({ kind: "waiting" });
   return badges;
 }
@@ -101,7 +98,7 @@ export const badgeText = (b: Badge): string => (b.kind === "flag" ? flagTitle(b.
 
 export const effectiveLeech = (n: Seen): boolean => {
   const edit = changeOf(n, "leech", LEECH_ORD);
-  return edit ? edit.value === 1 : n.anki?.inDeck === true && n.anki.leech;
+  return edit ? edit.value === 1 : n.anki?.leech === true;
 };
 
 /** What Mufradat can ask of Anki: the flag of an Anki card, and the leech tag and the suspension of the word. */

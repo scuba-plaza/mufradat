@@ -239,8 +239,7 @@ describe("a pattern is folded like the text it looks in", () => {
 
 describe("finding words by what Anki shows of their cards", () => {
   const card = (flag: number, over: Partial<AnkiCard> = {}): AnkiCard => ({ ord: 0, flag, suspended: false, deck: "Arabic MSA Core", ...over });
-  const inDeck = (cards: AnkiCard[], over: Partial<Extract<AnkiRow, { inDeck: true }>> = {}): AnkiRow =>
-    ({ inDeck: true, leech: false, marked: false, changed: false, cards, ...over });
+  const inDeck = (cards: AnkiCard[], over: Partial<AnkiRow> = {}): AnkiRow => ({ leech: false, marked: false, edited: false, cards, ...over });
   const word = (english: string, anki: AnkiRow | null) => row({ english, id: english, anki });
   const synced: WordRow[] = [
     word("purple", inDeck([card(7), card(0, { ord: 1 })])),
@@ -248,9 +247,9 @@ describe("finding words by what Anki shows of their cards", () => {
     word("pink and leech", inDeck([card(5)], { leech: true })),
     word("turquoise", inDeck([card(6)])),
     word("marked", inDeck([card(0)], { marked: true })),
-    word("two flags", inDeck([card(2), card(4, { ord: 1 })], { changed: true })),
-    word("not in anki", { inDeck: false, elsewhere: [] }),
-    word("in another deck", { inDeck: false, elsewhere: ["Other"] }),
+    word("two flags", inDeck([card(2), card(4, { ord: 1 })], { edited: true })),
+    word("not in anki", inDeck([])),
+    word("in another deck", inDeck([card(0, { deck: "Other" })])),
     row({ english: "no card", anki: null }),
   ];
   const ask = (text: string) => findIn(synced, text);
@@ -260,7 +259,7 @@ describe("finding words by what Anki shows of their cards", () => {
     expect(ask("flag:red,pink")).toEqual(["red and suspended", "pink and leech"]);
     expect(ask("flag:blue")).toEqual(["two flags"]);
     expect(ask("flag:any")).toEqual(["purple", "red and suspended", "pink and leech", "turquoise", "two flags"]);
-    expect(ask("flag:none")).toEqual(["marked"]);
+    expect(ask("flag:none")).toEqual(["marked", "in another deck"]);
     expect(ask("-flag:any status:not-started")).toEqual(["marked", "not in anki", "in another deck", "no card"]);
   });
 

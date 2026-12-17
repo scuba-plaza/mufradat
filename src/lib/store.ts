@@ -6,7 +6,7 @@ import path from "node:path";
 import { audioFiles, audioKey, audioPath, mp3Problem, slotLabel, slotText, type AudioFile } from "./audio";
 import { NotFound, Refused } from "./errors";
 import { approvalProblems } from "./validate";
-import type { Tree } from "./anki/collection";
+import type { TreeCard } from "./anki/collection";
 import { suspensionOrds, wordSuspended } from "./anki/state";
 import type { AnkiChange, AnkiChangeField, AnkiState, Clip, Form, Word, WordEdit, NewWord, POS, Slot, WorkspaceCheck } from "./types";
 
@@ -87,11 +87,6 @@ CREATE TABLE IF NOT EXISTS anki_edits (
   edited_at TEXT NOT NULL,
   UNIQUE (note_id, ord, field)
 );
-CREATE TABLE IF NOT EXISTS anki_outside (
-  note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
-  deck TEXT NOT NULL,
-  PRIMARY KEY (note_id, deck)
-);
 CREATE TABLE IF NOT EXISTS anki_cards (
   note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
   ord INTEGER NOT NULL,
@@ -138,15 +133,14 @@ export function openStore(dir: string) {
 
   const now = () => new Date().toISOString();
 
-  /** Null until a sync has run; after one, a card Anki did not have is not in the deck. */
-  const ankiState = (synced: boolean, note: AnkiNoteRow | undefined, cards: AnkiCardRow[], elsewhere: string[]): AnkiState | null => {
-    if (!synced) return null;
-    if (!note) return { inDeck: false, elsewhere };
-    return {
-      inDeck: true, modified: note.modified, leech: note.leech === 1, marked: note.marked === 1,
-      cards: cards.map((c) => ({ ord: c.ord, flag: c.flag, suspended: c.suspended === 1, deck: c.deck })),
-    };
-  };
+  /** Null until a sync has run; after one, a word Anki has no card of has none. */
+  const ankiState = (synced: boolean, note: AnkiNoteRow | undefined, cards: AnkiCardRow[]): AnkiState | null =>
+    synced
+      ? {
+          modified: note?.modified ?? 0, leech: note?.leech === 1, marked: note?.marked === 1,
+          cards: cards.map((c) => ({ ord: c.ord, flag: c.flag, suspended: c.suspended === 1, deck: c.deck })),
+        }
+      : null;
 
   const ankiChange = (r: AnkiChangeRow): AnkiChange => ({ ord: r.ord, field: r.field, value: r.value, waiting: r.applied === 0 });
 
@@ -178,7 +172,6 @@ export function openStore(dir: string) {
       db.prepare("SELECT 1 FROM anki_sync").get() !== undefined,
       db.prepare("SELECT * FROM anki_notes WHERE note_id = ?").get(id) as AnkiNoteRow | undefined,
       db.prepare("SELECT * FROM anki_cards WHERE note_id = ? ORDER BY ord").all(id) as AnkiCardRow[],
-      (db.prepare("SELECT deck FROM anki_outside WHERE note_id = ? ORDER BY deck").all(id) as { deck: string }[]).map((r) => r.deck),
     );
     const ankiChanges = (db.prepare("SELECT * FROM anki_edits WHERE note_id = ? ORDER BY ord, field").all(id) as AnkiChangeRow[]).map(ankiChange);
     return build(row, forms, clips, tags, edited?.edited_at ?? null, anki, ankiChanges);
@@ -204,7 +197,6 @@ export function openStore(dir: string) {
     const ankiNotes = new Map((db.prepare("SELECT * FROM anki_notes").all() as AnkiNoteRow[]).map((r) => [r.note_id, r]));
     const ankiCards = group(db.prepare("SELECT * FROM anki_cards ORDER BY ord").all() as AnkiCardRow[]);
     const ankiChanges = group(db.prepare("SELECT * FROM anki_edits ORDER BY ord, field").all() as AnkiChangeRow[]);
-    const ankiOutside = group(db.prepare("SELECT note_id, deck FROM anki_outside ORDER BY deck").all() as { note_id: string; deck: string }[]);
     return (db.prepare("SELECT * FROM notes").all() as StoredWord[]).map((row) =>
       build(
         row,
@@ -212,7 +204,7 @@ export function openStore(dir: string) {
         clips.get(row.id) ?? [],
         (tags.get(row.id) ?? []).map((t) => t.tag),
         tagsEdited.get(row.id) ?? null,
-        ankiState(synced, ankiNotes.get(row.id), ankiCards.get(row.id) ?? [], (ankiOutside.get(row.id) ?? []).map((r) => r.deck)),
+        ankiState(synced, ankiNotes.get(row.id), ankiCards.get(row.id) ?? []),
         (ankiChanges.get(row.id) ?? []).map(ankiChange),
       ),
     );
@@ -380,18 +372,16 @@ export function openStore(dir: string) {
     return row ? { root: row.root, syncedAt: row.synced_at } : null;
   }
 
-  /** Replaces everything seen in Anki by what this sync read. What is not a word in Mufradat is ignored; returns how many notes matched. */
-  function replaceAnkiSync(root: string, tree: Tree): number {
+  /** Replaces everything seen in Anki by what this sync read. What is not a word in Mufradat is ignored; returns how many words Anki has. */
+  function replaceAnkiSync(root: string, cards: TreeCard[]): number {
     const known = new Set((db.prepare("SELECT id FROM notes").all() as { id: string }[]).map((r) => r.id));
     const matched = new Set<string>();
     const insertAnkiNote = db.prepare("INSERT INTO anki_notes (note_id, modified, leech, marked) VALUES (?, ?, ?, ?)");
-    const insertOutside = db.prepare("INSERT OR IGNORE INTO anki_outside (note_id, deck) VALUES (?, ?)");
     const insertAnkiCard = db.prepare("INSERT OR REPLACE INTO anki_cards (note_id, ord, flag, suspended, deck) VALUES (?, ?, ?, ?, ?)");
     db.transaction(() => {
-      for (const table of ["anki_outside", "anki_cards", "anki_notes", "anki_sync"]) db.prepare(`DELETE FROM ${table}`).run();
+      for (const table of ["anki_cards", "anki_notes", "anki_sync"]) db.prepare(`DELETE FROM ${table}`).run();
       db.prepare("INSERT INTO anki_sync (id, root, synced_at) VALUES (1, ?, ?)").run(root, now());
-      for (const o of tree.outside) if (known.has(o.guid)) insertOutside.run(o.guid, o.deck);
-      for (const c of tree.cards) {
+      for (const c of cards) {
         if (!known.has(c.guid)) continue;
         if (!matched.has(c.guid)) {
           insertAnkiNote.run(c.guid, c.modified, c.leech ? 1 : 0, c.marked ? 1 : 0);
@@ -399,8 +389,8 @@ export function openStore(dir: string) {
         }
         insertAnkiCard.run(c.guid, c.ord, c.flag, c.suspended ? 1 : 0, c.deck);
       }
-      // What Anki now shows replaces the edits it has taken, except for a word whose cards are all outside the deck: a sync cannot show those.
-      db.prepare("DELETE FROM anki_edits WHERE applied = 1 AND (note_id IN (SELECT note_id FROM anki_notes) OR note_id NOT IN (SELECT note_id FROM anki_outside))").run();
+      // What Anki now shows replaces the changes it has taken.
+      db.prepare("DELETE FROM anki_edits WHERE applied = 1").run();
     })();
     return matched.size;
   }

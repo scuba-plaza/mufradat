@@ -24,10 +24,10 @@ describe("syncing with Anki through the API", () => {
     expect(res.status).toBe(200);
     const summary = await res.json();
     expect(summary).toMatchObject({
-      root: "Arabic MSA Core", notes: 1, cards: 1, leeches: 1,
+      root: "Arabic MSA Core", words: 1, cards: 1, leeches: 1,
       flags: [{ number: 7, colour: "purple", label: "Hint missing", cards: 1 }],
     });
-    expect(store.getWord(id)!.anki).toMatchObject({ inDeck: true, leech: true, cards: [{ ord: 0, flag: 7 }] });
+    expect(store.getWord(id)!.anki).toMatchObject({ leech: true, cards: [{ ord: 0, flag: 7 }] });
     expect((await (await GET()).json()).syncedAt).toBe(summary.syncedAt);
   });
 

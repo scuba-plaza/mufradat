@@ -61,7 +61,7 @@ export interface Word {
   forms: Form[];
   audio: Record<Slot, Clip>;
   tags: string[];
-  /** What the last sync saw of the card in Anki: null before any sync. */
+  /** What the last sync saw of the word in Anki: null before any sync. */
   anki: AnkiState | null;
   /** Changes made in Mufradat to the word's Anki cards; they win over what the sync saw until Anki has taken them. */
   ankiChanges: AnkiChange[];
@@ -88,10 +88,14 @@ export interface AnkiCard {
   deck: string;
 }
 
-/** inDeck is false when no card is in the root deck; `elsewhere` then lists the other decks that hold one, none meaning the card is not in Anki. */
-export type AnkiState =
-  | { inDeck: false; elsewhere: string[] }
-  | { inDeck: true; modified: number; leech: boolean; marked: boolean; cards: AnkiCard[] };
+/** What the last sync saw of a word in Anki: every Anki card of it, wherever it is, and none when Anki has none. */
+export interface AnkiState {
+  /** The Anki note's modification time, in seconds. */
+  modified: number;
+  leech: boolean;
+  marked: boolean;
+  cards: AnkiCard[];
+}
 
 export interface NewWord {
   headword: string;
@@ -137,10 +141,13 @@ export interface WordRow {
   pending: boolean;
 }
 
-/** What a search needs of a card's state in Anki; changed is set when an export would update the note. */
-export type AnkiRow =
-  | { inDeck: false; elsewhere: string[] }
-  | { inDeck: true; leech: boolean; marked: boolean; changed: boolean; cards: AnkiCard[] };
+/** What a search needs of a word's Anki side; edited is set when an export would update the Anki note. */
+export interface AnkiRow {
+  leech: boolean;
+  marked: boolean;
+  edited: boolean;
+  cards: AnkiCard[];
+}
 
 interface MissingAudio {
   noteId: string;

@@ -126,10 +126,7 @@ describe("exporting through the API", () => {
     const { store } = context();
     const kept = card(store, 1, [], true);
     const held = card(store, 2, [], true);
-    store.replaceAnkiSync("Arabic MSA Core", {
-      cards: [0, 1].map((ord) => ({ guid: held, ord, flag: 0, suspended: true, deck: "Arabic MSA Core", modified: 0, leech: true, marked: false })),
-      outside: [],
-    });
+    store.replaceAnkiSync("Arabic MSA Core", [0, 1].map((ord) => ({ guid: held, ord, flag: 0, suspended: true, deck: "Arabic MSA Core", modified: 0, leech: true, marked: false })));
     expect(deckGuids(Buffer.from(await (await GET(request())).arrayBuffer()))).toEqual([kept]);
     store.unsuspend(held);
     expect(deckGuids(Buffer.from(await (await GET(request())).arrayBuffer())).sort()).toEqual([kept, held].sort());
@@ -175,7 +172,7 @@ describe("exporting through the API", () => {
       const { store } = context();
       const known = card(store, 1, ["wanted"], true);
       const fresh = card(store, 2, ["wanted"], true);
-      store.replaceAnkiSync(ROOT, { cards: [seen(known, 0, `${ROOT}::Lec 1`)], outside: [] });
+      store.replaceAnkiSync(ROOT, [seen(known, 0, `${ROOT}::Lec 1`)]);
       const res = await GET(request("tag:wanted", "  Lec 3 :: Verbs "));
       expect(res.status).toBe(200);
       expect(res.headers.get("Content-Disposition")).toMatch(/^attachment; filename="arabic-deck-\d{4}-\d{2}-\d{2}-tag-wanted-lec-3-verbs\.apkg"$/);

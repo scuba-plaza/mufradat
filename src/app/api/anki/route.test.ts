@@ -13,7 +13,7 @@ describe("the Anki settings, through the API", () => {
   });
 
   it("gives the time of the last sync", async () => {
-    context().store.replaceAnkiSync("Arabic MSA Core", { cards: [], outside: [] });
+    context().store.replaceAnkiSync("Arabic MSA Core", []);
     const body = await (await GET()).json();
     expect(body.syncedAt).toBe(context().store.ankiSync()!.syncedAt);
   });
@@ -22,13 +22,10 @@ describe("the Anki settings, through the API", () => {
     const { store } = context();
     const ids = ["a", "b", "c"].map((headword, i) => store.createWord({ headword, english: headword, pos: "noun", rank: i + 1 }).id);
     const seen = (guid: string, deck: string) => ({ guid, ord: 0, flag: 0, suspended: false, deck, modified: 0, leech: false, marked: false });
-    store.replaceAnkiSync("Arabic MSA Core", {
-      cards: [
+    store.replaceAnkiSync("Arabic MSA Core", [
         seen(ids[0], "Arabic MSA Core"), seen(ids[1], "Arabic MSA Core::Lec 3"), seen(ids[2], "Arabic MSA Core::Lec 3"),
         seen(ids[0], "Arabic MSA Core::Lec 2::Verbs"),
-      ],
-      outside: [],
-    });
+      ]);
     expect((await (await GET()).json()).subdecks).toEqual(["Lec 2::Verbs", "Lec 3"]);
   });
 });

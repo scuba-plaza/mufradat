@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { badgesOf, badgeText, takeBackWaiting, cardName, cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, halfSuspended, inAnki, parseAnkiRequest, suspensionOrds, wordSuspended } from "./state";
 import type { AnkiChange, AnkiRow, AnkiState } from "../types";
 
-const inDeck = (over: Partial<Extract<AnkiState, { inDeck: true }>> = {}): AnkiState => ({
-  inDeck: true, modified: 0, leech: false, marked: false,
+const inDeck = (over: Partial<AnkiState> = {}): AnkiState => ({
+  modified: 0, leech: false, marked: false,
   cards: [{ ord: 0, flag: 3, suspended: true, deck: "D" }, { ord: 1, flag: 0, suspended: false, deck: "D" }], ...over,
 });
 const edit = (field: AnkiChange["field"], ord: number, value: number, waiting = true): AnkiChange => ({ field, ord, value, waiting });
@@ -26,7 +26,7 @@ describe("what a card has once its edits are counted", () => {
   });
 
   it("is no flag, not suspended and no leech for a card Anki has not shown", () => {
-    for (const anki of [null, { inDeck: false, elsewhere: [] } as AnkiState]) {
+    for (const anki of [null, { modified: 0, leech: false, marked: false, cards: [] }]) {
       const note = { anki, ankiChanges: [] };
       expect([effectiveFlag(note, 0), effectiveSuspended(note, 0), effectiveLeech(note)]).toEqual([0, false, false]);
     }
@@ -77,8 +77,7 @@ describe("reading a request to change a card in Anki", () => {
 describe("whether Anki has a card", () => {
   it("is known only after a sync: in the deck or anywhere else in Anki is yes, absent is no, and never synced is no", () => {
     expect(inAnki(null)).toBe(false);
-    expect(inAnki({ inDeck: false, elsewhere: [] })).toBe(false);
-    expect(inAnki({ inDeck: false, elsewhere: ["Default"] })).toBe(true);
+    expect(inAnki({ cards: [] })).toBe(false);
     expect(inAnki(inDeck())).toBe(true);
   });
 });
@@ -107,7 +106,7 @@ describe("when a word is suspended", () => {
   });
 
   it("counts the cards the word will have while Anki does not have it yet, and the edits alone make it suspended", () => {
-    for (const anki of [null, { inDeck: false, elsewhere: [] } as AnkiState]) {
+    for (const anki of [null, { modified: 0, leech: false, marked: false, cards: [] }]) {
       expect(suspensionOrds(word(anki))).toEqual([0, 1]);
       expect(suspensionOrds(word(anki, [], 2000))).toEqual([0]);
       expect(wordSuspended(word(anki))).toBe(false);
@@ -126,13 +125,12 @@ describe("naming a card of the word", () => {
 
 describe("the badges of a word", () => {
   const card = (ord: number, flag = 0, suspended = false) => ({ ord, flag, suspended, deck: "D" });
-  const row = (cards: ReturnType<typeof card>[], over: Partial<Extract<AnkiRow, { inDeck: true }>> = {}): AnkiRow =>
-    ({ inDeck: true, leech: false, marked: false, changed: false, cards, ...over });
+  const row = (cards: ReturnType<typeof card>[], over: Partial<AnkiRow> = {}): AnkiRow => ({ leech: false, marked: false, edited: false, cards, ...over });
 
   it("is nothing for a word with nothing to show, also before a sync or when Anki has no card of it", () => {
     expect(badgesOf(null)).toEqual([]);
-    expect(badgesOf({ inDeck: false, elsewhere: [] })).toEqual([]);
-    expect(badgesOf(row([card(0), card(1)], { changed: true }))).toEqual([]);
+    expect(badgesOf(row([]))).toEqual([]);
+    expect(badgesOf(row([card(0), card(1)], { edited: true }))).toEqual([]);
   });
 
   it("has each flag once, in the order the flags are offered, then suspension, the leech tag, marked, and a change that waits", () => {

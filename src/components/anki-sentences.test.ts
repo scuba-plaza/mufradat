@@ -3,7 +3,7 @@ import type { SyncSummary } from "@/lib/anki/sync";
 import { ankiStatus, exportSentences, subdeckHint, syncSentences } from "./anki-sentences";
 
 const summary = (over: Partial<SyncSummary> = {}): SyncSummary => ({
-  root: "Arabic", syncedAt: "2026-12-16T17:33:07.393Z", notes: 447, cards: 749, flags: [], suspended: 0, halfSuspended: 0, leeches: 0, marked: 0, waiting: 0,
+  root: "Arabic", syncedAt: "2026-12-16T17:33:07.393Z", words: 447, cards: 749, flags: [], suspended: 0, halfSuspended: 0, leeches: 0, marked: 0, waiting: 0,
   changed: 0, notInAnki: 0, outside: { cards: 0, decks: [] }, strangers: 0, ...over,
 });
 const PAIR = "each word has a Recognition card, and the commonest also a Production card.";
@@ -11,7 +11,7 @@ const PAIR = "each word has a Recognition card, and the commonest also a Product
 describe("what the sync dialog says", () => {
   it("counts words and Anki cards apart, and says why Anki has more cards than words", () => {
     expect(syncSentences(summary())).toEqual([`447 words are in Anki, as 749 Anki cards: ${PAIR}`]);
-    expect(syncSentences(summary({ notes: 1, cards: 1 }))).toEqual([`1 word is in Anki, as 1 Anki card: ${PAIR}`]);
+    expect(syncSentences(summary({ words: 1, cards: 1 }))).toEqual([`1 word is in Anki, as 1 Anki card: ${PAIR}`]);
   });
 
   it("says what is counted: Anki cards for flags, words for suspension and for the leech and marked tags", () => {
@@ -75,15 +75,15 @@ describe("what the export dialog says", () => {
 });
 
 describe("what the card page says of a word's place in Anki", () => {
-  const inDeck = { inDeck: true as const, modified: 0, leech: false, marked: false, cards: [] };
+  const absent = { modified: 0, leech: false, marked: false, cards: [] };
+  const present = { ...absent, cards: [{ ord: 0, flag: 0, suspended: false, deck: "Default" }] };
 
-  it("says before a sync that nothing is known, and then where the word is when it is not in the synced deck", () => {
+  it("says before a sync that nothing is known, and after one that the word is not in Anki, and says nothing of a word Anki has", () => {
     expect(ankiStatus(null, true, false)).toBe("Not synced yet. Choose Sync with Anki in the menu.");
-    expect(ankiStatus({ inDeck: false, elsewhere: ["Default", "Spanish"] }, true, false)).toBe("In Anki, but outside the Anki deck that Mufradat syncs, in Default, Spanish.");
-    expect(ankiStatus({ inDeck: false, elsewhere: [] }, true, false)).toBe("Not in Anki. Export it to add it.");
-    expect(ankiStatus({ inDeck: false, elsewhere: [] }, false, false)).toBe("Not in Anki. It is exported once it is approved.");
-    expect(ankiStatus({ inDeck: false, elsewhere: [] }, true, true)).toBe("Not in Anki. It is exported once it is no longer suspended.");
-    expect(ankiStatus({ inDeck: false, elsewhere: [] }, false, true)).toBe("Not in Anki. It is exported once it is approved and no longer suspended.");
-    expect(ankiStatus(inDeck, true, false)).toBeNull();
+    expect(ankiStatus(absent, true, false)).toBe("Not in Anki. Export it to add it.");
+    expect(ankiStatus(absent, false, false)).toBe("Not in Anki. It is exported once it is approved.");
+    expect(ankiStatus(absent, true, true)).toBe("Not in Anki. It is exported once it is no longer suspended.");
+    expect(ankiStatus(absent, false, true)).toBe("Not in Anki. It is exported once it is approved and no longer suspended.");
+    expect(ankiStatus(present, true, false)).toBeNull();
   });
 });

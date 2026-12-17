@@ -7,4 +7,4 @@ export function exportMod(n: Pick<Word, "editedAt" | "tagsEditedAt">): number {
 
 /** An export would update the note in Anki: its time is newer than Anki's, which is how Anki decides. */
 export const changedHere = (n: Pick<Word, "editedAt" | "tagsEditedAt" | "anki">): boolean =>
-  n.anki?.inDeck === true && exportMod(n) > n.anki.modified;
+  n.anki !== null && n.anki.cards.length > 0 && exportMod(n) > n.anki.modified;

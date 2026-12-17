@@ -18,7 +18,7 @@ function Switch({ label, checked, title, onChange }: { label: string; checked: b
 function AnkiCardBlock({ word, ord, edit }: { word: Word; ord: number; edit: (requests: AnkiRequest[]) => void }) {
   const name = cardName(ord);
   const flag = effectiveFlag(word, ord);
-  const seen = word.anki?.inDeck ? word.anki.cards.find((c) => c.ord === ord) : undefined;
+  const seen = word.anki?.cards.find((c) => c.ord === ord);
   const set = (value: number) => edit([{ field: "flag", ord, value }]);
   return (
     <li className="grid gap-1.5">
@@ -70,7 +70,7 @@ export default function AnkiDialog(props: {
             onChange={(on) => edit([{ field: "suspended", value: on }])}
           />
           <Switch label="Leech in Anki" checked={effectiveLeech(word)} onChange={(on) => edit([{ field: "leech", value: on }])} />
-          {anki?.inDeck && anki.marked && <span>Marked in Anki</span>}
+          {anki?.marked && <span>Marked in Anki</span>}
         </div>
         {waiting.length > 0 && (
           <div role="status" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-warn">
@@ -79,7 +79,7 @@ export default function AnkiDialog(props: {
           </div>
         )}
         {waiting.length > 0 && <p className="mt-2 text-quiet">The Mufradat add-on in Anki applies waiting changes after an import, or from Tools, Apply Mufradat changes.</p>}
-        {anki?.inDeck && changedHere(word) && <p className="mt-4 text-warn">Edited in Mufradat since Anki last had it. Export again to update it.</p>}
+        {changedHere(word) && <p className="mt-4 text-warn">Edited in Mufradat since Anki last had it. Export again to update it.</p>}
         <div className="mt-6 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1 break-words text-danger">
             {props.problems.length > 0 && (
