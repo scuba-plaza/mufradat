@@ -1,9 +1,8 @@
-export type Refusal = Error & { errors?: string[] };
+export type Refusal = Error & { problems?: string[] };
 
 export async function refusal(res: Response): Promise<Refusal> {
   const body = await res.json().catch(() => ({}));
-  const message = body.error ?? (Array.isArray(body.errors) ? body.errors.join(" ") : `Request failed (${res.status}).`);
-  return Object.assign(new Error(message), { errors: body.errors as string[] | undefined });
+  return Object.assign(new Error(body.error ?? `Request failed (${res.status}).`), { problems: Array.isArray(body.problems) ? (body.problems as string[]) : undefined });
 }
 
 /** Calls the app's own API. Throws with the server's message when it refuses. */

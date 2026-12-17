@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { Refused } from "./errors";
 import { ankiDeck, deckKey } from "./subdeck";
 
 /** One card of the tree, joined with its note. */
@@ -31,14 +32,14 @@ const CARDS = `SELECT n.guid AS guid, n.mod AS modified, n.tags AS tags, c.ord A
   FROM cards c JOIN notes n ON n.id = c.nid`;
 
 const unreadable = (file: string) =>
-  new Error(`${file} is not an Anki collection Mufradat can read. Check anki_collection in config.toml.`);
+  new Refused(`${file} is not an Anki collection Mufradat can read. Check anki_collection in config.toml.`);
 
 /**
  * Opens a copy of the collection, read-only, and always removes the copy. Anki keeps recent changes in a journal beside
  * the file, so the journal is copied too; the original is never opened.
  */
 export function withCollection<T>(file: string, read: (db: Database.Database) => T): T {
-  if (!fs.existsSync(file)) throw new Error(`There is no Anki collection at ${file}. Set anki_collection in config.toml.`);
+  if (!fs.existsSync(file)) throw new Refused(`There is no Anki collection at ${file}. Set anki_collection in config.toml.`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mufradat-anki-"));
   let db: Database.Database | undefined;
   try {
@@ -81,7 +82,7 @@ export function readTree(db: Database.Database, root: string, known: ReadonlySet
   const inTree = new Set([...decks].filter(([, name]) => within(name)).map(([id]) => id));
   if (inTree.size === 0) {
     const names = [...decks.values()].map(shown).sort();
-    throw new Error(`The collection does not have ${ankiDeck(root)}. ${sentence(names)} Set deck_name in config.toml to the Anki deck you want to sync.`);
+    throw new Refused(`The collection does not have ${ankiDeck(root)}. ${sentence(names)} Set deck_name in config.toml to the Anki deck you want to sync.`);
   }
   const rows = db.prepare(CARDS).all() as
     { guid: string; modified: number; tags: string; ord: number; queue: number; flag: number; home: number }[];

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { audioFiles, audioKey, audioPath } from "./audio";
+import { NotFound, Refused } from "./errors";
 import { openBackupZip, refuse, type BackupEntry, type BackupZip } from "./backup-zip";
 import { automaticSize, DEFAULT_LIMITS, selectRemovals, type Limits, type RetentionEntry } from "./retention";
 import { openStore, SCHEMA_VERSION, type Store } from "./store";
@@ -166,18 +167,18 @@ function clipIsSound(file: string, key: string): boolean {
 
 function knownManifest(root: string, id: string): Manifest {
   const manifest = isSnapshotId(id) ? readManifest(root, id) : null;
-  if (!manifest) throw new Error("There is no such backup.");
+  if (!manifest) throw new NotFound("There is no such backup.");
   return manifest;
 }
 
 function needSoundClips(root: string, manifest: Manifest): void {
-  if (!manifest.audioKeys.every((key) => clipIsSound(snapshotAudioPath(root, key), key))) throw new Error(CLIPS_GONE);
+  if (!manifest.audioKeys.every((key) => clipIsSound(snapshotAudioPath(root, key), key))) throw new Refused(CLIPS_GONE);
 }
 
 function verifiedManifest(root: string, id: string): Manifest {
   const manifest = knownManifest(root, id);
-  if (manifest.schema !== SCHEMA_VERSION) throw new Error(wrongSchema(manifest.schema));
-  if (!inspectDatabase(path.join(snapshotDir(root, id), "vocabulary.db"))) throw new Error(DAMAGED);
+  if (manifest.schema !== SCHEMA_VERSION) throw new Refused(wrongSchema(manifest.schema));
+  if (!inspectDatabase(path.join(snapshotDir(root, id), "vocabulary.db"))) throw new Refused(DAMAGED);
   needSoundClips(root, manifest);
   return manifest;
 }
@@ -307,7 +308,7 @@ function incomingManifest(bytes: Buffer): { schema: number; audioKeys: string[];
 
 function importFrom(root: string, backup: BackupZip, options: SnapshotOptions): SnapshotInfo {
   const incoming = incomingManifest(backup.read("manifest.json")) ?? refuse();
-  if (incoming.schema !== SCHEMA_VERSION) throw new Error(wrongSchema(incoming.schema));
+  if (incoming.schema !== SCHEMA_VERSION) throw new Refused(wrongSchema(incoming.schema));
   const wanted = new Set(incoming.audioKeys.map(entryName));
   const held = backup.names.filter((name) => name.startsWith("audio/"));
   if (held.length !== wanted.size || !held.every((name) => wanted.has(name))) return refuse();
@@ -318,9 +319,9 @@ function importFrom(root: string, backup: BackupZip, options: SnapshotOptions): 
       const database = path.join(partial, "vocabulary.db");
       backup.copyTo("vocabulary.db", database);
       const inspected = inspectDatabase(database);
-      if (!inspected) throw new Error(DAMAGED);
-      if (inspected.version !== SCHEMA_VERSION) throw new Error(wrongSchema(inspected.version));
-      if (!openable(partial)) throw new Error(DAMAGED);
+      if (!inspected) throw new Refused(DAMAGED);
+      if (inspected.version !== SCHEMA_VERSION) throw new Refused(wrongSchema(inspected.version));
+      if (!openable(partial)) throw new Refused(DAMAGED);
       for (const key of incoming.audioKeys) {
         const bytes = backup.read(entryName(key));
         if (audioKey(bytes) !== key) refuse();

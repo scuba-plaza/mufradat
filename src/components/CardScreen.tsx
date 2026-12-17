@@ -111,7 +111,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
         window.location.assign("/next");
       } catch (e) {
         setLeaving(false);
-        setProblems((e as Refusal).errors ?? [(e as Error).message]);
+        setProblems((e as Refusal).problems ?? [(e as Error).message]);
       }
     });
   }

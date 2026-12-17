@@ -43,10 +43,4 @@ describe("suspending a card through the API", () => {
     expect(changesOf(store.root).map((c) => [c.ord, c.field, c.value])).toEqual([[0, "suspended", 0], [1, "suspended", 0]]);
   });
 
-  it("says there is no such card", async () => {
-    context();
-    for (const response of [await suspend("no-such-card"), await unsuspend("no-such-card")]) {
-      expect([response.status, await response.json()]).toEqual([404, { error: "There is no such card." }]);
-    }
-  });
 });

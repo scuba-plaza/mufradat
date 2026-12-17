@@ -3,8 +3,9 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { audioFiles, audioKey, audioPath, mp3Problem, slotLabel, type AudioFile } from "./audio";
-import { approvalProblems, plainExample } from "./validate";
+import { audioFiles, audioKey, audioPath, mp3Problem, slotLabel, slotText, type AudioFile } from "./audio";
+import { NotFound, Refused } from "./errors";
+import { approvalProblems } from "./validate";
 import type { Tree } from "./anki-collection";
 import { suspensionOrds, wordSuspended } from "./anki-state";
 import type { AnkiEdit, AnkiEditField, AnkiState, Clip, Form, Note, NoteEdit, NewNote, POS, Slot, WorkspaceCheck } from "./types";
@@ -115,13 +116,6 @@ const EDITED_COLUMNS = [
   ["hint", "hint"], ["hintAr", "hint_ar"], ["example", "example"], ["exampleEn", "example_en"],
 ] as const;
 
-/** The Arabic a clip in the slot speaks, or undefined when the slot does not belong to the card. */
-function slotText(n: Pick<Note, "lemma" | "example" | "forms">, slot: Slot): string | undefined {
-  if (slot === "word") return n.lemma;
-  if (slot === "example") return plainExample(n.example);
-  return n.forms.find((f) => f.id === slot)?.arabic;
-}
-
 export function openStore(dir: string) {
   const memory = dir === ":memory:";
   const root = memory ? fs.mkdtempSync(path.join(os.tmpdir(), "mufradat-")) : dir;
@@ -222,7 +216,7 @@ export function openStore(dir: string) {
     const existing = db
       .prepare("SELECT 1 FROM notes WHERE lemma = ? AND pos = ?")
       .get(input.lemma, input.pos);
-    if (existing) throw new Error(`There is already a card for ${input.lemma} (${input.pos}).`);
+    if (existing) throw new Refused(`There is already a card for ${input.lemma} (${input.pos}).`);
     const id = randomUUID();
     const t = now();
     db.transaction(() => {
@@ -245,9 +239,9 @@ export function openStore(dir: string) {
     return getNote(id)!;
   }
 
-  function need(id: string): Note {
-    const n = getNote(id);
-    if (!n) throw new Error("There is no such card.");
+  function need(id: unknown): Note {
+    const n = typeof id === "string" ? getNote(id) : null;
+    if (!n) throw new NotFound("There is no such card.");
     return n;
   }
 
@@ -299,7 +293,7 @@ export function openStore(dir: string) {
 
   function needSlot(n: Note, slot: Slot): string {
     const text = slotText(n, slot);
-    if (text === undefined) throw new Error("That audio slot does not belong to this card.");
+    if (text === undefined) throw new Refused("That audio slot does not belong to this card.");
     return text;
   }
 
@@ -307,7 +301,7 @@ export function openStore(dir: string) {
   function setAudio(id: string, slot: Slot, bytes: Uint8Array): Note {
     const text = needSlot(need(id), slot);
     const problem = mp3Problem(bytes);
-    if (problem) throw new Error(problem);
+    if (problem) throw new Refused(problem);
     const key = audioKey(bytes);
     const file = audioPath(root, key);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -487,7 +481,7 @@ export function openStore(dir: string) {
   }
 
   return {
-    root, findNote, allNotes, counts, check, exportDatabase, audioKeys, isOpen: () => db.open, close: () => db.close(), getNote, deleteNote, ankiSync, replaceAnkiSync, setAnkiEdit, ankiPending, acknowledgeAnki, ankiDecks, unusedAudio, deleteUnusedAudio, createNote, updateNote, setTags, setAudio, removeAudio, setAudioError, setExampleError,
+    root, needNote: need, findNote, allNotes, counts, check, exportDatabase, audioKeys, isOpen: () => db.open, close: () => db.close(), getNote, deleteNote, ankiSync, replaceAnkiSync, setAnkiEdit, ankiPending, acknowledgeAnki, ankiDecks, unusedAudio, deleteUnusedAudio, createNote, updateNote, setTags, setAudio, removeAudio, setAudioError, setExampleError,
     applyGeneratedExample, approve, suspend, unsuspend,
   };
 }

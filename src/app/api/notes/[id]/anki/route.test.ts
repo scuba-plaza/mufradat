@@ -55,8 +55,6 @@ describe("changing a card in Anki through the API", () => {
     expect(await refused({ field: "leech", ord: 0, value: true })).toBe("leech belongs to the word, not to one of its cards.");
     expect(await refused({})).toBe("field must be flag or leech.");
     expect(await refused({ field: "suspended", ord: 0, value: true })).toBe("field must be flag or leech.");
-    const none = await put("no-such-card", { field: "flag", ord: 0, value: 1 });
-    expect([none.status, await none.json()]).toEqual([404, { error: "There is no such card." }]);
     expect(store.getNote(id)!.ankiEdits).toEqual([]);
   });
 

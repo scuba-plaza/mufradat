@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { writeChanges } from "@/lib/anki-changes";
 import { parseAnkiEdit } from "@/lib/anki-state";
 import { context, fail, handle, readJson } from "@/lib/server";
-import { noSuchCard, noteOf, type IdContext } from "../../../route-helpers";
+import type { IdContext } from "../../../route-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -10,8 +10,7 @@ export const dynamic = "force-dynamic";
 export const PUT = (req: Request, { params }: IdContext) =>
   handle(async () => {
     const { store } = context();
-    const note = noteOf(store, (await params).id);
-    if (!note) return noSuchCard();
+    const note = store.needNote((await params).id);
     const parsed = parseAnkiEdit(note, await readJson(req));
     if ("error" in parsed) return fail(parsed.error);
     const updated = store.setAnkiEdit(note.id, parsed.ord, parsed.field, parsed.value);

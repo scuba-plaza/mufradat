@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { Refused } from "./errors";
 import type { Form, Slot } from "./types";
+import { plainExample } from "./validate";
 
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 
@@ -60,7 +62,14 @@ export interface ClipPlace {
   slotName: string;
 }
 
-export class MissingClipError extends Error {
+/** The Arabic a clip in the slot speaks, or undefined when the slot does not belong to the word. */
+export function slotText(w: { lemma: string; example: string; forms: Form[] }, slot: Slot): string | undefined {
+  if (slot === "word") return w.lemma;
+  if (slot === "example") return plainExample(w.example);
+  return w.forms.find((f) => f.id === slot)?.arabic;
+}
+
+export class MissingClipError extends Refused {
   constructor(place: ClipPlace) {
     super(`The audio for ${place.lemma} (${place.slotName}) is missing from the workspace. Generate or upload it again on the card.`);
   }

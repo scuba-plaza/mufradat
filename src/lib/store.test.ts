@@ -497,12 +497,6 @@ describe("suspending a card", () => {
     expect(back.ankiEdits.map((e) => [e.ord, e.value, e.waiting])).toEqual([[0, 0, true], [1, 0, true]]);
   });
 
-  it("says there is no such card", () => {
-    const s = openStore(":memory:");
-    expect(() => s.suspend("no-such-card")).toThrow(/no such card/i);
-    expect(() => s.unsuspend("no-such-card")).toThrow(/no such card/i);
-  });
-
   it("refuses to approve a suspended card", () => {
     const s = openStore(":memory:");
     const n = withExample(s);

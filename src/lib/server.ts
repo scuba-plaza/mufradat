@@ -3,6 +3,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { APPLIED_FILE, ingestAcks, writeChanges } from "./anki-changes";
 import { loadConfig, type Config } from "./config";
+import { NotFound, Refused } from "./errors";
 import { createSnapshot, dailyDue, listSnapshots, localDay } from "./snapshots";
 import { openStore, type Store } from "./store";
 
@@ -74,11 +75,13 @@ export async function readJson(req: Request): Promise<Record<string, unknown>> {
   }
 }
 
-/** Runs a handler and turns any thrown error into a JSON error response. */
+/** Runs a handler and answers what it throws: 404 for what is not there, 400 or its own status for what cannot be done, 500 for a bug. */
 export async function handle(fn: () => Promise<Response> | Response): Promise<Response> {
   try {
     return await fn();
   } catch (e) {
+    if (e instanceof NotFound) return fail(e.message, 404);
+    if (e instanceof Refused) return fail(e.message, e.status);
     return fail(e instanceof Error ? e.message : "Something went wrong.", 500);
   }
 }

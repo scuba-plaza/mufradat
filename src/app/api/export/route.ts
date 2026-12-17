@@ -29,13 +29,7 @@ export const GET = (req: Request) =>
       if (!fs.existsSync(file)) throw new MissingClipError(place);
       return fs.readFileSync(file);
     };
-    let apkg: Buffer<ArrayBuffer>;
-    try {
-      apkg = buildApkg(notes, read, { deckName: cfg.deckName, deckDescription: cfg.deckDescription, modelId: cfg.modelId, subdeck: subdeck.sub }, everyCard);
-    } catch (e) {
-      if (e instanceof MissingClipError) return fail(e.message);
-      throw e;
-    }
+    const apkg = buildApkg(notes, read, { deckName: cfg.deckName, deckDescription: cfg.deckDescription, modelId: cfg.modelId, subdeck: subdeck.sub }, everyCard);
     const slug = q.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
     const where = subdeckSlug(subdeck.sub);
     const name = `arabic-deck-${new Date().toISOString().slice(0, 10)}${slug ? `-${slug}` : ""}${where ? `-${where}` : ""}.apkg`;

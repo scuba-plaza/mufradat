@@ -1,7 +1,6 @@
 [
  "card that is not an Anki card | src/app/api/export/route.ts | No approved card matches this search.",
  "card that is not an Anki card | src/app/api/export/route.ts | There are no approved cards to export.",
- "card that is not an Anki card | src/app/api/route-helpers.ts | There is no such card.",
  "card that is not an Anki card | src/app/layout.tsx | Build your Modern Standard Arabic Anki deck, one card at a time.",
  "card that is not an Anki card | src/components/ActionBar.tsx | Card actions",
  "card that is not an Anki card | src/components/AnkiSection.tsx | card",

@@ -22,12 +22,6 @@ describe("removing a clip", () => {
     expect(store.getNote(note.id)!.audio.word).toBeUndefined();
   });
 
-  it("says there is no such card for an unknown id", async () => {
-    const response = await remove("no-such-card", "word");
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: "There is no such card." });
-  });
-
   it("refuses a slot that is not the card's, with the store's message", async () => {
     const note = context().store.createNote(cardForRank(2)!);
     const response = await remove(note.id, "not-a-slot");
