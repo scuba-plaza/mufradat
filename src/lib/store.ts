@@ -60,6 +60,12 @@ CREATE TABLE IF NOT EXISTS tags_edited (
   note_id TEXT PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
   edited_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS reset_words (
+  lemma TEXT NOT NULL,
+  pos TEXT NOT NULL,
+  id TEXT NOT NULL,
+  PRIMARY KEY (lemma, pos)
+);
 CREATE TABLE IF NOT EXISTS anki_sync (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   root TEXT NOT NULL,
@@ -217,7 +223,8 @@ export function openStore(dir: string) {
       .prepare("SELECT 1 FROM notes WHERE lemma = ? AND pos = ?")
       .get(input.headword, input.pos);
     if (existing) throw new Refused(`There is already a word ${input.headword} (${input.pos}).`);
-    const id = randomUUID();
+    const kept = db.prepare("SELECT id FROM reset_words WHERE lemma = ? AND pos = ?").get(input.headword, input.pos) as { id: string } | undefined;
+    const id = kept?.id ?? randomUUID();
     const t = now();
     db.transaction(() => {
       db.prepare(
@@ -229,6 +236,7 @@ export function openStore(dir: string) {
         db.prepare("INSERT INTO forms (id, note_id, ord, label, arabic) VALUES (?, ?, ?, ?, ?)")
           .run(randomUUID(), id, i, f.label, f.arabic),
       );
+      db.prepare("DELETE FROM reset_words WHERE lemma = ? AND pos = ?").run(input.headword, input.pos);
     })();
     return getWord(id)!;
   }
@@ -427,8 +435,12 @@ export function openStore(dir: string) {
     return (db.prepare("SELECT DISTINCT deck FROM anki_cards ORDER BY deck").all() as { deck: string }[]).map((r) => r.deck);
   }
 
+  /** Takes a word away. Its id is kept, by headword and part of speech, for the word to have again: an export then updates the Anki note it made. */
   function deleteWord(id: string): void {
-    db.prepare("DELETE FROM notes WHERE id = ?").run(id);
+    db.transaction(() => {
+      db.prepare("INSERT OR REPLACE INTO reset_words (lemma, pos, id) SELECT lemma, pos, id FROM notes WHERE id = ?").run(id);
+      db.prepare("DELETE FROM notes WHERE id = ?").run(id);
+    })();
   }
 
   function audioKeys(): string[] {

@@ -319,6 +319,38 @@ describe("audio", () => {
   });
 });
 
+describe("making a word again after it was reset", () => {
+  it("gives it the id it had, so that the Anki note it was exported as is the one an export updates", () => {
+    const s = openStore(":memory:");
+    const first = s.createWord(kitab);
+    s.deleteWord(first.id);
+    const again = s.createWord(kitab);
+    expect(again.id).toBe(first.id);
+    expect(again.status).toBe("draft");
+    expect(again.tags).toEqual([]);
+  });
+
+  it("keeps the id of each word apart, and gives a word that is reset twice the same id each time", () => {
+    const s = openStore(":memory:");
+    const a = s.createWord(kitab);
+    const b = s.createWord({ ...kitab, headword: "قَلَم", english: "pen", rank: 121 });
+    s.deleteWord(a.id);
+    s.deleteWord(b.id);
+    const second = s.createWord({ ...kitab, headword: "قَلَم", english: "pen", rank: 121 });
+    expect(second.id).toBe(b.id);
+    s.deleteWord(second.id);
+    expect(s.createWord(kitab).id).toBe(a.id);
+    expect(s.createWord({ ...kitab, headword: "قَلَم", english: "pen", rank: 121 }).id).toBe(b.id);
+  });
+
+  it("gives a word that was never made a new id, and does not mind a reset of a word that is not there", () => {
+    const s = openStore(":memory:");
+    s.deleteWord("no-such-word");
+    const fresh = s.createWord(kitab);
+    expect(fresh.id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
 describe("deleting a card", () => {
   it("removes the card and leaves the other cards as they were", () => {
     const s = openStore(":memory:");
@@ -349,14 +381,14 @@ describe("deleting a card", () => {
     });
   });
 
-  it("lets the same word be started again from nothing", () => {
+  it("starts the same word again from nothing, under the id it had", () => {
     const s = openStore(":memory:");
     const first = s.createWord(kitab);
     s.updateWord(first.id, { hintEn: "paper", hintAr: "ليس كَتَب", example: "هٰذَا [كِتَابٌ]", exampleEn: "this is a book" });
     s.setAudio(first.id, "word", mp3);
     s.deleteWord(first.id);
     const again = s.createWord(kitab);
-    expect(again.id).not.toBe(first.id);
+    expect(again.id).toBe(first.id);
     expect(again).toMatchObject({ hintEn: "", hintAr: "", example: "", exampleEn: "", status: "draft", audio: {} });
   });
 

@@ -12,6 +12,7 @@ export default function ResetDialog(props: { note: Word; open: boolean; busy: bo
           The word is deleted with its example, forms, tags and clips.{" "}
           {note.rank > 0 ? "The word goes back to Not started." : "The word leaves your list; search for it to add it again."}
           {note.status === "approved" && " It is no longer part of the Anki export."}
+          {" The word keeps its id, so that when you make it again an export updates the Anki note it has."}
         </p>
         <div className="mt-6 flex justify-end gap-3">
           <button className="action" onClick={props.onClose}>Cancel</button>

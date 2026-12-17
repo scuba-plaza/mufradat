@@ -42,6 +42,13 @@ describe("a card through the API", () => {
     expect(listed()).toEqual([other]);
   });
 
+  it("starts the word again under the id it had, so the next export updates the same Anki note", async () => {
+    const { store } = context();
+    const id = openWord(store, { rank: 10 })!;
+    await remove(id);
+    expect(openWord(context().store, { rank: 10 })).toBe(id);
+  });
+
   it("answers the same when the card is already gone", async () => {
     const id = openWord(context().store, { rank: 10 })!;
     await remove(id);
