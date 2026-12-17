@@ -1,7 +1,11 @@
-import type { AnkiEdit, AnkiEditField, Note } from "./types";
+import { FLAGS, flagTitle, type AnkiEdit, type AnkiEditField, type Flag, type Note } from "./types";
 
 /** The commonest words have a production card as well as a recognition card. */
 export const PRODUCTION_TOP = 1000;
+
+const CARD_NAMES = ["Recognition", "Production"];
+
+export const cardName = (ord: number): string => CARD_NAMES[ord] ?? `Card ${ord + 1}`;
 
 /** The note-wide edit, the leech tag, has no card. */
 export const LEECH_ORD = -1;
@@ -44,6 +48,27 @@ export const halfSuspended = (n: Seen & Pick<Note, "rank">): boolean => {
   const some = suspendedCount(n);
   return some > 0 && some < suspensionOrds(n).length;
 };
+
+const theCards = (ords: number[]): string => (ords.length === 1 ? `the ${cardName(ords[0])} card` : `the ${ords.map(cardName).join(" and ")} cards`);
+
+export type AnkiGlance = { flags: Flag[]; half: boolean; text: string };
+
+/**
+ * What the card screen shows of Anki without opening anything: each flag the word's cards will have, once, and whether only some of
+ * its Anki cards are suspended. A word that is suspended altogether is shown by the Suspend word button; null when there is nothing to show.
+ */
+export function ankiGlance(n: Seen & Pick<Note, "rank">): AnkiGlance | null {
+  const ords = cardOrds(n);
+  const flagged = FLAGS.map((flag) => ({ flag, on: ords.filter((ord) => effectiveFlag(n, ord) === flag.number) })).filter((f) => f.on.length > 0);
+  const half = halfSuspended(n);
+  if (flagged.length === 0 && !half) return null;
+  const sentences = flagged.map(({ flag, on }) => `${flagTitle(flag)} on ${theCards(on)}.`);
+  if (half) {
+    const held = suspensionOrds(n).filter((ord) => effectiveSuspended(n, ord));
+    sentences.push(`Only ${theCards(held)} ${held.length === 1 ? "is" : "are"} suspended.`);
+  }
+  return { flags: flagged.map((f) => f.flag), half, text: sentences.join(" ") };
+}
 
 export const effectiveLeech = (n: Seen): boolean => {
   const edit = editOf(n, "leech", LEECH_ORD);

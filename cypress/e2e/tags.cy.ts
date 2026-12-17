@@ -3,7 +3,7 @@ export {};
 const by = (label: string) => `[aria-label="${label}"]`;
 const tagsButton = '[title="Tags and details"]';
 const addTag = by("Add tag");
-const chips = "dialog[open] ul li";
+const chips = 'dialog[open] section[aria-labelledby="tags-heading"] ul li';
 
 const tagged: string[] = [];
 

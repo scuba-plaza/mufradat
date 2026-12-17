@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, halfSuspended, inAnki, parseAnkiEdit, suspensionOrds, wordSuspended } from "./anki-state";
+import { ankiGlance, cardName, cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, halfSuspended, inAnki, parseAnkiEdit, suspensionOrds, wordSuspended } from "./anki-state";
 import type { AnkiEdit, AnkiState } from "./types";
 
 const inDeck = (over: Partial<Extract<AnkiState, { inDeck: true }>> = {}): AnkiState => ({
@@ -111,5 +111,48 @@ describe("when a word is suspended", () => {
       expect(wordSuspended(word(anki, [edit("suspended", 0, 1), edit("suspended", 1, 1)]))).toBe(true);
       expect(wordSuspended(word(anki, [edit("suspended", 0, 1)], 2000))).toBe(true);
     }
+  });
+});
+
+describe("naming a card of the word", () => {
+  it("is Recognition and Production, then a number for any other", () => {
+    expect([cardName(0), cardName(1), cardName(2)]).toEqual(["Recognition", "Production", "Card 3"]);
+  });
+});
+
+describe("what the card screen shows of Anki without opening anything", () => {
+  const word = (anki: AnkiState | null, ankiEdits: AnkiEdit[] = [], rank = 1) => ({ rank, anki, ankiEdits });
+
+  it("is nothing for a word Anki shows no flag or half suspension of, also before a sync", () => {
+    expect(ankiGlance(word(null))).toBeNull();
+    expect(ankiGlance(word({ inDeck: false, elsewhere: [] }))).toBeNull();
+    expect(ankiGlance(word(inDeck({ cards: [{ ord: 0, flag: 0, suspended: false, deck: "D" }, { ord: 1, flag: 0, suspended: true, deck: "D" }], leech: true, marked: true }), [edit("suspended", 1, 0)]))).toBeNull();
+  });
+
+  it("is each flag the cards have once, in its colour, with the cards it is on named in words", () => {
+    const flags = (cards: [number, number], edits: AnkiEdit[] = []) =>
+      ankiGlance(word(inDeck({ cards: [{ ord: 0, flag: cards[0], suspended: false, deck: "D" }, { ord: 1, flag: cards[1], suspended: false, deck: "D" }] }), edits));
+    expect(flags([7, 0])).toMatchObject({ half: false, text: "Purple flag: Hint missing on the Recognition card." });
+    expect(flags([7, 7])?.flags.map((f) => f.colour)).toEqual(["purple"]);
+    expect(flags([7, 7])?.text).toBe("Purple flag: Hint missing on the Recognition and Production cards.");
+    expect(flags([1, 7])?.flags.map((f) => f.colour)).toEqual(["purple", "red"]);
+    expect(flags([1, 7])?.text).toBe("Purple flag: Hint missing on the Production card. Red flag: Audio wrong on the Recognition card.");
+  });
+
+  it("goes by what the cards will have once the changes made in Mufradat have reached Anki", () => {
+    const glance = ankiGlance(word(inDeck({ cards: [{ ord: 0, flag: 7, suspended: false, deck: "D" }, { ord: 1, flag: 0, suspended: false, deck: "D" }] }), [edit("flag", 0, 0), edit("flag", 1, 2)]));
+    expect(glance?.flags.map((f) => f.colour)).toEqual(["orange"]);
+    expect(glance?.text).toBe("Orange flag: Arabic wrong on the Production card.");
+    expect(ankiGlance(word(null, [edit("flag", 0, 5)]))?.flags.map((f) => f.colour)).toEqual(["pink"]);
+  });
+
+  it("says when only some of the word's Anki cards are suspended, and not when all of them are", () => {
+    const some = ankiGlance(word(inDeck({ cards: [{ ord: 0, flag: 0, suspended: true, deck: "D" }, { ord: 1, flag: 0, suspended: false, deck: "D" }] })));
+    expect(some).toMatchObject({ flags: [], half: true, text: "Only the Recognition card is suspended." });
+    const both = ankiGlance(word(inDeck({ cards: [{ ord: 0, flag: 7, suspended: true, deck: "D" }, { ord: 1, flag: 0, suspended: true, deck: "D" }] })));
+    expect(both).toMatchObject({ half: false, text: "Purple flag: Hint missing on the Recognition card." });
+    expect(ankiGlance(word(inDeck({ cards: [{ ord: 0, flag: 7, suspended: true, deck: "D" }, { ord: 1, flag: 0, suspended: false, deck: "D" }] })))?.text).toBe(
+      "Purple flag: Hint missing on the Recognition card. Only the Recognition card is suspended.",
+    );
   });
 });

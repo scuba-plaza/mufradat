@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { AnkiEditRequest } from "@/lib/anki-state";
+import { ankiGlance, type AnkiEditRequest } from "@/lib/anki-state";
 import { listPath } from "@/lib/paging";
 import type { Note } from "@/lib/types";
 import { plainExample } from "@/lib/validate";
 import ActionBar from "./ActionBar";
-import AnkiPanel from "./AnkiPanel";
+import { FlagGlyph } from "./AnkiMarks";
 import { api, post, put, type Refusal } from "./api";
 import Clip from "./Clip";
 import ExampleText from "./ExampleText";
@@ -36,6 +36,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
   const [formsOpen, setFormsOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(false);
+  const [dialogFocus, setDialogFocus] = useState<"tags" | "anki">("tags");
   const [tagProblem, setTagProblem] = useState("");
   const [wordMessage, setWordMessage] = useState("");
   const [leaving, setLeaving] = useState(false);
@@ -76,6 +77,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
         } catch (e) {
           setTagProblem((e as Error).message);
           setSaved("failed");
+          setDialogFocus("tags");
           setTagsOpen(true);
           resolve(false);
         }
@@ -178,6 +180,12 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
   }, [note.id, q]);
 
   const forms = formsAudio(note);
+  const glance = ankiGlance(note);
+  const openDialog = (focus: "tags" | "anki") => {
+    setTagProblem("");
+    setDialogFocus(focus);
+    setTagsOpen(true);
+  };
 
   return (
     <div className="pb-[var(--bar-h)]">
@@ -205,14 +213,21 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
               </svg>
             )}
           </button>
-          <button className="action-quiet min-w-control-sm px-2" title="Tags and details" aria-haspopup="dialog" onClick={() => {
-            setTagProblem("");
-            setTagsOpen(true);
-          }}>
+          <button className="action-quiet min-w-control-sm px-2" title="Tags and details" aria-haspopup="dialog" onClick={() => openDialog("tags")}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><path d="M7 7h.01" />
             </svg>
           </button>
+          {glance && (
+            <button className="action-quiet min-w-control-sm gap-1 px-2" title={`In Anki: ${glance.text}`} aria-haspopup="dialog" onClick={() => openDialog("anki")}>
+              {glance.flags.map((f) => <FlagGlyph key={f.number} flag={f} />)}
+              {glance.half && (
+                <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">
+                  <path d="M4 2.5v7M8 2.5v7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+              )}
+            </button>
+          )}
         </div>
         <div className="flex min-w-0 items-center gap-3">
           {wordMessage && <span role="alert" title={wordMessage} className="min-w-0 truncate text-right text-xs text-danger">{wordMessage}</span>}
@@ -262,9 +277,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
         </Clip>
       </div>
 
-      <AnkiPanel note={note} onEdit={editAnki} />
-
-      <TagsAndDetailsDialog note={note} open={tagsOpen} onClose={() => setTagsOpen(false)} save={save} saveTags={saveTags} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
+      <TagsAndDetailsDialog note={note} open={tagsOpen} focus={dialogFocus} onClose={() => setTagsOpen(false)} save={save} saveTags={saveTags} editAnki={editAnki} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
       <FormsDialog note={note} open={formsOpen} onClose={() => setFormsOpen(false)} save={save} onNote={setNote} />
       <ResetDialog note={note} open={resetOpen} busy={leaving} onClose={() => setResetOpen(false)} onReset={reset} />
       <ActionBar note={note} problems={problems} leaving={leaving} onApprove={approve} onUnsuspend={unsuspend} />
