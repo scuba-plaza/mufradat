@@ -541,6 +541,34 @@ describe("suspending a card", () => {
     expect(s.getNote(n.id)).toMatchObject({ suspended: true, ankiEdits: [] });
   });
 
+  it("keeps what Mufradat set for a word whose Anki cards are all outside the synced deck, which a sync cannot show, until they are inside it", () => {
+    const s = openStore(":memory:");
+    const n = s.createNote(kitab);
+    const away = { cards: [], outside: [{ guid: n.id, deck: "Other" }] };
+    s.replaceAnkiSync("Arabic MSA Core", away);
+    s.suspend(n.id);
+    s.setAnkiEdit(n.id, 0, "flag", 7);
+    s.acknowledgeAnki(s.ankiPending().map((p) => p.id));
+    s.replaceAnkiSync("Arabic MSA Core", away);
+    expect(s.getNote(n.id)).toMatchObject({ suspended: true, anki: { inDeck: false, elsewhere: ["Other"] } });
+    expect(s.getNote(n.id)!.ankiEdits.map((e) => [e.field, e.ord, e.waiting])).toEqual([["flag", 0, false], ["suspended", 0, false], ["suspended", 1, false]]);
+    s.unsuspend(n.id);
+    s.acknowledgeAnki(s.ankiPending().map((p) => p.id));
+    s.replaceAnkiSync("Arabic MSA Core", away);
+    expect(s.getNote(n.id)!.suspended).toBe(false);
+    s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, false, false)));
+    expect(s.getNote(n.id)).toMatchObject({ suspended: false, ankiEdits: [] });
+  });
+
+  it("goes by Anki alone once the word has a card inside the synced deck, whatever else it has outside it", () => {
+    const s = openStore(":memory:");
+    const n = s.createNote(kitab);
+    s.suspend(n.id);
+    s.acknowledgeAnki(s.ankiPending().map((p) => p.id));
+    s.replaceAnkiSync("Arabic MSA Core", { cards: both(n.id, false, false), outside: [{ guid: n.id, deck: "Other" }] });
+    expect(s.getNote(n.id)).toMatchObject({ suspended: false, ankiEdits: [] });
+  });
+
   it("follows Anki: a word whose cards Anki suspends is suspended, and is free when Anki unsuspends them", () => {
     const s = openStore(":memory:");
     const n = s.createNote(kitab);

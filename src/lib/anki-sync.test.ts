@@ -97,7 +97,7 @@ describe("syncing with Anki", () => {
     expect(() => syncAnki(s, { ankiCollection: path.join(dir, "gone.anki2"), deckName: ROOT })).toThrow(
       `There is no Anki collection at ${path.join(dir, "gone.anki2")}. Set anki_collection in config.toml.`,
     );
-    expect(() => syncAnki(s, { ankiCollection: file, deckName: "Spanish" })).toThrow('Anki has no deck named “Spanish”.');
+    expect(() => syncAnki(s, { ankiCollection: file, deckName: "Spanish" })).toThrow('The collection does not have the Anki deck “Spanish”.');
     expect(s.ankiSync()).toEqual(earlier);
     expect(s.getNote(a)!.anki).toMatchObject({ inDeck: true });
   });

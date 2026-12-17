@@ -40,6 +40,24 @@ describe("reading the deck tree", () => {
     ]);
   });
 
+  it("finds a root that is itself a subdeck, with its subdecks, and not its siblings or its parent", () => {
+    const root = "Languages::Arabic";
+    const tree = read(
+      ["Languages", root, `${root}::Lec 2`, "Languages::Arabic 2", "Languages::French"],
+      [
+        { guid: "a", cards: [{ deck: root }] },
+        { guid: "b", cards: [{ deck: `${root}::Lec 2` }] },
+        { guid: "c", cards: [{ deck: "Languages" }] },
+        { guid: "d", cards: [{ deck: "Languages::Arabic 2" }] },
+        { guid: "e", cards: [{ deck: "Languages::French" }] },
+      ],
+      ["c", "d", "e"],
+      root,
+    );
+    expect(tree.cards.map((c) => [c.guid, c.deck])).toEqual([["a", root], ["b", `${root}::Lec 2`]]);
+    expect(tree.outside.map((o) => [o.guid, o.deck])).toEqual([["c", "Languages"], ["d", "Languages::Arabic 2"], ["e", "Languages::French"]]);
+  });
+
   it("finds the root whatever its case or Unicode form, as Anki does", () => {
     const tree = read(["Café"], [{ guid: "a", cards: [{ deck: "Café" }] }], [], "café".toUpperCase());
     expect(tree.cards.map((c) => c.guid)).toEqual(["a"]);
@@ -107,7 +125,7 @@ describe("reading the deck tree", () => {
 
   it("names the decks it found when there is no deck of the root's name", () => {
     expect(() => read(["Spanish"], [], [], ROOT)).toThrow(
-      'Anki has no deck named “Arabic MSA Core”. The decks in the collection are “Default” and “Spanish”. Set deck_name in config.toml to the deck you want to sync.',
+      'The collection does not have the Anki deck “Arabic MSA Core”. The Anki decks in the collection are “Default” and “Spanish”. Set deck_name in config.toml to the Anki deck you want to sync.',
     );
   });
 });

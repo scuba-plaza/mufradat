@@ -54,10 +54,11 @@ export function exportSentences(settings: ExportSettings, target: string, count:
 export const subdeckHint = (root: string | null): string =>
   `Inside ${root === null ? "the Anki deck" : ankiDeck(root)}. Leave it blank to use that deck itself; write :: for a deeper level.`;
 
-/** Where a word is in Anki, when it is not in the deck that is synced; null when it is. */
-export function ankiStatus(anki: Note["anki"], approved: boolean): string | null {
+/** Where a word is in Anki, when it is not in the Anki deck that is synced; null when it is. A suspended word is left out of an export. */
+export function ankiStatus(anki: Note["anki"], approved: boolean, suspended: boolean): string | null {
   if (anki === null) return "Not synced yet. Choose Sync with Anki in the menu.";
   if (anki.inDeck) return null;
-  if (anki.elsewhere.length > 0) return `In Anki, but outside the deck Mufradat syncs, in ${anki.elsewhere.join(", ")}.`;
+  if (anki.elsewhere.length > 0) return `In Anki, but outside the Anki deck that Mufradat syncs, in ${anki.elsewhere.join(", ")}.`;
+  if (suspended) return approved ? "Not in Anki. It is exported once it is no longer suspended." : "Not in Anki. It is exported once it is approved and no longer suspended.";
   return approved ? "Not in Anki. Export it to add it." : "Not in Anki. It is exported once it is approved.";
 }

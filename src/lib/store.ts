@@ -398,7 +398,6 @@ export function openStore(dir: string) {
     const insertCard = db.prepare("INSERT OR REPLACE INTO anki_cards (note_id, ord, flag, suspended, deck) VALUES (?, ?, ?, ?, ?)");
     db.transaction(() => {
       for (const table of ["anki_outside", "anki_cards", "anki_notes", "anki_sync"]) db.prepare(`DELETE FROM ${table}`).run();
-      db.prepare("DELETE FROM anki_edits WHERE applied = 1").run();
       db.prepare("INSERT INTO anki_sync (id, root, synced_at) VALUES (1, ?, ?)").run(root, now());
       for (const o of tree.outside) if (known.has(o.guid)) insertOutside.run(o.guid, o.deck);
       for (const c of tree.cards) {
@@ -409,6 +408,8 @@ export function openStore(dir: string) {
         }
         insertCard.run(c.guid, c.ord, c.flag, c.suspended ? 1 : 0, c.deck);
       }
+      // What Anki now shows replaces the edits it has taken, except for a word whose cards are all outside the deck: a sync cannot show those.
+      db.prepare("DELETE FROM anki_edits WHERE applied = 1 AND (note_id IN (SELECT note_id FROM anki_notes) OR note_id NOT IN (SELECT note_id FROM anki_outside))").run();
     })();
     return matched.size;
   }

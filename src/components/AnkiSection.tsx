@@ -68,7 +68,7 @@ function CardBlock({ note, ord, onEdit }: { note: Note; ord: number; onEdit: OnE
 /** What the last sync saw of the word in Anki, and the flags and leech tag it should have there; its suspension is the Suspend word button's. */
 export default function AnkiSection({ note, onEdit, ref }: { note: Note; onEdit: OnEdit; ref?: Ref<HTMLElement> }) {
   const anki = note.anki;
-  const said = ankiStatus(anki, note.status === "approved");
+  const said = ankiStatus(anki, note.status === "approved", note.suspended);
   const waiting = note.ankiEdits.some((e) => e.waiting);
   return (
     <section ref={ref} aria-labelledby="anki-heading" className="mt-6">

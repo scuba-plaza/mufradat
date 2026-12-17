@@ -241,6 +241,20 @@ describe("Anki", () => {
     cy.get('[aria-label="Word list"] > li').should("have.length", 1);
   });
 
+  it("gives the focus to the Tags and details button when the glance button it was opened from goes away", () => {
+    fixture();
+    sync();
+    cy.get(dialog).contains("button", "Close").click();
+    cy.request("PUT", `/api/notes/${ids[ranks.quiet]}/anki`, { field: "flag", ord: 0, value: 3 });
+    cy.visit(`/cards/${ids[ranks.quiet]}`);
+    openAnki(glance);
+    cy.get(panel).contains("li", "Recognition").contains("button", "Clear flag").click();
+    cy.get(glance).should("not.exist");
+    cy.get(dialog).contains("button", "Done").click();
+    cy.get(dialog).should("not.exist");
+    cy.focused().should("have.attr", "title", "Tags and details");
+  });
+
   it("counts a word as suspended when Anki suspends all of its cards, and not when it suspends only some", () => {
     cy.task("ankiCollection", {
       decks: [ROOT],

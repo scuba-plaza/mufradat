@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { APPLIED_FILE, CHANGES_FILE } from "@/lib/anki-changes";
 import { context } from "@/lib/server";
 import { tempWorkspace, withParams } from "@/lib/testing/workspace";
@@ -70,6 +70,23 @@ describe("changing a card in Anki through the API", () => {
     const { store: again } = context();
     expect(again.getNote(id)!.ankiEdits.map((e) => [e.ord, e.waiting])).toEqual([[0, false], [1, true]]);
     expect(changesOf(store.root).map((c) => c.ord)).toEqual([1]);
+  });
+
+  it("reads the add-on's file again on the next request when taking what it says failed once", async () => {
+    const { store } = context();
+    const id = openCard(store, { rank: 10 })!;
+    await put(id, { field: "flag", ord: 0, value: 7 });
+    fs.writeFileSync(path.join(store.root, APPLIED_FILE), JSON.stringify({ applied: [changesOf(store.root)[0].id] }));
+    const take = store.acknowledgeAnki;
+    store.acknowledgeAnki = () => {
+      throw new Error("database is locked");
+    };
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    context();
+    store.acknowledgeAnki = take;
+    logged.mockRestore();
+    expect(store.getNote(id)!.ankiEdits.map((e) => e.waiting)).toEqual([true]);
+    expect(context().store.getNote(id)!.ankiEdits.map((e) => e.waiting)).toEqual([false]);
   });
 
   it("writes the list again when the workspace is opened, so a restored backup cannot leave an old one", async () => {

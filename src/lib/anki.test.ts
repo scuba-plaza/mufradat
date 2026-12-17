@@ -231,8 +231,7 @@ describe("the decks of a package", () => {
   const placed = (c: ReturnType<typeof collection>, n: Note) =>
     [...new Set(c.cards.filter((x) => x.guid === n.id).map((x) => c.decks.find((d) => d.id === x.did)!.name))];
 
-  it("names every deck by an id made from its name alone, so that the id is the same wherever it is made", () => {
-    expect(deckIdFor(ROOT)).toBe(deckIdFor(ROOT));
+  it("names every deck by an id made from its name alone: one per name, one Anki can use, and the one the package carries", () => {
     expect(deckIdFor(ROOT)).not.toBe(deckIdFor(`${ROOT}::Lec 1`));
     expect(Number.isSafeInteger(deckIdFor(ROOT))).toBe(true);
     expect(deckIdFor(ROOT)).toBeGreaterThan(1);

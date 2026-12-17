@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { deckKey } from "./subdeck";
+import { ankiDeck, deckKey } from "./subdeck";
 
 /** One card of the tree, joined with its note. */
 export interface TreeCard {
@@ -63,8 +63,8 @@ const shown = (name: string) => name.replaceAll("\x1f", "::");
 
 function sentence(names: string[]): string {
   const quoted = names.map((name) => `“${name}”`);
-  if (quoted.length === 1) return `The only deck in the collection is ${quoted[0]}.`;
-  return `The decks in the collection are ${quoted.slice(0, -1).join(", ")} and ${quoted[quoted.length - 1]}.`;
+  if (quoted.length === 1) return `The only Anki deck in the collection is ${quoted[0]}.`;
+  return `The Anki decks in the collection are ${quoted.slice(0, -1).join(", ")} and ${quoted[quoted.length - 1]}.`;
 }
 
 /**
@@ -74,12 +74,14 @@ function sentence(names: string[]): string {
 export function readTree(db: Database.Database, root: string, known: ReadonlySet<string>): Tree {
   const decks = new Map((db.prepare(DECKS).all() as { id: number; name: string }[]).map((d) => [d.id, d.name]));
   const wanted = deckKey(root);
-  const inTree = new Set(
-    [...decks].filter(([, name]) => deckKey(name) === wanted || deckKey(name).startsWith(`${wanted}\x1f`)).map(([id]) => id),
-  );
+  const within = (name: string) => {
+    const key = deckKey(shown(name));
+    return key === wanted || key.startsWith(`${wanted}::`);
+  };
+  const inTree = new Set([...decks].filter(([, name]) => within(name)).map(([id]) => id));
   if (inTree.size === 0) {
     const names = [...decks.values()].map(shown).sort();
-    throw new Error(`Anki has no deck named “${root}”. ${sentence(names)} Set deck_name in config.toml to the deck you want to sync.`);
+    throw new Error(`The collection does not have ${ankiDeck(root)}. ${sentence(names)} Set deck_name in config.toml to the Anki deck you want to sync.`);
   }
   const rows = db.prepare(CARDS).all() as
     { guid: string; modified: number; tags: string; ord: number; queue: number; flag: number; home: number }[];

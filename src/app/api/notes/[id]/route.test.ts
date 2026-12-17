@@ -1,4 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { CHANGES_FILE, writeChanges } from "@/lib/anki-changes";
 import { context } from "@/lib/server";
 import { listSnapshots } from "@/lib/snapshots";
 import { openCard, wordRows } from "@/lib/words";
@@ -24,6 +27,19 @@ describe("a card through the API", () => {
     expect(store.getNote(id)).toBeNull();
     expect(wordRows(store)[9]).toMatchObject({ rank: 10, id: null, status: "todo" });
     expect(listSnapshots(store.root).filter((s) => s.reason !== "daily")).toEqual([]);
+  });
+
+  it("takes the changes waiting for Anki off the list the add-on reads, as the card goes", async () => {
+    const { store } = context();
+    const id = openCard(store, { rank: 10 })!;
+    const other = openCard(store, { rank: 11 })!;
+    store.suspend(id);
+    store.setAnkiEdit(other, 0, "flag", 7);
+    writeChanges(store);
+    const listed = () => (JSON.parse(fs.readFileSync(path.join(store.root, CHANGES_FILE), "utf8")).changes as { guid: string }[]).map((c) => c.guid);
+    expect(new Set(listed())).toEqual(new Set([id, other]));
+    expect((await remove(id)).status).toBe(204);
+    expect(listed()).toEqual([other]);
   });
 
   it("answers the same when the card is already gone", async () => {

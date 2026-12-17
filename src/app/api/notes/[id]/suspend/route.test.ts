@@ -45,7 +45,8 @@ describe("suspending a card through the API", () => {
 
   it("says there is no such card", async () => {
     context();
-    expect(await suspend("no-such-card")).toMatchObject({ status: 500 });
-    expect(await unsuspend("no-such-card")).toMatchObject({ status: 500 });
+    for (const response of [await suspend("no-such-card"), await unsuspend("no-such-card")]) {
+      expect([response.status, await response.json()]).toEqual([404, { error: "There is no such card." }]);
+    }
   });
 });

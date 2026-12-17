@@ -38,9 +38,9 @@ function ensureAcks(entry: Entry): void {
     // The add-on has not written one.
   }
   if (entry.appliedStamp === stamp) return;
-  entry.appliedStamp = stamp;
   try {
     if (stamp !== null) ingestAcks(entry.store);
+    entry.appliedStamp = stamp;
   } catch (error) {
     console.error(error);
   }

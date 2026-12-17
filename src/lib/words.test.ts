@@ -295,7 +295,7 @@ describe("the words a query asks for", () => {
 describe("a suspended word", () => {
   const now = new Date("2026-11-06T12:00:00Z");
 
-  it("stays in the list and in every search, marked suspended and after all the others, and status:suspended finds it", () => {
+  it("stays in the list and in every search, marked suspended and last in the default list, and status:suspended finds it", () => {
     const s = openStore(":memory:");
     const id = openCard(s, { rank: 1 })!;
     s.suspend(id);

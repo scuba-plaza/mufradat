@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { writeChanges } from "@/lib/anki-changes";
 import { context, fail, handle, readJson } from "@/lib/server";
 import { POS_VALUES, type NoteEdit, type POS } from "@/lib/types";
 import type { IdContext } from "../../route-helpers";
@@ -28,6 +29,8 @@ export const PUT = (req: Request, { params }: IdContext) =>
 
 export const DELETE = (_req: Request, { params }: IdContext) =>
   handle(async () => {
-    context().store.deleteNote((await params).id);
+    const { store } = context();
+    store.deleteNote((await params).id);
+    writeChanges(store);
     return new Response(null, { status: 204 });
   });

@@ -70,10 +70,12 @@ describe("what the card page says of a word's place in Anki", () => {
   const inDeck = { inDeck: true as const, modified: 0, leech: false, marked: false, cards: [] };
 
   it("says before a sync that nothing is known, and then where the word is when it is not in the synced deck", () => {
-    expect(ankiStatus(null, true)).toBe("Not synced yet. Choose Sync with Anki in the menu.");
-    expect(ankiStatus({ inDeck: false, elsewhere: ["Default", "Spanish"] }, true)).toBe("In Anki, but outside the deck Mufradat syncs, in Default, Spanish.");
-    expect(ankiStatus({ inDeck: false, elsewhere: [] }, true)).toBe("Not in Anki. Export it to add it.");
-    expect(ankiStatus({ inDeck: false, elsewhere: [] }, false)).toBe("Not in Anki. It is exported once it is approved.");
-    expect(ankiStatus(inDeck, true)).toBeNull();
+    expect(ankiStatus(null, true, false)).toBe("Not synced yet. Choose Sync with Anki in the menu.");
+    expect(ankiStatus({ inDeck: false, elsewhere: ["Default", "Spanish"] }, true, false)).toBe("In Anki, but outside the Anki deck that Mufradat syncs, in Default, Spanish.");
+    expect(ankiStatus({ inDeck: false, elsewhere: [] }, true, false)).toBe("Not in Anki. Export it to add it.");
+    expect(ankiStatus({ inDeck: false, elsewhere: [] }, false, false)).toBe("Not in Anki. It is exported once it is approved.");
+    expect(ankiStatus({ inDeck: false, elsewhere: [] }, true, true)).toBe("Not in Anki. It is exported once it is no longer suspended.");
+    expect(ankiStatus({ inDeck: false, elsewhere: [] }, false, true)).toBe("Not in Anki. It is exported once it is approved and no longer suspended.");
+    expect(ankiStatus(inDeck, true, false)).toBeNull();
   });
 });

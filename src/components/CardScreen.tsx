@@ -40,6 +40,8 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
   const [tagProblem, setTagProblem] = useState("");
   const [wordMessage, setWordMessage] = useState("");
   const [leaving, setLeaving] = useState(false);
+  const tagsButton = useRef<HTMLButtonElement>(null);
+  const opener = useRef<Element | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const tags = useRef(initial.tags);
 
@@ -182,9 +184,15 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
   const forms = formsAudio(note);
   const glance = ankiGlance(note);
   const openDialog = (focus: "tags" | "anki") => {
+    opener.current = document.activeElement;
     setTagProblem("");
     setDialogFocus(focus);
     setTagsOpen(true);
+  };
+  /** A dialog gives the focus back to its opener, which is gone when it was the glance button and the last flag was cleared. */
+  const closeDialog = () => {
+    setTagsOpen(false);
+    if (opener.current && !opener.current.isConnected) tagsButton.current?.focus();
   };
 
   return (
@@ -213,7 +221,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
               </svg>
             )}
           </button>
-          <button className="action-quiet min-w-control-sm px-2" title="Tags and details" aria-haspopup="dialog" onClick={() => openDialog("tags")}>
+          <button ref={tagsButton} className="action-quiet min-w-control-sm px-2" title="Tags and details" aria-haspopup="dialog" onClick={() => openDialog("tags")}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><path d="M7 7h.01" />
             </svg>
@@ -277,7 +285,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
         </Clip>
       </div>
 
-      <TagsAndDetailsDialog note={note} open={tagsOpen} focus={dialogFocus} onClose={() => setTagsOpen(false)} save={save} saveTags={saveTags} editAnki={editAnki} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
+      <TagsAndDetailsDialog note={note} open={tagsOpen} focus={dialogFocus} onClose={closeDialog} save={save} saveTags={saveTags} editAnki={editAnki} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
       <FormsDialog note={note} open={formsOpen} onClose={() => setFormsOpen(false)} save={save} onNote={setNote} />
       <ResetDialog note={note} open={resetOpen} busy={leaving} onClose={() => setResetOpen(false)} onReset={reset} />
       <ActionBar note={note} problems={problems} leaving={leaving} onApprove={approve} onUnsuspend={unsuspend} />
