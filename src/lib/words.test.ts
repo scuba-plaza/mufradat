@@ -8,8 +8,8 @@ const mp3 = Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]);
 function finish(s: Store, id: string) {
   const { lemma } = s.getNote(id)!;
   s.updateNote(id, { example: `هٰذَا [${lemma}] جَيِّدٌ`, exampleEn: "This is good." });
-  s.setAudio(id, "word", mp3, "tts");
-  s.setAudio(id, "example", mp3, "tts");
+  s.setAudio(id, "word", mp3);
+  s.setAudio(id, "example", mp3);
 }
 
 const blank: WordRow = {
@@ -99,7 +99,7 @@ describe("what a row says about a word", () => {
   it("tells a card by what it has and what it lacks", () => {
     const s = openStore(":memory:");
     const id = openCard(s, { rank: 6 })!;
-    s.setAudio(id, "word", mp3, "tts");
+    s.setAudio(id, "word", mp3);
     expect(wordRows(s)[5]).toEqual({
       ...blank, id, rank: 6, lemma: "كَانَ", english: "to be", pos: "verb", verbForm: "I", status: "progress", edited: s.getNote(id)!.updatedAt,
     });

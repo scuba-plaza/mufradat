@@ -18,7 +18,7 @@ describe("suspending a card through the API", () => {
   it("suspends the word, keeps its approval, and lists a suspension for each Anki card for the add-on", async () => {
     const { store } = context();
     const id = openCard(store, { rank: 10 })!;
-    store.setAudio(id, "word", Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]), "tts");
+    store.setAudio(id, "word", Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]));
     expect(store.approve(id).ok).toBe(true);
     const res = await suspend(id);
     expect(res.status).toBe(200);

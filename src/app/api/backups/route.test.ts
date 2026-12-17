@@ -64,7 +64,7 @@ describe("the backups API", () => {
   it("shows a clip whose file is gone in the check", async () => {
     const { store } = context();
     const id = openCard(store, { rank: 10 })!;
-    store.setAudio(id, "word", mp3, "tts");
+    store.setAudio(id, "word", mp3);
     fs.rmSync(audioPath(store.root, audioKey(mp3)));
     const { check } = await (await GET()).json();
     expect(check.missingAudio).toEqual([
@@ -101,7 +101,7 @@ describe("the backups API", () => {
   it("downloads a backup as one zip with the manifest, the database and the clips", async () => {
     const { store } = context();
     const id = openCard(store, { rank: 10 })!;
-    store.setAudio(id, "word", mp3, "tts");
+    store.setAudio(id, "word", mp3);
     const { snapshot } = await (await POST()).json();
     const res = await downloadBackup(snapshot.id);
     expect(res.status).toBe(200);
@@ -135,7 +135,7 @@ describe("the backups API", () => {
   ])("answers 400 instead of a download the other end would refuse when a clip in the backup is %s", async (_what, spoil) => {
     const { store } = context();
     const id = openCard(store, { rank: 10 })!;
-    store.setAudio(id, "word", mp3, "tts");
+    store.setAudio(id, "word", mp3);
     const { snapshot } = await (await POST()).json();
     spoil(snapshotAudioPath(store.root, audioKey(mp3)));
     const res = await downloadBackup(snapshot.id);

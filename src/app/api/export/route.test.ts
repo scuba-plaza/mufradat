@@ -33,7 +33,7 @@ function decksOf(apkg: Buffer): Record<string, string[]> {
 
 function card(store: Store, rank: number, tags: string[], approved: boolean): string {
   const id = openCard(store, { rank })!;
-  store.setAudio(id, "word", mp3, "tts");
+  store.setAudio(id, "word", mp3);
   if (approved) expect(store.approve(id).ok).toBe(true);
   store.setTags(id, tags);
   return id;
@@ -152,7 +152,7 @@ describe("exporting through the API", () => {
     const make = (lemma: string, at: string, approved: boolean) => {
       vi.setSystemTime(new Date(at));
       const n = store.createNote({ lemma, english: "x", pos: "noun", rank: 0 });
-      store.setAudio(n.id, "word", mp3, "tts");
+      store.setAudio(n.id, "word", mp3);
       if (approved) expect(store.approve(n.id).ok).toBe(true);
       store.setTags(n.id, approved ? ["wanted"] : []);
       return n.id;

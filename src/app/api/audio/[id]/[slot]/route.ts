@@ -34,7 +34,7 @@ export const PUT = (req: Request, { params }: Ctx) =>
     const { id, slot } = await params;
     const bytes = Buffer.from(await req.arrayBuffer());
     try {
-      return NextResponse.json({ note: context().store.setAudio(id, slot, bytes, "user") });
+      return NextResponse.json({ note: context().store.setAudio(id, slot, bytes) });
     } catch (e) {
       return refusal(e, "The audio was not saved.");
     }

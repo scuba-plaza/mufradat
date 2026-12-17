@@ -7,7 +7,7 @@ import { audioFiles, audioKey, audioPath, mp3Problem, slotLabel, type AudioFile 
 import { approvalProblems, plainExample } from "./validate";
 import type { Tree } from "./anki-collection";
 import { suspensionOrds, wordSuspended } from "./anki-state";
-import type { AnkiEdit, AnkiEditField, AnkiState, AudioSource, Clip, Form, Note, NoteEdit, NewNote, POS, Slot, WorkspaceCheck } from "./types";
+import type { AnkiEdit, AnkiEditField, AnkiState, Clip, Form, Note, NoteEdit, NewNote, POS, Slot, WorkspaceCheck } from "./types";
 
 export const SCHEMA_VERSION = 8;
 
@@ -29,8 +29,6 @@ CREATE TABLE IF NOT EXISTS notes (
   status TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
-  lemma_source TEXT NOT NULL DEFAULT 'wiktionary',
-  example_source TEXT NOT NULL DEFAULT '',
   UNIQUE (lemma, pos)
 );
 CREATE INDEX IF NOT EXISTS notes_rank ON notes(rank);
@@ -48,7 +46,6 @@ CREATE TABLE IF NOT EXISTS audio (
   note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
   slot TEXT NOT NULL,
   key TEXT,
-  source TEXT,
   text TEXT NOT NULL DEFAULT '',
   error TEXT,
   PRIMARY KEY (note_id, slot)
@@ -102,7 +99,6 @@ interface NoteRow {
   id: string; lemma: string; english: string; pos: POS; gender: string; root: string;
   verb_form: string; hint: string; hint_ar: string; example: string; example_en: string; example_error: string | null;
   rank: number; status: Note["status"]; created_at: string; updated_at: string;
-  lemma_source: Note["lemmaSource"]; example_source: Note["exampleSource"];
 }
 
 interface AnkiNoteRow { note_id: string; modified: number; leech: number; marked: number }
@@ -111,7 +107,7 @@ interface AnkiCardRow { note_id: string; ord: number; flag: number; suspended: n
 interface AnkiEditRow { note_id: string; ord: number; field: AnkiEditField; value: number; applied: number }
 
 interface ClipRow {
-  slot: string; key: string | null; source: AudioSource | null; text: string; error: string | null;
+  slot: string; key: string | null; text: string; error: string | null;
 }
 
 const EDITED_COLUMNS = [
@@ -132,15 +128,13 @@ export function openStore(dir: string) {
   fs.mkdirSync(root, { recursive: true });
   const db = new Database(memory ? ":memory:" : path.join(root, "vocabulary.db"));
   const found = db.pragma("user_version", { simple: true }) as number;
-  if (found > SCHEMA_VERSION) {
+  if (found !== 0 && found !== SCHEMA_VERSION) {
     db.close();
-    throw new Error("This workspace was written by a newer Mufradat.");
+    throw new Error(`This workspace has schema ${found}; this Mufradat needs ${SCHEMA_VERSION}.`);
   }
   db.pragma("foreign_keys = ON");
   db.exec(SCHEMA);
-  const columns = (db.pragma("table_info(notes)") as { name: string }[]).map((c) => c.name);
-  if (!columns.includes("hint_ar")) db.exec("ALTER TABLE notes ADD COLUMN hint_ar TEXT NOT NULL DEFAULT ''");
-  if (found < SCHEMA_VERSION) db.pragma(`user_version = ${SCHEMA_VERSION}`);
+  if (found === 0) db.pragma(`user_version = ${SCHEMA_VERSION}`);
 
   const now = () => new Date().toISOString();
 
@@ -162,13 +156,13 @@ export function openStore(dir: string) {
     for (const c of clips) {
       const text = slotText(card, c.slot);
       if (text === undefined) continue;
-      audio[c.slot] = { key: c.key, source: c.source, text: c.text, error: c.error, outdated: c.key !== null && c.text !== text };
+      audio[c.slot] = { key: c.key, text: c.text, error: c.error, outdated: c.key !== null && c.text !== text };
     }
     return {
       id: row.id, lemma: row.lemma, english: row.english, pos: row.pos, gender: row.gender,
       root: row.root, verbForm: row.verb_form, hint: row.hint, hintAr: row.hint_ar, example: row.example,
       exampleEn: row.example_en, exampleError: row.example_error, rank: row.rank,
-      status: row.status, suspended: wordSuspended({ rank: row.rank, anki, ankiEdits }), lemmaSource: row.lemma_source, exampleSource: row.example_source,
+      status: row.status, suspended: wordSuspended({ rank: row.rank, anki, ankiEdits }),
       createdAt: row.created_at, updatedAt: row.updated_at, tagsEditedAt, forms, audio, tags, anki, ankiEdits,
     };
   }
@@ -177,7 +171,7 @@ export function openStore(dir: string) {
     const row = db.prepare("SELECT * FROM notes WHERE id = ?").get(id) as NoteRow | undefined;
     if (!row) return null;
     const forms = db.prepare("SELECT id, label, arabic FROM forms WHERE note_id = ? ORDER BY ord").all(id) as Form[];
-    const clips = db.prepare("SELECT slot, key, source, text, error FROM audio WHERE note_id = ?").all(id) as ClipRow[];
+    const clips = db.prepare("SELECT slot, key, text, error FROM audio WHERE note_id = ?").all(id) as ClipRow[];
     const tags = (db.prepare("SELECT tag FROM note_tags WHERE note_id = ? ORDER BY tag").all(id) as { tag: string }[]).map((r) => r.tag);
     const edited = db.prepare("SELECT edited_at FROM tags_edited WHERE note_id = ?").get(id) as { edited_at: string } | undefined;
     const anki = ankiState(
@@ -201,7 +195,7 @@ export function openStore(dir: string) {
       return byNote;
     };
     const forms = group(db.prepare("SELECT note_id, id, label, arabic FROM forms ORDER BY ord").all() as (Form & { note_id: string })[]);
-    const clips = group(db.prepare("SELECT note_id, slot, key, source, text, error FROM audio").all() as (ClipRow & { note_id: string })[]);
+    const clips = group(db.prepare("SELECT note_id, slot, key, text, error FROM audio").all() as (ClipRow & { note_id: string })[]);
     const tags = group(db.prepare("SELECT note_id, tag FROM note_tags ORDER BY tag").all() as { note_id: string; tag: string }[]);
     const tagsEdited = new Map(
       (db.prepare("SELECT note_id, edited_at FROM tags_edited").all() as { note_id: string; edited_at: string }[]).map((r) => [r.note_id, r.edited_at]),
@@ -262,18 +256,13 @@ export function openStore(dir: string) {
     db.transaction(() => {
       const set = (column: string, value: string | null) =>
         db.prepare(`UPDATE notes SET ${column} = ? WHERE id = ?`).run(value, id);
-      if (edit.lemma !== undefined && edit.lemma !== before.lemma) {
-        set("lemma", edit.lemma);
-        set("lemma_source", "user");
-      }
+      if (edit.lemma !== undefined && edit.lemma !== before.lemma) set("lemma", edit.lemma);
       for (const [field, column] of EDITED_COLUMNS) {
         const value = edit[field];
         if (value !== undefined) set(column, value);
       }
       const exampleChanged = edit.example !== undefined && edit.example !== before.example;
-      const translationChanged = edit.exampleEn !== undefined && edit.exampleEn !== before.exampleEn;
       if (exampleChanged) set("example_error", null);
-      if (exampleChanged || translationChanged) set("example_source", "user");
       if (edit.forms) {
         const keep = new Set(edit.forms.map((f) => f.id).filter(Boolean));
         for (const f of before.forms) {
@@ -315,7 +304,7 @@ export function openStore(dir: string) {
   }
 
   /** Stores a clip for the word, the example or one form. Failures leave the previous clip alone. */
-  function setAudio(id: string, slot: Slot, bytes: Uint8Array, source: AudioSource): Note {
+  function setAudio(id: string, slot: Slot, bytes: Uint8Array): Note {
     const text = needSlot(need(id), slot);
     const problem = mp3Problem(bytes);
     if (problem) throw new Error(problem);
@@ -324,9 +313,9 @@ export function openStore(dir: string) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     if (!fs.existsSync(file)) fs.writeFileSync(file, bytes);
     db.prepare(
-      `INSERT INTO audio (note_id, slot, key, source, text, error) VALUES (?, ?, ?, ?, ?, NULL)
-       ON CONFLICT (note_id, slot) DO UPDATE SET key = excluded.key, source = excluded.source, text = excluded.text, error = NULL`,
-    ).run(id, slot, key, source, text);
+      `INSERT INTO audio (note_id, slot, key, text, error) VALUES (?, ?, ?, ?, NULL)
+       ON CONFLICT (note_id, slot) DO UPDATE SET key = excluded.key, text = excluded.text, error = NULL`,
+    ).run(id, slot, key, text);
     return touch(id);
   }
 
@@ -357,7 +346,7 @@ export function openStore(dir: string) {
   /** Stores a validated example from Mistral. */
   function applyGeneratedExample(id: string, example: string, exampleEn: string): Note {
     need(id);
-    db.prepare("UPDATE notes SET example = ?, example_en = ?, example_source = 'mistral', example_error = NULL WHERE id = ?")
+    db.prepare("UPDATE notes SET example = ?, example_en = ?, example_error = NULL WHERE id = ?")
       .run(example, exampleEn, id);
     return touch(id);
   }

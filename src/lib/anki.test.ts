@@ -37,10 +37,10 @@ function approvedStore() {
     forms: [{ label: "pl.", arabic: "كُتُب" }, { label: "dual", arabic: "كِتَابَانِ" }],
   });
   s.updateNote(n.id, { hint: "not كتابة", hintAr: "ليس قِراءة", example: "هٰذَا [كِتَابٌ] جَمِيلٌ", exampleEn: "this is a <nice> book" });
-  s.setAudio(n.id, "word", clip(1), "tts");
-  s.setAudio(n.id, n.forms[0].id, clip(2), "tts");
-  s.setAudio(n.id, n.forms[1].id, clip(3), "user");
-  s.setAudio(n.id, "example", clip(4), "tts");
+  s.setAudio(n.id, "word", clip(1));
+  s.setAudio(n.id, n.forms[0].id, clip(2));
+  s.setAudio(n.id, n.forms[1].id, clip(3));
+  s.setAudio(n.id, "example", clip(4));
   s.approve(n.id);
   return { s, id: n.id };
 }

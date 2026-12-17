@@ -34,7 +34,7 @@ describe("changing a card in Anki through the API", () => {
   it("takes an edit back with null, and does not take the approval back", async () => {
     const { store } = context();
     const id = openCard(store, { rank: 10 })!;
-    store.setAudio(id, "word", Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]), "tts");
+    store.setAudio(id, "word", Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]));
     expect(store.approve(id).ok).toBe(true);
     await put(id, { field: "flag", ord: 0, value: 3 });
     const res = await put(id, { field: "flag", ord: 0, value: null });

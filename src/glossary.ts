@@ -24,4 +24,4 @@ export const TEXT_RULES: readonly TextRule[] = [
 ];
 
 /** A sentence or a comment about how the project used to be: the project says what it is. */
-export const HISTORY = /\b(?:earlier|older|previous|former|prior) (?:version|engine|release)s?\b|\bused to\b|\bmade before\b|\blegacy\b|\bmigrat\w*/i;
+export const HISTORY = /\b(?:earlier|older|previous|former|prior) (?:version|engine|release)s?\b|\bused to be\b|\bmade before\b|\blegacy\b|\bmigrat\w*/i;

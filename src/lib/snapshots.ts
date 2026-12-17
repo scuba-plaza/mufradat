@@ -137,7 +137,7 @@ export function createSnapshot(store: Store, reason: SnapshotReason, options: Sn
   return info;
 }
 
-const NEWER = "This backup was written by a newer Mufradat.";
+const wrongSchema = (found: number) => `This backup has schema ${found}; this Mufradat needs ${SCHEMA_VERSION}.`;
 const DAMAGED = "The backup's database is damaged.";
 const CLIPS_GONE = "The backup is missing or has damaged audio clips.";
 
@@ -176,7 +176,7 @@ function needSoundClips(root: string, manifest: Manifest): void {
 
 function verifiedManifest(root: string, id: string): Manifest {
   const manifest = knownManifest(root, id);
-  if (manifest.schema > SCHEMA_VERSION) throw new Error(NEWER);
+  if (manifest.schema !== SCHEMA_VERSION) throw new Error(wrongSchema(manifest.schema));
   if (!inspectDatabase(path.join(snapshotDir(root, id), "vocabulary.db"))) throw new Error(DAMAGED);
   needSoundClips(root, manifest);
   return manifest;
@@ -307,7 +307,7 @@ function incomingManifest(bytes: Buffer): { schema: number; audioKeys: string[];
 
 function importFrom(root: string, backup: BackupZip, options: SnapshotOptions): SnapshotInfo {
   const incoming = incomingManifest(backup.read("manifest.json")) ?? refuse();
-  if (incoming.schema > SCHEMA_VERSION) throw new Error(NEWER);
+  if (incoming.schema !== SCHEMA_VERSION) throw new Error(wrongSchema(incoming.schema));
   const wanted = new Set(incoming.audioKeys.map(entryName));
   const held = backup.names.filter((name) => name.startsWith("audio/"));
   if (held.length !== wanted.size || !held.every((name) => wanted.has(name))) return refuse();
@@ -319,7 +319,7 @@ function importFrom(root: string, backup: BackupZip, options: SnapshotOptions): 
       backup.copyTo("vocabulary.db", database);
       const inspected = inspectDatabase(database);
       if (!inspected) throw new Error(DAMAGED);
-      if (inspected.version > SCHEMA_VERSION) throw new Error(NEWER);
+      if (inspected.version !== SCHEMA_VERSION) throw new Error(wrongSchema(inspected.version));
       if (!openable(partial)) throw new Error(DAMAGED);
       for (const key of incoming.audioKeys) {
         const bytes = backup.read(entryName(key));

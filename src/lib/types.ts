@@ -11,7 +11,6 @@ export const POS_LABELS: Record<POS, string> = {
 
 type CardStatus = "draft" | "approved";
 export type WordStatus = "todo" | "progress" | "ready" | "approved" | "suspended";
-export type AudioSource = "tts" | "user";
 
 /** "word", "example", or a form id. */
 export type Slot = string;
@@ -24,7 +23,6 @@ export interface Form {
 
 export interface Clip {
   key: string | null;
-  source: AudioSource | null;
   /** The Arabic text the clip was made for; the clip is outdated once the field differs. */
   text: string;
   error: string | null;
@@ -48,8 +46,6 @@ export interface Note {
   status: CardStatus;
   /** True when every Anki card of the word is suspended, in Anki or by a change not yet applied there; such a word is skipped by Continue, the arrows and the export. */
   suspended: boolean;
-  lemmaSource: "wiktionary" | "user";
-  exampleSource: "mistral" | "user" | "";
   createdAt: string;
   updatedAt: string;
   /** When the tags last really changed. Tags never touch updatedAt, so the export reads this one too. */
@@ -178,7 +174,7 @@ export interface WorkspaceCheck {
   missingAudio: MissingAudio[];
 }
 
-export const SNAPSHOT_REASONS = ["manual", "daily", "before-reset", "before-restore", "imported"] as const;
+export const SNAPSHOT_REASONS = ["manual", "daily", "imported"] as const;
 export type SnapshotReason = (typeof SNAPSHOT_REASONS)[number];
 
 export interface SnapshotInfo {

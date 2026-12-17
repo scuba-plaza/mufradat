@@ -13,7 +13,7 @@ describe("removing a clip", () => {
   it("answers with the card as it is without the clip", async () => {
     const { store } = context();
     const note = store.createNote(cardForRank(2)!);
-    store.setAudio(note.id, "word", mp3, "user");
+    store.setAudio(note.id, "word", mp3);
     const response = await remove(note.id, "word");
     expect(response.status).toBe(200);
     const body = await response.json();

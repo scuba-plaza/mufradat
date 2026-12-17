@@ -28,7 +28,7 @@ matcher.test("al-kitab");
 | `a\|b` `(...)` | alternation, with empty branches allowed, and groups, which never capture |
 | `?` `*` `+` `{n}` `{n,}` `{n,m}` | greedy repeats, with a count of at most 100 |
 
-Everything else is refused with a typed error: backreferences, lookaround, every `(?...)` group, lazy and possessive repeats, POSIX classes, inline flags, `\A \z \Z \G`, `\Q...\E`, octal escapes, a repeat of a repeat, an unknown letter or digit after a backslash, a `{` that does not start a repeat, and an unclosed group or class. The codes and where each is raised are in [CHANGES.md](CHANGES.md), and the whole contract is executable: [test/contract.ts](test/contract.ts) holds 635 rows that every implementation is run through.
+Everything else is refused with a typed error: backreferences, lookaround, every `(?...)` group, lazy and possessive repeats, POSIX classes, inline flags, `\A \z \Z \G`, `\Q...\E`, octal escapes, a repeat of a repeat, an unknown letter or digit after a backslash, a `{` that does not start a repeat, and an unclosed group or class. The whole contract is executable: [test/contract.ts](test/contract.ts) holds 635 rows that every implementation is run through.
 
 ## Time and size
 
@@ -63,20 +63,20 @@ The Unicode tables are generated from V8's own data by `pnpm --filter @mufradat/
 - the **DFA** itself, with a forced bail-out, and against the Pike executor on random patterns with a cache so small that nearly every build flushes it;
 - the range sets, the Unicode tables and the compiled programs, each on its own.
 
-The search chain of the app pins the pattern that took 44 seconds before this engine: `re:(.{100,100}){0,100}\u0001` over the whole lexicon is answered through `view()` in about the time of a plain pattern, and the test fails when it takes more than 10 times as long, both measured in the same run (`src/lib/search-time.test.ts`).
+The search chain of the app pins the pattern `re:(.{100,100}){0,100}\u0001`: over the whole lexicon it is answered through `view()` in about the time of a plain pattern, and the test fails when it takes more than 10 times as long, both measured in the same run (`src/lib/search-time.test.ts`).
 
 ## Benchmarks
 
-`pnpm bench:regex` runs the engines over the real lexicon, 45,722 texts and 750,615 characters, warming each pattern up before it times it; `BENCH_ENGINES=pike,dfa` limits it. Medians in milliseconds, in one container on Node 22, which varies by up to 30% between runs. The earlier engine was measured the same way before it was deleted.
+`pnpm bench:regex` runs the engines over the real lexicon, 45,722 texts and 750,615 characters, warming each pattern up before it times it; `BENCH_ENGINES=pike,dfa` limits it. Medians in milliseconds, in one container on Node 22, which varies by up to 30% between runs.
 
-| Pattern | Earlier engine | Pike | DFA |
-| --- | --- | --- | --- |
-| `kitab` | 125 | 47 | 11 |
-| `\w+ing` | 172 | 88 | 13 |
-| `[a-z]{3,5}ing$` | 235 | 117 | 10 |
-| `(.{20,20}){0,20}\u0001` | 6,150 | 746 | 16 |
-| `(.{100,100}){0,100}\u0001` | 51,608 | 569 | 18 |
-| `a.{18,18}c`, random a/b text, 200,000 characters | 95 | 114 | 73 |
+| Pattern | Pike | DFA |
+| --- | --- | --- |
+| `kitab` | 47 | 11 |
+| `\w+ing` | 88 | 13 |
+| `[a-z]{3,5}ing$` | 117 | 10 |
+| `(.{20,20}){0,20}\u0001` | 746 | 16 |
+| `(.{100,100}){0,100}\u0001` | 569 | 18 |
+| `a.{18,18}c`, random a/b text, 200,000 characters | 114 | 73 |
 
 The last row is the pattern for which a plain DFA needs a state for every pattern of the last 18 characters; the DFA gives up on it and finishes on the Pike executor, within 1.5 times its time in every run.
 

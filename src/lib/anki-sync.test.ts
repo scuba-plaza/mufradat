@@ -21,7 +21,7 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 function card(s: Store, rank: number, approved: boolean): string {
   const id = openCard(s, { rank })!;
   if (approved) {
-    s.setAudio(id, "word", mp3, "tts");
+    s.setAudio(id, "word", mp3);
     expect(s.approve(id).ok).toBe(true);
   }
   return id;

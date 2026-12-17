@@ -16,8 +16,8 @@ describe("the audio files that no clip uses, through the API", () => {
     const { store } = context();
     const kept = openCard(store, { rank: 10 })!;
     const gone = openCard(store, { rank: 11 })!;
-    store.setAudio(kept, "word", bytes(1), "tts");
-    store.setAudio(gone, "word", bytes(2), "tts");
+    store.setAudio(kept, "word", bytes(1));
+    store.setAudio(gone, "word", bytes(2));
     store.removeAudio(gone, "word");
     return { store, kept, orphan: audioPath(store.root, audioKey(bytes(2))) };
   }

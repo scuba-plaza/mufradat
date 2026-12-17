@@ -7,7 +7,7 @@ import { audioKey, audioPath } from "./audio";
 import { backupZipStream, type BackupEntry } from "./backup-zip";
 import { backupEntries, createSnapshot, dailyDue, deleteSnapshot, importBackup, listSnapshots, restoreSnapshot, snapshotAudioPath, snapshotUsage } from "./snapshots";
 import type { SnapshotReason } from "./types";
-import { openStore } from "./store";
+import { openStore, SCHEMA_VERSION } from "./store";
 
 const mp3 = Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]);
 const kitab = {
@@ -97,7 +97,7 @@ describe("restoring a snapshot", () => {
   it("plays the card's clip after a restore, also after Prune audio", () => {
     const { root, store } = workspace();
     const card = store.createNote(kitab);
-    store.setAudio(card.id, "word", mp3, "tts");
+    store.setAudio(card.id, "word", mp3);
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
     store.deleteNote(card.id);
     store.deleteUnusedAudio();
@@ -122,12 +122,12 @@ describe("refusing a restore", () => {
   const clipsGone = "The backup is missing or has damaged audio clips.";
   const tamperings: [string, (root: string, id: string, key: string) => void, string][] = [
     [
-      "a snapshot from a newer version",
+      "a snapshot of another schema",
       (root, id) => {
         const file = path.join(root, "snapshots", id, "manifest.json");
         fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), schema: 99 }));
       },
-      "This backup was written by a newer Mufradat.",
+      `This backup has schema 99; this Mufradat needs ${SCHEMA_VERSION}.`,
     ],
     [
       "a damaged database",
@@ -141,7 +141,7 @@ describe("refusing a restore", () => {
   it.each(tamperings)("refuses %s and changes nothing", (_name, tamper, message) => {
     const { root, store } = workspace();
     const card = store.createNote(kitab);
-    store.setAudio(card.id, "word", mp3, "tts");
+    store.setAudio(card.id, "word", mp3);
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
     const later = store.createNote({ ...kitab, lemma: "قَلَم", english: "pen", forms: [] });
     tamper(root, snapshot.id, store.getNote(card.id)!.audio.word.key!);
@@ -165,8 +165,8 @@ describe("taking a snapshot of an imperfect workspace", () => {
     const { root, store } = workspace();
     const card = store.createNote(kitab);
     const other = Buffer.from([0xff, 0xfb, 0x90, 0x00, 9, 9, 9, 9]);
-    store.setAudio(card.id, "word", mp3, "tts");
-    store.setAudio(card.id, card.forms[0].id, other, "tts");
+    store.setAudio(card.id, "word", mp3);
+    store.setAudio(card.id, card.forms[0].id, other);
     fs.rmSync(audioPath(root, audioKey(mp3)));
     fs.writeFileSync(audioPath(root, audioKey(other)), Buffer.from("damaged"));
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
@@ -235,7 +235,7 @@ describe("restoring over damaged audio", () => {
   it("replaces a damaged clip in the audio folder with the snapshot's good copy", () => {
     const { root, store } = workspace();
     const card = store.createNote(kitab);
-    store.setAudio(card.id, "word", mp3, "tts");
+    store.setAudio(card.id, "word", mp3);
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
     fs.writeFileSync(audioPath(root, audioKey(mp3)), Buffer.from("damaged"));
     restoreSnapshot(store, snapshot.id);
@@ -249,9 +249,9 @@ describe("deleting a snapshot", () => {
     const card = store.createNote(kitab);
     const form = card.forms[0].id;
     const twelve = Buffer.concat([mp3, Buffer.alloc(4)]);
-    store.setAudio(card.id, form, mp3, "tts");
+    store.setAudio(card.id, form, mp3);
     const first = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
-    store.setAudio(card.id, "word", twelve, "tts");
+    store.setAudio(card.id, "word", twelve);
     const later = createSnapshot(store, "manual", at("2026-11-06T11:00:00Z"));
     const before = snapshotUsage(root).totalBytes;
     deleteSnapshot(root, later.id);
@@ -270,7 +270,7 @@ describe("deleting a snapshot", () => {
 });
 
 describe("applying retention as snapshots are taken", () => {
-  const limits = (keep: number, budgetBytes = Infinity) => ({ dailyKeep: keep, beforeKeep: keep, budgetBytes });
+  const limits = (keep: number, budgetBytes = Infinity) => ({ dailyKeep: keep, budgetBytes });
 
   it("keeps only the newest daily snapshots the count allows", () => {
     const { root, store } = workspace();
@@ -295,7 +295,7 @@ describe("applying retention as snapshots are taken", () => {
   it("never removes a manual snapshot, whatever the budget", () => {
     const { root, store } = workspace();
     const card = store.createNote(kitab);
-    store.setAudio(card.id, "word", mp3, "tts");
+    store.setAudio(card.id, "word", mp3);
     const older = createSnapshot(store, "manual", at("2026-11-06T08:00:00Z"));
     const newer = createSnapshot(store, "manual", at("2026-11-06T09:00:00Z"));
     const daily = createSnapshot(store, "daily", { now: new Date("2026-11-06T10:00:00Z"), limits: limits(14, 0) });
@@ -305,7 +305,7 @@ describe("applying retention as snapshots are taken", () => {
   it("reports what the snapshots use, counting manual ones only in the total", () => {
     const { root, store } = workspace();
     const card = store.createNote(kitab);
-    store.setAudio(card.id, "word", mp3, "tts");
+    store.setAudio(card.id, "word", mp3);
     const manual = createSnapshot(store, "manual", at("2026-11-06T09:00:00Z"));
     expect(snapshotUsage(root)).toEqual({ automaticBytes: 0, totalBytes: manual.dbBytes + 8, budgetBytes: 1073741824 });
   });
@@ -315,9 +315,9 @@ describe("retention never gets in the way of a restore", () => {
   it("does not prune the snapshot it is restoring", () => {
     const { root, store } = workspace();
     const card = store.createNote(kitab);
-    const limits = { dailyKeep: 2, beforeKeep: 2, budgetBytes: Infinity };
-    const oldest = createSnapshot(store, "before-reset", { now: new Date("2026-11-06T10:00:00Z"), limits });
-    createSnapshot(store, "before-reset", { now: new Date("2026-11-06T11:00:00Z"), limits });
+    const limits = { dailyKeep: 2, budgetBytes: Infinity };
+    const oldest = createSnapshot(store, "daily", { now: new Date("2026-11-06T10:00:00Z"), limits });
+    createSnapshot(store, "daily", { now: new Date("2026-11-06T11:00:00Z"), limits });
     store.deleteNote(card.id);
     restoreSnapshot(store, oldest.id, { now: new Date("2026-11-06T12:00:00Z"), limits });
     expect(openStore(root).getNote(card.id)?.lemma).toBe("كِتَاب");
@@ -354,7 +354,7 @@ describe("deciding whether a daily snapshot is due", () => {
   });
 
   it("is not satisfied by a snapshot of another kind", () => {
-    const others = [made("manual", morning), made("before-reset", morning)];
+    const others = [made("manual", morning), made("imported", morning)];
     expect(dailyDue(others, new Date(2026, 10, 6, 9, 0), 1)).toBe(true);
   });
 });
@@ -363,7 +363,7 @@ describe("importing a backup", () => {
   it("brings a backup into a fresh workspace as an imported snapshot that a restore turns into the cards, approvals and clips", async () => {
     const source = workspace();
     const card = source.store.createNote(kitab);
-    source.store.setAudio(card.id, "word", mp3, "tts");
+    source.store.setAudio(card.id, "word", mp3);
     expect(source.store.approve(card.id).ok).toBe(true);
     const made = createSnapshot(source.store, "manual", at("2026-11-06T10:00:00Z"));
     const zip = await zipFile(backupEntries(source.root, made.id));
@@ -380,7 +380,7 @@ describe("importing a backup", () => {
 
 describe("refusing an import", () => {
   const refused = "This is not a Mufradat backup.";
-  const newer = "This backup was written by a newer Mufradat.";
+  const wrongSchema = (found: number) => `This backup has schema ${found}; this Mufradat needs ${SCHEMA_VERSION}.`;
   const other = Buffer.concat([mp3, Buffer.alloc(4, 9)]);
   const entry = (key: string) => `audio/${key.slice(0, 2)}/${key}.mp3`;
   const now = at("2026-11-07T09:00:00Z");
@@ -393,7 +393,7 @@ describe("refusing an import", () => {
   function pieces(): Pieces {
     const source = workspace();
     const card = source.store.createNote(kitab);
-    source.store.setAudio(card.id, "word", mp3, "tts");
+    source.store.setAudio(card.id, "word", mp3);
     const made = createSnapshot(source.store, "manual", at("2026-11-06T10:00:00Z"));
     const dir = path.join(source.root, "snapshots", made.id);
     return {
@@ -430,7 +430,7 @@ describe("refusing an import", () => {
     const file = path.join(tempDir(), "bare.db");
     const raw = new Database(file);
     raw.exec("CREATE TABLE notes (id TEXT PRIMARY KEY, status TEXT); INSERT INTO notes VALUES ('a', 'approved')");
-    raw.pragma("user_version = 1");
+    raw.pragma(`user_version = ${SCHEMA_VERSION}`);
     raw.close();
     return fs.readFileSync(file);
   };
@@ -440,8 +440,8 @@ describe("refusing an import", () => {
     ["a backup with no manifest", async (p) => zipFrom([["vocabulary.db", p.db], [entry(keyA), mp3]]), refused],
     ["a backup with no database", async (p) => zipFrom([["manifest.json", json(p.manifest)], [entry(keyA), mp3]]), refused],
     ["a manifest that is not one", async (p) => zipFrom([["manifest.json", "{"], ["vocabulary.db", p.db]]), refused],
-    ["a manifest from a newer version", async (p) => zipFrom([["manifest.json", json({ ...p.manifest, schema: 99 })], ["vocabulary.db", p.db], [entry(keyA), mp3]]), newer],
-    ["a database from a newer version", async (p) => zipFrom([["manifest.json", json(p.manifest)], ["vocabulary.db", modified(p.db, (raw) => raw.pragma("user_version = 99"))], [entry(keyA), mp3]]), newer],
+    ["a manifest of another schema", async (p) => zipFrom([["manifest.json", json({ ...p.manifest, schema: 99 })], ["vocabulary.db", p.db], [entry(keyA), mp3]]), wrongSchema(99)],
+    ["a database of another schema", async (p) => zipFrom([["manifest.json", json(p.manifest)], ["vocabulary.db", modified(p.db, (raw) => raw.pragma("user_version = 99"))], [entry(keyA), mp3]]), wrongSchema(99)],
     ["a damaged database", async (p) => zipFrom([["manifest.json", json(p.manifest)], ["vocabulary.db", "not a database"], [entry(keyA), mp3]]), "The backup's database is damaged."],
     [
       "a database with a trigger",
@@ -507,7 +507,7 @@ describe("a damaged clip in the snapshot folder", () => {
   it("is replaced from the live clip by the next snapshot, so that later snapshots still restore", () => {
     const { root, store } = workspace();
     const card = store.createNote(kitab);
-    store.setAudio(card.id, "word", mp3, "tts");
+    store.setAudio(card.id, "word", mp3);
     createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
     fs.writeFileSync(snapshotAudioPath(root, audioKey(mp3)), Buffer.alloc(0));
     const later = createSnapshot(store, "manual", at("2026-11-06T11:00:00Z"));

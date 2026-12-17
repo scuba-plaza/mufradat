@@ -26,7 +26,7 @@ describe("importing a backup through the API", () => {
   async function backupOfA() {
     const { store } = context();
     const id = openCard(store, { rank: 10 })!;
-    store.setAudio(id, "word", mp3, "tts");
+    store.setAudio(id, "word", mp3);
     expect(store.approve(id).ok).toBe(true);
     const { snapshot } = await (await createBackup()).json();
     return { id, zip: await downloaded(snapshot.id) };

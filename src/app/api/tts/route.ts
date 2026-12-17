@@ -22,7 +22,7 @@ export const POST = (req: Request) =>
     const text = clipText(note, slot);
     if (!text?.trim()) return fail("There is no Arabic text for that clip.");
     try {
-      return NextResponse.json({ note: store.setAudio(note.id, slot, await synthesize(text, cfg), "tts") });
+      return NextResponse.json({ note: store.setAudio(note.id, slot, await synthesize(text, cfg)) });
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
       return NextResponse.json({ note: store.setAudioError(note.id, slot, e.message) });

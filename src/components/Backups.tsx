@@ -16,8 +16,6 @@ interface BackupsData {
 const REASONS: Record<SnapshotReason, string> = {
   manual: "Backed up by you",
   daily: "Daily",
-  "before-reset": "Before a reset",
-  "before-restore": "Before a restore",
   imported: "Imported",
 };
 

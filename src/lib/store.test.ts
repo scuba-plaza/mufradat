@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { audioKey, audioPath } from "./audio";
 import { missingParts } from "./missing";
-import { openStore, type Store } from "./store";
+import { openStore, SCHEMA_VERSION, type Store } from "./store";
 import type { TreeCard } from "./anki-collection";
 
 const mp3 = Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]);
@@ -33,7 +33,6 @@ describe("creating a bare card", () => {
     const s = openStore(":memory:");
     const n = s.createNote(kitab);
     expect(n.status).toBe("draft");
-    expect(n.lemmaSource).toBe("wiktionary");
     expect(n.hint).toBe("");
     expect(n.hintAr).toBe("");
     expect(n.forms.map((f) => [f.label, f.arabic])).toEqual([["pl.", "كُتُب"]]);
@@ -58,7 +57,7 @@ describe("listing every card", () => {
     const s = openStore(":memory:");
     const book = s.createNote(kitab);
     const pen = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen", forms: [] });
-    s.setAudio(book.id, book.forms[0].id, mp3, "tts");
+    s.setAudio(book.id, book.forms[0].id, mp3);
     s.setAudioError(pen.id, "word", "Google rejected the credentials (401).");
     const all = s.allNotes();
     expect(all.map((n) => n.lemma).sort()).toEqual(["قَلَم", "كِتَاب"].sort());
@@ -86,12 +85,10 @@ describe("editing a card", () => {
     expect(edited.forms.some((f) => f.id === pl.id)).toBe(false);
   });
 
-  it("marks what the user changed as the user's own", () => {
+  it("stamps the time of an edit", () => {
     const s = openStore(":memory:");
     const n = s.createNote(kitab);
     const e = s.updateNote(n.id, { lemma: "الكِتَاب", example: "هٰذَا [كِتَابٌ]", exampleEn: "this is a book" });
-    expect(e.lemmaSource).toBe("user");
-    expect(e.exampleSource).toBe("user");
     expect(e.updatedAt >= n.updatedAt).toBe(true);
   });
 
@@ -101,8 +98,8 @@ describe("editing a card", () => {
     expect(s.updateNote(n.id, { hint: "paper", hintAr: "ليس كَتَب" }).status).toBe("draft");
     expect(s.getNote(n.id)!.hintAr).toBe("ليس كَتَب");
     s.updateNote(n.id, { example: "هٰذَا [كِتَابٌ]", exampleEn: "this is a book" });
-    s.setAudio(n.id, "word", mp3, "tts");
-    expect(s.setAudio(n.id, "example", mp3, "user").status).toBe("draft");
+    s.setAudio(n.id, "word", mp3);
+    expect(s.setAudio(n.id, "example", mp3).status).toBe("draft");
   });
 });
 
@@ -205,7 +202,7 @@ describe("audio", () => {
   it("keys a clip by its content and flags it outdated when the Arabic changes", () => {
     const s = openStore(":memory:");
     const n = s.createNote(kitab);
-    const a = s.setAudio(n.id, "word", mp3, "tts");
+    const a = s.setAudio(n.id, "word", mp3);
     expect(a.audio.word.key).toMatch(/^[0-9a-f]{16}$/);
     expect(a.audio.word.outdated).toBe(false);
     const b = s.updateNote(n.id, { lemma: "الكِتَاب" });
@@ -213,40 +210,40 @@ describe("audio", () => {
     expect(b.audio.word.key).toBe(a.audio.word.key);
   });
 
-  it("replaces a generated clip with an uploaded one", () => {
+  it("replaces a clip with another", () => {
     const s = openStore(":memory:");
     const n = s.createNote(kitab);
-    s.setAudio(n.id, "word", mp3, "tts");
-    const b = s.setAudio(n.id, "word", other, "user");
-    expect(b.audio.word.source).toBe("user");
+    const a = s.setAudio(n.id, "word", mp3);
+    const b = s.setAudio(n.id, "word", other);
+    expect(b.audio.word.key).not.toBe(a.audio.word.key);
   });
 
   it("rejects bytes that are not MP3 and keeps the clip it had", () => {
     const s = openStore(":memory:");
     const n = s.createNote(kitab);
-    const a = s.setAudio(n.id, "word", mp3, "tts");
-    expect(() => s.setAudio(n.id, "word", Buffer.from("hello"), "user")).toThrow(/not an MP3/);
-    expect(() => s.setAudio(n.id, "word", Buffer.alloc(0), "user")).toThrow(/empty/);
+    const a = s.setAudio(n.id, "word", mp3);
+    expect(() => s.setAudio(n.id, "word", Buffer.from("hello"))).toThrow(/not an MP3/);
+    expect(() => s.setAudio(n.id, "word", Buffer.alloc(0))).toThrow(/empty/);
     expect(s.getNote(n.id)!.audio.word.key).toBe(a.audio.word.key);
   });
 
   it("keeps a failure message with the card and the old clip beside it", () => {
     const s = openStore(":memory:");
     const n = s.createNote(kitab);
-    const a = s.setAudio(n.id, "word", mp3, "tts");
+    const a = s.setAudio(n.id, "word", mp3);
     const failed = s.setAudioError(n.id, "word", "Google rejected the credentials (401).");
     expect(failed.audio.word.error).toMatch(/401/);
     expect(failed.audio.word.key).toBe(a.audio.word.key);
-    expect(s.setAudio(n.id, "word", other, "tts").audio.word.error).toBeNull();
+    expect(s.setAudio(n.id, "word", other).audio.word.error).toBeNull();
   });
 
   it("gives every form its own clip and refuses slots from other cards", () => {
     const s = openStore(":memory:");
     const n = s.createNote(kitab);
     const m = s.createNote({ ...kitab, lemma: "قَلَم" });
-    const withForm = s.setAudio(n.id, n.forms[0].id, mp3, "tts");
+    const withForm = s.setAudio(n.id, n.forms[0].id, mp3);
     expect(withForm.audio[n.forms[0].id].key).not.toBeNull();
-    expect(() => s.setAudio(m.id, n.forms[0].id, mp3, "tts")).toThrow(/slot/);
+    expect(() => s.setAudio(m.id, n.forms[0].id, mp3)).toThrow(/slot/);
   });
 
   describe("removing a clip", () => {
@@ -254,8 +251,8 @@ describe("audio", () => {
       const s = openStore(":memory:");
       const n = s.createNote({ ...kitab, forms: [] });
       s.updateNote(n.id, { example: "هٰذَا [كِتَابٌ] جَمِيلٌ", exampleEn: "this is a nice book" });
-      s.setAudio(n.id, "word", mp3, "tts");
-      s.setAudio(n.id, "example", other, "tts");
+      s.setAudio(n.id, "word", mp3);
+      s.setAudio(n.id, "example", other);
       s.approve(n.id);
       return { s, id: n.id };
     };
@@ -272,7 +269,7 @@ describe("audio", () => {
     it("keeps the audio file, which another card may share", () => {
       const { s, id } = approvedWithClips();
       const sibling = s.createNote({ ...kitab, lemma: "قَلَم", forms: [] });
-      const key = s.setAudio(sibling.id, "word", mp3, "tts").audio.word.key!;
+      const key = s.setAudio(sibling.id, "word", mp3).audio.word.key!;
       s.removeAudio(id, "word");
       expect(fs.existsSync(audioPath(s.root, key))).toBe(true);
       expect(s.getNote(sibling.id)!.audio.word.key).toBe(key);
@@ -298,7 +295,7 @@ describe("audio", () => {
       const s = openStore(":memory:");
       const n = s.createNote(kitab);
       const m = s.createNote({ ...kitab, lemma: "قَلَم" });
-      s.setAudio(n.id, n.forms[0].id, mp3, "tts");
+      s.setAudio(n.id, n.forms[0].id, mp3);
       expect(() => s.removeAudio(m.id, n.forms[0].id)).toThrow("That audio slot does not belong to this card.");
       expect(s.getNote(n.id)!.audio[n.forms[0].id].key).not.toBeNull();
     });
@@ -310,7 +307,7 @@ describe("audio", () => {
     expect(s.setExampleError(n.id, "Mistral is busy (429).").exampleError).toMatch(/429/);
     const ok = s.applyGeneratedExample(n.id, "هٰذَا [كِتَابٌ]", "this is a book");
     expect(ok.exampleError).toBeNull();
-    expect(ok.exampleSource).toBe("mistral");
+    expect(ok.example).toBe("هٰذَا [كِتَابٌ]");
   });
 
   it("drops a failed example generation once you write an example yourself", () => {
@@ -319,7 +316,6 @@ describe("audio", () => {
     s.setExampleError(n.id, "Mistral's example was not saved. The sentence has words without a vowel mark: كِتَاب.");
     const written = s.updateNote(n.id, { example: "هٰذَا [كِتَابٌ] جَدِيدٌ" });
     expect(written.exampleError).toBeNull();
-    expect(written.exampleSource).toBe("user");
   });
 });
 
@@ -328,8 +324,8 @@ describe("deleting a card", () => {
     const s = openStore(":memory:");
     const gone = s.createNote(kitab);
     const kept = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen", rank: 121 });
-    s.setAudio(gone.id, "word", mp3, "tts");
-    s.setAudio(kept.id, "word", mp3, "tts");
+    s.setAudio(gone.id, "word", mp3);
+    s.setAudio(kept.id, "word", mp3);
     s.deleteNote(gone.id);
     expect(s.getNote(gone.id)).toBeNull();
     expect(s.findNote(kitab.lemma, kitab.pos)).toBeNull();
@@ -341,7 +337,7 @@ describe("deleting a card", () => {
     inTempDir((dir) => {
       const s = openStore(dir);
       const n = s.createNote(kitab);
-      s.setAudio(n.id, "word", mp3, "tts");
+      s.setAudio(n.id, "word", mp3);
       s.setAudioError(n.id, n.forms[0].id, "Google rejected the credentials (401).");
       s.setTags(n.id, ["a"]);
       s.deleteNote(n.id);
@@ -357,7 +353,7 @@ describe("deleting a card", () => {
     const s = openStore(":memory:");
     const first = s.createNote(kitab);
     s.updateNote(first.id, { hint: "paper", hintAr: "ليس كَتَب", example: "هٰذَا [كِتَابٌ]", exampleEn: "this is a book" });
-    s.setAudio(first.id, "word", mp3, "tts");
+    s.setAudio(first.id, "word", mp3);
     s.deleteNote(first.id);
     const again = s.createNote(kitab);
     expect(again.id).not.toBe(first.id);
@@ -388,7 +384,7 @@ describe("audio files that no clip uses", () => {
   it("reports the file a removed clip left behind, deletes it, and then finds nothing", () => {
     inWorkspace((s, dir) => {
       const n = s.createNote(kitab);
-      s.setAudio(n.id, "word", bytes(1), "tts");
+      s.setAudio(n.id, "word", bytes(1));
       expect(s.unusedAudio()).toEqual({ files: 0, bytes: 0 });
       s.removeAudio(n.id, "word");
       expect(s.unusedAudio()).toEqual({ files: 1, bytes: 8 });
@@ -403,7 +399,7 @@ describe("audio files that no clip uses", () => {
   it("keeps the file of a clip whose text has changed since it was made", () => {
     inWorkspace((s, dir) => {
       const n = s.createNote(kitab);
-      s.setAudio(n.id, "word", bytes(1), "tts");
+      s.setAudio(n.id, "word", bytes(1));
       s.updateNote(n.id, { lemma: "كُتُب" });
       expect(s.getNote(n.id)!.audio.word.outdated).toBe(true);
       expect(s.deleteUnusedAudio()).toEqual({ files: 0, bytes: 0 });
@@ -414,8 +410,8 @@ describe("audio files that no clip uses", () => {
   it("finds the file that a replaced clip left behind and keeps the new one", () => {
     inWorkspace((s, dir) => {
       const n = s.createNote(kitab);
-      s.setAudio(n.id, "word", bytes(1), "tts");
-      s.setAudio(n.id, "word", bytes(2), "user");
+      s.setAudio(n.id, "word", bytes(1));
+      s.setAudio(n.id, "word", bytes(2));
       expect(s.deleteUnusedAudio()).toEqual({ files: 1, bytes: 8 });
       expect(fs.existsSync(fileOf(dir, bytes(1)))).toBe(false);
       expect(fs.existsSync(fileOf(dir, bytes(2)))).toBe(true);
@@ -427,8 +423,8 @@ describe("audio files that no clip uses", () => {
     inWorkspace((s, dir) => {
       const a = s.createNote(kitab);
       const b = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen", rank: 121 });
-      s.setAudio(a.id, "word", bytes(1), "tts");
-      s.setAudio(b.id, "word", bytes(1), "tts");
+      s.setAudio(a.id, "word", bytes(1));
+      s.setAudio(b.id, "word", bytes(1));
       s.removeAudio(a.id, "word");
       expect(s.deleteUnusedAudio()).toEqual({ files: 0, bytes: 0 });
       expect(fs.existsSync(fileOf(dir, bytes(1)))).toBe(true);
@@ -440,8 +436,8 @@ describe("audio files that no clip uses", () => {
   it("finds the files that a removed form and a deleted card left behind", () => {
     inWorkspace((s, dir) => {
       const n = s.createNote(kitab);
-      s.setAudio(n.id, n.forms[0].id, bytes(3), "tts");
-      s.setAudio(n.id, "word", bytes(4), "tts");
+      s.setAudio(n.id, n.forms[0].id, bytes(3));
+      s.setAudio(n.id, "word", bytes(4));
       s.updateNote(n.id, { forms: [] });
       expect(s.unusedAudio()).toEqual({ files: 1, bytes: 8 });
       s.deleteNote(n.id);
@@ -790,68 +786,32 @@ describe("changing a card in Anki from here", () => {
 });
 
 describe("the workspace version", () => {
-  function reopenedAfter(change: string, version: number, use: (again: Store, id: string) => void) {
+  function stamped(version: number, check: (dir: string) => void) {
     inTempDir((dir) => {
       const first = openStore(dir);
-      const card = first.createNote(kitab);
+      first.createNote(kitab);
       first.close();
       const raw = new Database(path.join(dir, "vocabulary.db"));
-      raw.exec(change);
       raw.pragma(`user_version = ${version}`);
       raw.close();
-      const again = openStore(dir);
-      use(again, card.id);
-      again.close();
+      check(dir);
     });
   }
 
-  it("refuses a workspace written by a newer version", () => {
-    inTempDir((dir) => {
-      const raw = new Database(path.join(dir, "vocabulary.db"));
-      raw.pragma("user_version = 99");
-      raw.close();
-      expect(() => openStore(dir)).toThrow("This workspace was written by a newer Mufradat.");
+  it("opens a workspace of this version, with its cards", () => {
+    stamped(SCHEMA_VERSION, (dir) => {
+      const again = openStore(dir);
+      expect(again.allNotes()).toHaveLength(1);
+      again.close();
     });
   });
 
-  it("opens a workspace from before the version existed and keeps its cards", () => {
-    reopenedAfter("", 0, (again, id) => expect(again.getNote(id)?.lemma).toBe("كِتَاب"));
-  });
-
-  it("opens a database made before the Arabic hint and gives its cards an empty one", () => {
-    reopenedAfter("ALTER TABLE notes DROP COLUMN hint_ar", 2, (again, id) => {
-      expect(again.getNote(id)!.hintAr).toBe("");
-      expect(again.updateNote(id, { hintAr: "ليس كَتَب" }).hintAr).toBe("ليس كَتَب");
-    });
-  });
-
-  it("opens a database made before edits to Anki and gives its cards none", () => {
-    reopenedAfter("DROP TABLE anki_edits", 6, (again, id) => {
-      expect(again.getNote(id)!.ankiEdits).toEqual([]);
-      expect(again.setAnkiEdit(id, 0, "flag", 7).ankiEdits).toHaveLength(1);
-    });
-  });
-
-  it("opens a database made before the Anki sync and gives its cards nothing seen in Anki", () => {
-    reopenedAfter("DROP TABLE anki_outside; DROP TABLE anki_cards; DROP TABLE anki_notes; DROP TABLE anki_sync", 5, (again, id) => {
-      expect(again.ankiSync()).toBeNull();
-      expect(again.getNote(id)!.anki).toBeNull();
-      expect(again.replaceAnkiSync("Arabic MSA Core", { cards: [seen(id)], outside: [] })).toBe(1);
-    });
-  });
-
-  it("opens a database made before the tag edit time and gives its cards none", () => {
-    reopenedAfter("DROP TABLE tags_edited", 4, (again, id) => {
-      expect(again.getNote(id)!.tagsEditedAt).toBeNull();
-      expect(again.setTags(id, ["a"]).tagsEditedAt).not.toBeNull();
-    });
-  });
-
-  it("opens a database made before tags and gives its cards no tags", () => {
-    reopenedAfter("DROP TABLE note_tags", 1, (again, id) => {
-      expect(again.getNote(id)!.tags).toEqual([]);
-      expect(again.setTags(id, ["a"]).tags).toEqual(["a"]);
-    });
+  it("refuses a workspace of another schema, newer or older, and says which", () => {
+    for (const version of [SCHEMA_VERSION + 1, SCHEMA_VERSION - 1]) {
+      stamped(version, (dir) => {
+        expect(() => openStore(dir)).toThrow(`This workspace has schema ${version}; this Mufradat needs ${SCHEMA_VERSION}.`);
+      });
+    }
   });
 });
 
@@ -859,14 +819,14 @@ describe("checking the workspace", () => {
   it("reports a healthy workspace as healthy", () => {
     const s = openStore(":memory:");
     const n = s.createNote(kitab);
-    s.setAudio(n.id, "word", mp3, "tts");
+    s.setAudio(n.id, "word", mp3);
     expect(s.check()).toEqual({ cards: 1, approved: 0, integrity: "ok", missingAudio: [] });
   });
 
   it("reports a clip whose file is gone with its card and slot", () => {
     const s = openStore(":memory:");
     const n = s.createNote(kitab);
-    s.setAudio(n.id, "word", mp3, "tts");
+    s.setAudio(n.id, "word", mp3);
     fs.rmSync(audioPath(s.root, audioKey(mp3)));
     expect(s.check().missingAudio).toEqual([
       { noteId: n.id, lemma: "كِتَاب", slot: "word", slotName: "word", key: audioKey(mp3) },
@@ -877,7 +837,7 @@ describe("checking the workspace", () => {
     const s = openStore(":memory:");
     const n = s.createNote(kitab);
     const form = n.forms[0];
-    s.setAudio(n.id, form.id, mp3, "tts");
+    s.setAudio(n.id, form.id, mp3);
     fs.rmSync(audioPath(s.root, audioKey(mp3)));
     expect(s.check().missingAudio.map((m) => [m.slot, m.slotName])).toEqual([[form.id, 'form "pl."']]);
   });
