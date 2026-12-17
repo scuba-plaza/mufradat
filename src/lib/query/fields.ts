@@ -98,12 +98,11 @@ const fix = choice([...FLAGS.flatMap((f) => f.fix ?? []), "any"], (row) => {
   return kinds.length > 0 ? [...kinds, "any"] : [];
 });
 
-const anki = choice(["suspended", "leech", "marked", "missing", "changed", "pending"], (row) => {
+const anki = choice(["leech", "marked", "missing", "changed", "pending"], (row) => {
   const pending = row.pending ? ["pending"] : [];
   if (!row.anki) return pending;
   if (!row.anki.inDeck) return row.id === null || row.anki.elsewhere.length > 0 ? pending : ["missing", ...pending];
   return [
-    ...(row.anki.cards.some((c) => c.suspended) ? ["suspended"] : []),
     ...(row.anki.leech ? ["leech"] : []),
     ...(row.anki.marked ? ["marked"] : []),
     ...(row.anki.changed ? ["changed"] : []),

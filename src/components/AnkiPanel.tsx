@@ -9,9 +9,13 @@ const CARD_NAMES = ["Recognition", "Production"];
 
 type OnEdit = (requests: AnkiEditRequest[]) => void;
 
+type Editable = AnkiEdit & { field: "flag" | "leech" };
+
+/** A flag or leech change not yet taken by Anki, with the way to take it back. A suspension is the word's and has Suspend word. */
 function Waiting({ edits, name, onEdit }: { edits: AnkiEdit[]; name: string; onEdit: OnEdit }) {
-  if (edits.length === 0) return null;
-  const discard = edits.map((e) => ({ field: e.field, ord: e.ord === LEECH_ORD ? undefined : e.ord, value: null }));
+  const waiting = edits.filter((e): e is Editable => e.field !== "suspended");
+  if (waiting.length === 0) return null;
+  const discard = waiting.map((e) => ({ field: e.field, ord: e.ord === LEECH_ORD ? undefined : e.ord, value: null }));
   return (
     <span className="flex items-center gap-1 text-warn">
       Waiting for Anki
@@ -47,7 +51,7 @@ function CardLine({ note, ord, onEdit }: { note: Note; ord: number; onEdit: OnEd
         </select>
         {flag !== 0 && <button type="button" className="action-quiet" onClick={() => set(0)}>Clear flag</button>}
       </span>
-      <Toggle label="Suspended in Anki" checked={effectiveSuspended(note, ord)} onChange={(value) => onEdit([{ field: "suspended", ord, value }])} />
+      {effectiveSuspended(note, ord) && <span>Suspended</span>}
       <Waiting edits={note.ankiEdits.filter((e) => e.ord === ord && e.waiting)} name={`the ${name} card`} onEdit={onEdit} />
       {seen && <span className="ml-auto break-all text-quiet">{seen.deck}</span>}
     </li>
@@ -65,6 +69,7 @@ export default function AnkiPanel({ note, onEdit }: { note: Note; onEdit: OnEdit
         {said && <p className="text-quiet">{said}</p>}
         <div role="group" aria-label="The word in Anki" className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
           {anki?.inDeck && anki.marked && <span>Marked in Anki</span>}
+          {note.ankiEdits.some((e) => e.field === "suspended" && e.waiting) && <span className="text-warn">Suspension waiting for Anki</span>}
           <Toggle label="Leech in Anki" checked={effectiveLeech(note)} onChange={(value) => onEdit([{ field: "leech", value }])} />
           <Waiting edits={note.ankiEdits.filter((e) => e.ord === LEECH_ORD && e.waiting)} name="the leech tag" onEdit={onEdit} />
         </div>

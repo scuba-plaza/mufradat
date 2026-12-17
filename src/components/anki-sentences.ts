@@ -19,11 +19,12 @@ export function syncSentences(s: SyncSummary): string[] {
     lines.push(`Flagged Anki cards: ${kinds.join(", ")}.`);
   }
   const counts = [
-    s.suspended > 0 && `${s.suspended} Anki ${plural(s.suspended, "card")} suspended`,
+    s.suspended > 0 && `${s.suspended} ${plural(s.suspended, "word")} suspended`,
     s.leeches > 0 && `${s.leeches} ${plural(s.leeches, "word")} with the leech tag`,
     s.marked > 0 && `${s.marked} ${plural(s.marked, "word")} with the marked tag`,
   ].filter(Boolean);
   if (counts.length > 0) lines.push(`${counts.join(", ")}.`);
+  if (s.halfSuspended > 0) lines.push(`${s.halfSuspended} ${plural(s.halfSuspended, "word")} ${s.halfSuspended === 1 ? "has" : "have"} only some of ${s.halfSuspended === 1 ? "its" : "their"} Anki cards suspended.`);
   if (s.changed > 0) lines.push(`${s.changed} ${plural(s.changed, "word")} changed in Mufradat since Anki had ${s.changed === 1 ? "it" : "them"}: export again to update.`);
   if (s.notInAnki > 0) lines.push(`${s.notInAnki} approved ${plural(s.notInAnki, "word")} ${be(s.notInAnki)} not in Anki yet.`);
   if (s.outside.cards > 0) lines.push(`${s.outside.cards} Anki ${plural(s.outside.cards, "card")} of your words ${be(s.outside.cards)} outside ${ankiDeck(s.root)}, in ${s.outside.decks.join(", ")}.`);

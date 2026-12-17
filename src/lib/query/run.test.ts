@@ -100,9 +100,9 @@ describe("filtering by field", () => {
   });
 
   it("matches a suspended row only for status:suspended", () => {
-    const parked = row({ rank: 7, lemma: "\u0645\u064e\u0648\u0642\u0648\u0641", english: "parked", status: "suspended", edited: at(2), id: "s" });
-    const ask = (text: string) => findIn([...rows, parked], text);
-    expect(ask("status:suspended")).toEqual(["parked"]);
+    const suspended = row({ rank: 7, lemma: "\u0645\u064e\u0648\u0642\u0648\u0641", english: "suspended", status: "suspended", edited: at(2), id: "s" });
+    const ask = (text: string) => findIn([...rows, suspended], text);
+    expect(ask("status:suspended")).toEqual(["suspended"]);
     expect(ask("status:progress,ready,approved")).toEqual(["book", "to write", "school", "indeed"]);
     expect(ask("-status:suspended")).toEqual(["book", "to write", "school", "that", "indeed", "library, bookshop"]);
   });
@@ -244,7 +244,7 @@ describe("finding words by what Anki shows of their cards", () => {
   const word = (english: string, anki: AnkiRow | null) => row({ english, id: english, anki });
   const synced: WordRow[] = [
     word("purple", inDeck([card(7), card(0, { ord: 1 })])),
-    word("red and parked", inDeck([card(1, { suspended: true })])),
+    word("red and suspended", inDeck([card(1, { suspended: true })])),
     word("pink and leech", inDeck([card(5)], { leech: true })),
     word("turquoise", inDeck([card(6)])),
     word("marked", inDeck([card(0)], { marked: true })),
@@ -257,29 +257,28 @@ describe("finding words by what Anki shows of their cards", () => {
 
   it("finds a flag by its colour, one colour or several, on any of the word's cards", () => {
     expect(ask("flag:purple")).toEqual(["purple"]);
-    expect(ask("flag:red,pink")).toEqual(["red and parked", "pink and leech"]);
+    expect(ask("flag:red,pink")).toEqual(["red and suspended", "pink and leech"]);
     expect(ask("flag:blue")).toEqual(["two flags"]);
-    expect(ask("flag:any")).toEqual(["purple", "red and parked", "pink and leech", "turquoise", "two flags"]);
+    expect(ask("flag:any")).toEqual(["purple", "red and suspended", "pink and leech", "turquoise", "two flags"]);
     expect(ask("flag:none")).toEqual(["marked"]);
     expect(ask("-flag:any status:todo")).toEqual(["marked", "not in anki", "in another deck", "no card"]);
   });
 
   it("finds a kind of error by its name, and leaves the free flag out of any", () => {
     expect(ask("fix:hint")).toEqual(["purple"]);
-    expect(ask("fix:audio,forms")).toEqual(["red and parked", "pink and leech"]);
+    expect(ask("fix:audio,forms")).toEqual(["red and suspended", "pink and leech"]);
     expect(ask("fix:arabic")).toEqual(["two flags"]);
     expect(ask("fix:english")).toEqual(["two flags"]);
-    expect(ask("fix:any")).toEqual(["purple", "red and parked", "pink and leech", "two flags"]);
+    expect(ask("fix:any")).toEqual(["purple", "red and suspended", "pink and leech", "two flags"]);
   });
 
-  it("finds suspended, leech, marked, changed in Mufradat and missing from Anki", () => {
-    expect(ask("anki:suspended")).toEqual(["red and parked"]);
+  it("finds leech, marked, changed in Mufradat and missing from Anki", () => {
     expect(ask("anki:leech")).toEqual(["pink and leech"]);
     expect(ask("anki:marked")).toEqual(["marked"]);
     expect(ask("anki:changed")).toEqual(["two flags"]);
     expect(ask("anki:missing")).toEqual(["not in anki"]);
     expect(ask("fix:any anki:changed")).toEqual(["two flags"]);
-    expect(ask("flag:any -anki:suspended")).toEqual(["purple", "pink and leech", "turquoise", "two flags"]);
+    expect(ask("flag:any -anki:leech")).toEqual(["purple", "red and suspended", "turquoise", "two flags"]);
   });
 
   it("finds the words with a change waiting for Anki, synced or not", () => {
@@ -290,7 +289,7 @@ describe("finding words by what Anki shows of their cards", () => {
 
   it("finds nothing by any of these before a sync, and never calls a word without a card missing", () => {
     const before = [word("never synced", null), row({ english: "no card", anki: null })];
-    for (const text of ["flag:any", "flag:none", "fix:any", "anki:suspended", "anki:leech", "anki:marked", "anki:changed", "anki:missing"]) {
+    for (const text of ["flag:any", "flag:none", "fix:any", "anki:leech", "anki:marked", "anki:changed", "anki:missing"]) {
       expect(findIn(before, text)).toEqual([]);
     }
   });

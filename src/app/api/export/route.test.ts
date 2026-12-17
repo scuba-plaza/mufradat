@@ -122,6 +122,19 @@ describe("exporting through the API", () => {
     expect(await refused.json()).toEqual({ error: "No approved card matches this search." });
   });
 
+  it("leaves out a word whose cards are suspended in Anki, approved as it is, and exports it again once it is unsuspended", async () => {
+    const { store } = context();
+    const kept = card(store, 1, [], true);
+    const held = card(store, 2, [], true);
+    store.replaceAnkiSync("Arabic MSA Core", {
+      cards: [0, 1].map((ord) => ({ guid: held, ord, flag: 0, suspended: true, deck: "Arabic MSA Core", modified: 0, leech: true, marked: false })),
+      outside: [],
+    });
+    expect(deckGuids(Buffer.from(await (await GET(request())).arrayBuffer()))).toEqual([kept]);
+    store.unsuspend(held);
+    expect(deckGuids(Buffer.from(await (await GET(request())).arrayBuffer())).sort()).toEqual([kept, held].sort());
+  });
+
   it("refuses a search no approved card matches, also when a draft matches", async () => {
     const { store } = context();
     card(store, 1, ["lesson_1"], true);

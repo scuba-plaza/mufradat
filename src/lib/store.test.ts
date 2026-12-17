@@ -477,24 +477,28 @@ describe("audio files that no clip uses", () => {
 });
 
 describe("suspending a card", () => {
-  it("marks the card suspended and takes its approval back", () => {
+  const tree = (cards: TreeCard[]) => ({ cards, outside: [] });
+  const both = (id: string, a: boolean, b: boolean) => [seen(id, { suspended: a }), seen(id, { ord: 1, suspended: b })];
+
+  it("suspends every Anki card of the word with an edit each, and changes nothing else about the card", () => {
     const s = openStore(":memory:");
     const n = withExample(s);
     s.approve(n.id);
+    const before = s.getNote(n.id)!;
     const suspended = s.suspend(n.id);
-    expect(suspended.suspended).toBe(true);
-    expect(suspended.status).toBe("draft");
-    expect(s.getNote(n.id)).toMatchObject({ suspended: true, status: "draft" });
+    expect(suspended).toMatchObject({ suspended: true, status: "approved", updatedAt: before.updatedAt });
+    expect(suspended.ankiEdits).toEqual([{ ord: 0, field: "suspended", value: 1, waiting: true }, { ord: 1, field: "suspended", value: 1, waiting: true }]);
+    expect(s.ankiPending().map((p) => [p.guid, p.ord, p.field, p.value])).toEqual([[n.id, 0, "suspended", 1], [n.id, 1, "suspended", 1]]);
   });
 
-  it("unsuspends the card and leaves it a draft that still lacks nothing", () => {
+  it("unsuspends the word with an edit each, and it is the status it had before", () => {
     const s = openStore(":memory:");
     const n = withExample(s);
+    s.approve(n.id);
     s.suspend(n.id);
     const back = s.unsuspend(n.id);
-    expect(back.suspended).toBe(false);
-    expect(back.status).toBe("draft");
-    expect(s.getNote(n.id)!.suspended).toBe(false);
+    expect(back).toMatchObject({ suspended: false, status: "approved" });
+    expect(back.ankiEdits.map((e) => [e.ord, e.value, e.waiting])).toEqual([[0, 0, true], [1, 0, true]]);
   });
 
   it("says there is no such card", () => {
@@ -519,6 +523,43 @@ describe("suspending a card", () => {
     s.suspend(n.id);
     expect(s.updateNote(n.id, { english: "a book" }).suspended).toBe(true);
     expect(s.setTags(n.id, ["a"]).suspended).toBe(true);
+  });
+
+  it("suspends only the cards a word will have: one for a word outside the thousand commonest", () => {
+    const s = openStore(":memory:");
+    const n = s.createNote({ ...kitab, rank: 2000 });
+    expect(s.suspend(n.id).ankiEdits.map((e) => e.ord)).toEqual([0]);
+  });
+
+  it("stays suspended when Anki has taken the edits, and after the next sync shows the cards suspended", () => {
+    const s = openStore(":memory:");
+    const n = s.createNote(kitab);
+    s.suspend(n.id);
+    s.acknowledgeAnki(s.ankiPending().map((p) => p.id));
+    expect(s.getNote(n.id)).toMatchObject({ suspended: true, ankiEdits: [{ waiting: false }, { waiting: false }] });
+    s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, true)));
+    expect(s.getNote(n.id)).toMatchObject({ suspended: true, ankiEdits: [] });
+  });
+
+  it("follows Anki: a word whose cards Anki suspends is suspended, and is free when Anki unsuspends them", () => {
+    const s = openStore(":memory:");
+    const n = s.createNote(kitab);
+    s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, true)));
+    expect(s.getNote(n.id)).toMatchObject({ suspended: true, status: "draft" });
+    s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, false, false)));
+    expect(s.getNote(n.id)!.suspended).toBe(false);
+  });
+
+  it("is not suspended when only some of its cards are, and a change made in Mufradat wins over what Anki showed", () => {
+    const s = openStore(":memory:");
+    const n = s.createNote(kitab);
+    s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, false)));
+    expect(s.getNote(n.id)!.suspended).toBe(false);
+    expect(s.suspend(n.id).suspended).toBe(true);
+    s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, true)));
+    s.unsuspend(n.id);
+    s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, true)));
+    expect(s.getNote(n.id)!.suspended).toBe(false);
   });
 });
 
@@ -753,13 +794,6 @@ describe("the workspace version", () => {
     reopenedAfter("ALTER TABLE notes DROP COLUMN hint_ar", 2, (again, id) => {
       expect(again.getNote(id)!.hintAr).toBe("");
       expect(again.updateNote(id, { hintAr: "ليس كَتَب" }).hintAr).toBe("ليس كَتَب");
-    });
-  });
-
-  it("opens a database made before suspension and gives it cards that are not suspended", () => {
-    reopenedAfter("ALTER TABLE notes DROP COLUMN suspended", 2, (again, id) => {
-      expect(again.getNote(id)!.suspended).toBe(false);
-      expect(again.suspend(id).suspended).toBe(true);
     });
   });
 

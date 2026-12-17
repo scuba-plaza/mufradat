@@ -28,22 +28,42 @@ export const effectiveSuspended = (n: Seen, ord: number): boolean => {
   return edit ? edit.value === 1 : (observed(n, ord)?.suspended ?? false);
 };
 
+/** The Anki cards a suspension of the word is about: the ones Anki has when it has the word, else the ones it will have. */
+export const suspensionOrds = (n: Seen & Pick<Note, "rank">): number[] => (n.anki?.inDeck ? n.anki.cards.map((c) => c.ord) : cardOrds(n));
+
+const suspendedCount = (n: Seen & Pick<Note, "rank">): number => suspensionOrds(n).filter((ord) => effectiveSuspended(n, ord)).length;
+
+/** A word is suspended when every one of its Anki cards is. The one rule behind the queue, the export and the marks. */
+export const wordSuspended = (n: Seen & Pick<Note, "rank">): boolean => {
+  const all = suspensionOrds(n).length;
+  return all > 0 && suspendedCount(n) === all;
+};
+
+/** Some but not all of its Anki cards are suspended: only Anki can do that, and the word does not count as suspended. */
+export const halfSuspended = (n: Seen & Pick<Note, "rank">): boolean => {
+  const some = suspendedCount(n);
+  return some > 0 && some < suspensionOrds(n).length;
+};
+
 export const effectiveLeech = (n: Seen): boolean => {
   const edit = editOf(n, "leech", LEECH_ORD);
   return edit ? edit.value === 1 : n.anki?.inDeck === true && n.anki.leech;
 };
 
-/** The body of a request to set one flag, one suspension or the leech tag; a null value takes the edit back. */
-export type AnkiEditRequest = { field: AnkiEditField; ord?: number; value: number | boolean | null };
+/** What a person edits in Anki from the card: a card's flag, or the word's leech tag. Suspension is the word's, changed by Suspend word. */
+type EditableField = "flag" | "leech";
 
-export type ParsedEdit = { field: AnkiEditField; ord: number; value: number | null } | { error: string };
+/** The body of a request to set one flag or the leech tag; a null value takes the edit back. */
+export type AnkiEditRequest = { field: EditableField; ord?: number; value: number | boolean | null };
+
+export type ParsedEdit = { field: EditableField; ord: number; value: number | null } | { error: string };
 
 const NO_CARD = "This word has no such card in Anki.";
 
-/** Reads the body of a request to set a flag or the suspension of one Anki card, or the leech tag of the word. A null value takes the edit back. */
+/** Reads the body of a request to set the flag of one Anki card, or the leech tag of the word. A null value takes the edit back. */
 export function parseAnkiEdit(note: Pick<Note, "rank">, body: Record<string, unknown>): ParsedEdit {
   const { field, ord, value } = body;
-  if (field !== "flag" && field !== "suspended" && field !== "leech") return { error: "field must be flag, suspended or leech." };
+  if (field !== "flag" && field !== "leech") return { error: "field must be flag or leech." };
   if (field === "leech") {
     if (ord !== undefined) return { error: "leech belongs to the word, not to one of its cards." };
   } else if (typeof ord !== "number" || !cardOrds(note).includes(ord)) {
@@ -55,6 +75,6 @@ export function parseAnkiEdit(note: Pick<Note, "rank">, body: Record<string, unk
     if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 7) return { error: "A flag is a whole number from 0 to 7." };
     return { field, ord: at, value };
   }
-  if (typeof value !== "boolean") return { error: `${field} must be true or false.` };
+  if (typeof value !== "boolean") return { error: "leech must be true or false." };
   return { field, ord: at, value: value ? 1 : 0 };
 }

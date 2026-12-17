@@ -13,7 +13,6 @@ import FormsDialog from "./FormsDialog";
 import InlineText from "./InlineText";
 import { keyPressed } from "./keys";
 import ResetDialog from "./ResetDialog";
-import SuspendDialog from "./SuspendDialog";
 import TagsAndDetailsDialog from "./TagsAndDetailsDialog";
 
 const SAVE_TEXT = { idle: "", saving: "Saving…", saved: "Saved", failed: "Not saved" };
@@ -36,7 +35,6 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
   const [exampleProblem, setExampleProblem] = useState("");
   const [formsOpen, setFormsOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
-  const [suspendOpen, setSuspendOpen] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(false);
   const [tagProblem, setTagProblem] = useState("");
   const [wordMessage, setWordMessage] = useState("");
@@ -195,8 +193,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
           <button
             className="action-quiet min-w-control-sm px-2"
             title={note.suspended ? "Unsuspend word" : "Suspend word"}
-            aria-haspopup={!note.suspended && note.status === "approved" ? "dialog" : undefined}
-            onClick={note.suspended ? unsuspend : () => (note.status === "approved" ? setSuspendOpen(true) : suspend())}
+            onClick={note.suspended ? unsuspend : suspend}
           >
             {note.suspended ? (
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="currentColor" stroke="none">
@@ -270,7 +267,6 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
       <TagsAndDetailsDialog note={note} open={tagsOpen} onClose={() => setTagsOpen(false)} save={save} saveTags={saveTags} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
       <FormsDialog note={note} open={formsOpen} onClose={() => setFormsOpen(false)} save={save} onNote={setNote} />
       <ResetDialog note={note} open={resetOpen} busy={leaving} onClose={() => setResetOpen(false)} onReset={reset} />
-      <SuspendDialog note={note} open={suspendOpen} onClose={() => setSuspendOpen(false)} onSuspend={() => { setSuspendOpen(false); suspend(); }} />
       <ActionBar note={note} problems={problems} leaving={leaving} onApprove={approve} onUnsuspend={unsuspend} />
     </div>
   );

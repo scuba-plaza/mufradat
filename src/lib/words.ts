@@ -64,15 +64,17 @@ function listRows(notes: Note[], withEntries: boolean): WordRow[] {
   ];
 }
 
-const notSuspended = (r: WordRow) => r.status !== "suspended";
+/** What Continue and the arrows over the whole list visit: a suspended word is listed and searchable but set aside. */
+const queued = (r: WordRow) => r.status !== "suspended";
 
-export const wordRows = (store: Store): WordRow[] => listRows(store.allNotes(), false).filter(notSuspended);
+export const wordRows = (store: Store): WordRow[] => listRows(store.allNotes(), false);
 
-/** Cards being worked on come first, then words not started, then approved cards. */
+/** Cards being worked on come first, then words not started, then approved cards, and last the suspended ones. */
 function group(r: WordRow): number {
   if (r.status === "progress" || r.status === "ready") return 0;
   if (r.status === "todo") return 1;
-  return 2;
+  if (r.status === "approved") return 2;
+  return 3;
 }
 
 function byRank(a: WordRow, b: WordRow): number {
@@ -100,7 +102,7 @@ export function defaultOrder(rows: WordRow[]): WordRow[] {
 }
 
 export function continueFrom(rows: WordRow[]): WordRow | null {
-  return defaultOrder(rows).find((r) => r.status !== "approved") ?? null;
+  return defaultOrder(rows).find((r) => r.status !== "approved" && queued(r)) ?? null;
 }
 
 export const continueTarget = (store: Store): WordRow | null => continueFrom(wordRows(store));
@@ -122,8 +124,7 @@ function evaluate(store: Store, text: string, now: Date): { error: string } | { 
   const parsed = parseQuery(text);
   if ("error" in parsed) return { error: parsed.error };
   const every = listRows(store.allNotes(), parsed.query.searchesText);
-  const all = parsed.query.suspended ? every : every.filter(notSuspended);
-  const start = text.trim() === "" ? defaultOrder(all) : all;
+  const start = text.trim() === "" ? defaultOrder(every) : every;
   return { query: parsed.query, start, rows: runQuery(start, parsed.query, now) };
 }
 
@@ -158,7 +159,7 @@ export function neighbour(store: Store, id: string, q: string, direction: "previ
   const walkingAll = q.trim() === "";
   const found = evaluate(store, walkingAll ? WALK_ALL : q, now);
   if ("error" in found) return null;
-  const { rows } = found;
+  const rows = walkingAll ? found.rows.filter((r) => queued(r) || r.id === id) : found.rows;
   const at = rows.findIndex((r) => r.id === id);
   if (at >= 0) return (direction === "next" ? rows[at + 1] : rows[at - 1]) ?? null;
   if (walkingAll) return null;

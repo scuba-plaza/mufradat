@@ -3,7 +3,7 @@ import type { SyncSummary } from "@/lib/anki-sync";
 import { ankiStatus, exportSentences, subdeckHint, syncSentences } from "./anki-sentences";
 
 const summary = (over: Partial<SyncSummary> = {}): SyncSummary => ({
-  root: "Arabic", syncedAt: "2026-12-16T17:33:07.393Z", notes: 447, cards: 749, flags: [], suspended: 0, leeches: 0, marked: 0,
+  root: "Arabic", syncedAt: "2026-12-16T17:33:07.393Z", notes: 447, cards: 749, flags: [], suspended: 0, halfSuspended: 0, leeches: 0, marked: 0,
   changed: 0, notInAnki: 0, outside: { cards: 0, decks: [] }, strangers: 0, ...over,
 });
 const PAIR = "each word has a Recognition card, and the commonest also a Production card.";
@@ -14,13 +14,15 @@ describe("what the sync dialog says", () => {
     expect(syncSentences(summary({ notes: 1, cards: 1 }))).toEqual([`1 word is in Anki, as 1 Anki card: ${PAIR}`]);
   });
 
-  it("says what is counted: Anki cards for flags and suspension, words for the leech and marked tags", () => {
+  it("says what is counted: Anki cards for flags, words for suspension and for the leech and marked tags", () => {
     const flags = [{ number: 7, colour: "purple", label: "Hint missing", cards: 8 }, { number: 6, colour: "turquoise", label: "Turquoise", cards: 1 }];
     expect(syncSentences(summary({ flags, suspended: 2, leeches: 1, marked: 3 })).slice(1)).toEqual([
       "Flagged Anki cards: 8 Hint missing, 1 turquoise (free).",
-      "2 Anki cards suspended, 1 word with the leech tag, 3 words with the marked tag.",
+      "2 words suspended, 1 word with the leech tag, 3 words with the marked tag.",
     ]);
-    expect(syncSentences(summary({ suspended: 1, marked: 1 })).slice(1)).toEqual(["1 Anki card suspended, 1 word with the marked tag."]);
+    expect(syncSentences(summary({ suspended: 1, marked: 1 })).slice(1)).toEqual(["1 word suspended, 1 word with the marked tag."]);
+    expect(syncSentences(summary({ halfSuspended: 2 })).slice(1)).toEqual(["2 words have only some of their Anki cards suspended."]);
+    expect(syncSentences(summary({ halfSuspended: 1 })).slice(1)).toEqual(["1 word has only some of its Anki cards suspended."]);
   });
 
   it("never says here: a change is a change in Mufradat, and the deck is named with the word Anki deck", () => {

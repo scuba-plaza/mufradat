@@ -295,16 +295,18 @@ describe("the words a query asks for", () => {
 describe("a suspended word", () => {
   const now = new Date("2026-11-06T12:00:00Z");
 
-  it("is in no list and no text search, only status:suspended finds it", () => {
+  it("stays in the list and in every search, marked suspended and after all the others, and status:suspended finds it", () => {
     const s = openStore(":memory:");
     const id = openCard(s, { rank: 1 })!;
-    expect(view(s, "\u0641\u0650\u064a", now).rows[0]).toMatchObject({ rank: 1 });
     s.suspend(id);
-    expect(wordRows(s).some((r) => r.rank === 1)).toBe(false);
-    expect(view(s, "", now).rows.some((r) => r.rank === 1)).toBe(false);
-    expect(view(s, "\u0641\u0650\u064a", now).rows.some((r) => r.rank === 1)).toBe(false);
+    expect(wordRows(s).find((r) => r.rank === 1)).toMatchObject({ id, status: "suspended" });
+    const listed = view(s, "", now).rows;
+    expect(listed.at(-1)).toMatchObject({ id, status: "suspended" });
+    expect(listed.filter((r) => r.status === "suspended").length).toBe(1);
+    expect(view(s, "\u0641\u0650\u064a", now).rows[0]).toMatchObject({ id, status: "suspended" });
     expect(view(s, "status:progress,ready,approved", now).rows).toEqual([]);
     expect(view(s, "status:suspended", now).rows.map((r) => r.id)).toEqual([id]);
+    expect(view(s, "-status:suspended rank:1", now).rows).toEqual([]);
   });
 
   it("is found as suspended, and status:suspended combines with other terms", () => {
@@ -317,12 +319,13 @@ describe("a suspended word", () => {
     expect(view(s, "status:suspended pos:prep", now).rows.map((r) => r.id)).toEqual([id]);
   });
 
-  it("hides a suspended card you added yourself, and its Wiktionary entry does not return", () => {
+  it("is one row for a card you added yourself, and its Wiktionary entry does not return beside it", () => {
     const s = openStore(":memory:");
     const id = openCard(s, { lemma: "\u0639\u064e\u0644\u064e\u0649", pos: "verb" })!;
     s.suspend(id);
-    expect(view(s, "\u0639\u0644\u0649", now).rows.some((r) => r.pos === "verb" && r.lemma === "\u0639\u064e\u0644\u064e\u0649")).toBe(false);
-    expect(view(s, "status:suspended", now).rows.map((r) => r.id)).toEqual([id]);
+    const rows = view(s, "\u0639\u0644\u0649", now).rows.filter((r) => r.pos === "verb" && r.lemma === "\u0639\u064e\u0644\u064e\u0649");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id, status: "suspended" });
   });
 
   it("is not what Continue opens", () => {
@@ -332,7 +335,17 @@ describe("a suspended word", () => {
     expect(continueTarget(s)).toMatchObject({ id: next });
   });
 
-  it("is back everywhere once it is unsuspended", () => {
+  it("is found by what Anki shows of it, since a leech is suspended by definition", () => {
+    const s = openStore(":memory:");
+    const id = openCard(s, { rank: 1 })!;
+    s.replaceAnkiSync("Arabic MSA Core", {
+      cards: [0, 1].map((ord) => ({ guid: id, ord, flag: 7, suspended: true, deck: "Arabic MSA Core", modified: 0, leech: true, marked: false })),
+      outside: [],
+    });
+    expect(view(s, "anki:leech flag:purple", now).rows.map((r) => [r.id, r.status])).toEqual([[id, "suspended"]]);
+  });
+
+  it("is back to the status it had once it is unsuspended", () => {
     const s = openStore(":memory:");
     const id = openCard(s, { rank: 1 })!;
     s.suspend(id);
@@ -542,10 +555,10 @@ describe("the list once the words have been changed in Mufradat for Anki", () =>
     const s = openStore(":memory:");
     const [a, b, c] = [1, 2, 3].map((rank) => s.createNote({ lemma: String(rank), english: "x", pos: "noun", rank }).id);
     s.replaceAnkiSync("Arabic MSA Core", {
-      cards: [seen(a, 0, { flag: 7 }), seen(a, 1), seen(b, 0, { suspended: true }), seen(b, 1), seen(c, 0, { leech: true }), seen(c, 1, { leech: true })],
+      cards: [seen(a, 0, { flag: 7 }), seen(a, 1), seen(b, 0, { suspended: true }), seen(b, 1, { suspended: true }), seen(c, 0, { leech: true }), seen(c, 1, { leech: true })],
       outside: [],
     });
-    expect([found(s, "flag:purple"), found(s, "anki:suspended"), found(s, "anki:leech"), found(s, "anki:pending")]).toEqual([[a], [b], [c], []]);
+    expect([found(s, "flag:purple"), found(s, "status:suspended"), found(s, "anki:leech"), found(s, "anki:pending")]).toEqual([[a], [b], [c], []]);
     s.setAnkiEdit(a, 0, "flag", 2);
     s.setAnkiEdit(a, 1, "flag", 1);
     s.setAnkiEdit(b, 0, "suspended", 0);
@@ -553,7 +566,7 @@ describe("the list once the words have been changed in Mufradat for Anki", () =>
     expect(found(s, "flag:purple")).toEqual([]);
     expect(found(s, "fix:arabic")).toEqual([a]);
     expect(found(s, "fix:audio")).toEqual([a]);
-    expect(found(s, "anki:suspended")).toEqual([]);
+    expect(found(s, "status:suspended")).toEqual([]);
     expect(found(s, "anki:leech")).toEqual([]);
     expect(found(s, "anki:pending")).toEqual([a, b, c]);
     s.acknowledgeAnki(s.ankiPending().map((p) => p.id));

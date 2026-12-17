@@ -6,9 +6,10 @@ import path from "node:path";
 import { audioFiles, audioKey, audioPath, mp3Problem, slotLabel, type AudioFile } from "./audio";
 import { approvalProblems, plainExample } from "./validate";
 import type { Tree } from "./anki-collection";
+import { suspensionOrds, wordSuspended } from "./anki-state";
 import type { AnkiEdit, AnkiEditField, AnkiState, AudioSource, Clip, Form, Note, NoteEdit, NewNote, POS, Slot, WorkspaceCheck } from "./types";
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS notes (
@@ -26,7 +27,6 @@ CREATE TABLE IF NOT EXISTS notes (
   example_error TEXT,
   rank INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL,
-  suspended INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   lemma_source TEXT NOT NULL DEFAULT 'wiktionary',
@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS anki_cards (
 interface NoteRow {
   id: string; lemma: string; english: string; pos: POS; gender: string; root: string;
   verb_form: string; hint: string; hint_ar: string; example: string; example_en: string; example_error: string | null;
-  rank: number; status: Note["status"]; suspended: number; created_at: string; updated_at: string;
+  rank: number; status: Note["status"]; created_at: string; updated_at: string;
   lemma_source: Note["lemmaSource"]; example_source: Note["exampleSource"];
 }
 
@@ -140,7 +140,6 @@ export function openStore(dir: string) {
   db.exec(SCHEMA);
   const columns = (db.pragma("table_info(notes)") as { name: string }[]).map((c) => c.name);
   if (!columns.includes("hint_ar")) db.exec("ALTER TABLE notes ADD COLUMN hint_ar TEXT NOT NULL DEFAULT ''");
-  if (!columns.includes("suspended")) db.exec("ALTER TABLE notes ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0");
   if (found < SCHEMA_VERSION) db.pragma(`user_version = ${SCHEMA_VERSION}`);
 
   const now = () => new Date().toISOString();
@@ -169,7 +168,7 @@ export function openStore(dir: string) {
       id: row.id, lemma: row.lemma, english: row.english, pos: row.pos, gender: row.gender,
       root: row.root, verbForm: row.verb_form, hint: row.hint, hintAr: row.hint_ar, example: row.example,
       exampleEn: row.example_en, exampleError: row.example_error, rank: row.rank,
-      status: row.status, suspended: row.suspended === 1, lemmaSource: row.lemma_source, exampleSource: row.example_source,
+      status: row.status, suspended: wordSuspended({ rank: row.rank, anki, ankiEdits }), lemmaSource: row.lemma_source, exampleSource: row.example_source,
       createdAt: row.created_at, updatedAt: row.updated_at, tagsEditedAt, forms, audio, tags, anki, ankiEdits,
     };
   }
@@ -372,18 +371,17 @@ export function openStore(dir: string) {
     return { ok: true, note: getNote(id)! };
   }
 
-  /** Parks a card: it takes the approval back and is found only by status:suspended. */
-  function suspend(id: string): Note {
-    need(id);
-    db.prepare("UPDATE notes SET suspended = 1, status = 'draft', updated_at = ? WHERE id = ?").run(now(), id);
+  /** Suspends or unsuspends the word in Anki, one edit per Anki card, which the add-on applies. Nothing about the card itself changes. */
+  function setSuspended(id: string, value: 0 | 1): Note {
+    const note = need(id);
+    db.transaction(() => {
+      for (const ord of suspensionOrds(note)) setAnkiEdit(id, ord, "suspended", value);
+    })();
     return getNote(id)!;
   }
 
-  function unsuspend(id: string): Note {
-    need(id);
-    db.prepare("UPDATE notes SET suspended = 0, updated_at = ? WHERE id = ?").run(now(), id);
-    return getNote(id)!;
-  }
+  const suspend = (id: string): Note => setSuspended(id, 1);
+  const unsuspend = (id: string): Note => setSuspended(id, 0);
 
   /** What the last sync saw: when, and under which root deck. Null before the first. */
   function ankiSync(): { root: string; syncedAt: string } | null {

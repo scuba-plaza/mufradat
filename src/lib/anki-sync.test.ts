@@ -39,13 +39,14 @@ function sync(s: Store, decks: string[], notes: FixtureNote[]) {
 describe("syncing with Anki", () => {
   it("tells what Anki shows of the cards, which flags mean what, and what it could not place", () => {
     const s = openStore(":memory:");
-    const [a, b, c, d, e] = [1, 2, 3, 4, 5].map((rank) => card(s, rank, rank !== 2));
+    const [a, b, c, d, e, f] = [1, 2, 3, 4, 5, 6].map((rank) => card(s, rank, rank !== 2));
+    s.suspend(f);
     const mod = (id: string) => exportMod(s.getNote(id)!);
     const summary = sync(s, [ROOT, `${ROOT}::Lec 2`, "Other", "Archive"], [
       { guid: a, mod: mod(a), cards: [{ ord: 0, flags: 7, deck: ROOT }, { ord: 1, deck: ROOT }] },
       { guid: b, mod: mod(b) - 60, tags: " leech marked ", cards: [{ ord: 0, flags: 1, queue: -1, deck: ROOT }, { ord: 1, flags: 5, deck: ROOT }] },
       { guid: d, mod: mod(d), cards: [{ ord: 0, deck: "Other" }, { ord: 1, deck: "Archive" }] },
-      { guid: e, mod: mod(e), cards: [{ flags: 7, deck: `${ROOT}::Lec 2` }] },
+      { guid: e, mod: mod(e), cards: [{ flags: 7, queue: -1, deck: `${ROOT}::Lec 2` }] },
       { guid: "not-a-mufradat-card", cards: [{ deck: ROOT }] },
     ]);
     expect(summary).toEqual({
@@ -59,6 +60,7 @@ describe("syncing with Anki", () => {
         { number: 5, colour: "pink", label: "Forms/details wrong", cards: 1 },
       ],
       suspended: 1,
+      halfSuspended: 1,
       leeches: 1,
       marked: 1,
       changed: 1,

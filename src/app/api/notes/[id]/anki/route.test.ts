@@ -18,17 +18,15 @@ const changesOf = (root: string) => JSON.parse(fs.readFileSync(path.join(root, C
 describe("changing a card in Anki through the API", () => {
   tempWorkspace();
 
-  it("saves a flag, a suspension and the leech tag, answers with the card, and lists them for the add-on", async () => {
+  it("saves a flag and the leech tag, answers with the card, and lists them for the add-on", async () => {
     const { store } = context();
     const id = openCard(store, { rank: 10 })!;
     expect((await (await put(id, { field: "flag", ord: 1, value: 7 })).json()).note.ankiEdits).toEqual([{ ord: 1, field: "flag", value: 7, waiting: true }]);
-    await put(id, { field: "suspended", ord: 0, value: true });
     const res = await put(id, { field: "leech", value: true });
     expect(res.status).toBe(200);
-    expect((await res.json()).note.ankiEdits.map((e: { ord: number; field: string; value: number }) => [e.ord, e.field, e.value])).toEqual([[-1, "leech", 1], [0, "suspended", 1], [1, "flag", 7]]);
+    expect((await res.json()).note.ankiEdits.map((e: { ord: number; field: string; value: number }) => [e.ord, e.field, e.value])).toEqual([[-1, "leech", 1], [1, "flag", 7]]);
     expect(changesOf(store.root).map(({ guid, ord, field, value }) => ({ guid, ord, field, value }))).toEqual([
       { guid: id, ord: -1, field: "leech", value: 1 },
-      { guid: id, ord: 0, field: "suspended", value: 1 },
       { guid: id, ord: 1, field: "flag", value: 7 },
     ]);
   });
@@ -55,7 +53,8 @@ describe("changing a card in Anki through the API", () => {
     expect(await refused({ field: "flag", ord: 0, value: 9 })).toBe("A flag is a whole number from 0 to 7.");
     expect(await refused({ field: "flag", ord: 5, value: 1 })).toBe("This word has no such card in Anki.");
     expect(await refused({ field: "leech", ord: 0, value: true })).toBe("leech belongs to the word, not to one of its cards.");
-    expect(await refused({})).toBe("field must be flag, suspended or leech.");
+    expect(await refused({})).toBe("field must be flag or leech.");
+    expect(await refused({ field: "suspended", ord: 0, value: true })).toBe("field must be flag or leech.");
     const none = await put("no-such-card", { field: "flag", ord: 0, value: 1 });
     expect([none.status, await none.json()]).toEqual([404, { error: "There is no such card." }]);
     expect(store.getNote(id)!.ankiEdits).toEqual([]);

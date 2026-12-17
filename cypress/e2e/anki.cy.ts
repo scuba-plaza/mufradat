@@ -26,12 +26,10 @@ describe("Anki", () => {
   });
 
   afterEach(() => {
-    for (const [field, ord] of [["flag", 0], ["flag", 1], ["suspended", 0], ["suspended", 1], ["leech", undefined]] as const) {
-      cy.request({ method: "PUT", url: `/api/notes/${ids[ranks.flagged]}/anki`, body: { field, ord, value: null } });
-    }
-    cy.task("ankiApplied", null);
+    cy.task("ankiChanges").then((file) => cy.task("ankiApplied", (file as { changes: { id: string }[] }).changes.map((c) => c.id)));
     cy.task("ankiCollection", { decks: [ROOT], notes: [] });
     cy.request("POST", "/api/anki/sync");
+    cy.task("ankiApplied", null);
   });
 
   function fixture() {
@@ -55,7 +53,8 @@ describe("Anki", () => {
     cy.get(dialog).should("contain", `Reads the Anki deck “${ROOT}” and its subdecks`);
     cy.get(`${dialog} [role="status"]`).should("contain", "2 words are in Anki, as 4 Anki cards: each word has a Recognition card, and the commonest also a Production card.");
     cy.get(`${dialog} [role="status"]`).should("contain", "Flagged Anki cards: 1 Hint missing, 1 Audio wrong.");
-    cy.get(`${dialog} [role="status"]`).should("contain", "1 Anki card suspended, 1 word with the leech tag, 1 word with the marked tag.");
+    cy.get(`${dialog} [role="status"]`).should("contain", "1 word with the leech tag, 1 word with the marked tag.");
+    cy.get(`${dialog} [role="status"]`).should("contain", "1 word has only some of its Anki cards suspended.");
     cy.get(`${dialog} [role="status"]`).should("contain", "1 word changed in Mufradat since Anki had it: export again to update.");
     cy.axe(dialog);
     cy.colorScheme("dark");
@@ -66,7 +65,7 @@ describe("Anki", () => {
     cy.visit(`/?q=rank:${ranks.flagged}-${ranks.absent}`);
     cy.hydrated('button[aria-label="Menu"]');
     cy.wordRow(ranks.flagged).within(() => {
-      for (const text of ["Purple flag: Hint missing", "Red flag: Audio wrong", "Suspended in Anki", "Leech in Anki", "Marked in Anki"]) {
+      for (const text of ["Purple flag: Hint missing", "Red flag: Audio wrong", "Leech in Anki", "Marked in Anki"]) {
         cy.get(`[title="${text}"]`).should("exist");
         cy.contains(".sr-only", text).should("exist");
       }
@@ -78,12 +77,12 @@ describe("Anki", () => {
     cy.axe();
     cy.colorScheme("light");
 
-    for (const [query, rank] of [["fix:hint", ranks.flagged], ["flag:red", ranks.flagged], ["anki:leech", ranks.flagged], ["anki:suspended", ranks.flagged], ["anki:changed", ranks.flagged], [`anki:missing rank:${ranks.absent}`, ranks.absent]] as const) {
+    for (const [query, rank] of [["fix:hint", ranks.flagged], ["flag:red", ranks.flagged], ["anki:leech", ranks.flagged], ["anki:changed", ranks.flagged], [`anki:missing rank:${ranks.absent}`, ranks.absent]] as const) {
       cy.visit(`/?q=${encodeURIComponent(query)}`);
       cy.get('[aria-label="Word list"] > li').should("have.length", 1);
       cy.wordRow(rank).should("exist");
     }
-    cy.visit(`/?q=${encodeURIComponent("fix:audio -anki:suspended")}`);
+    cy.visit(`/?q=${encodeURIComponent("fix:audio -anki:leech")}`);
     cy.get('[aria-label="Word list"] > li').should("have.length", 0);
 
     cy.visit(`/cards/${ids[ranks.flagged]}`);
@@ -91,7 +90,7 @@ describe("Anki", () => {
       cy.get('select[aria-label="Recognition flag"]').should("have.value", "7");
       cy.contains("li", "Recognition").should("contain", ROOT);
       cy.get('select[aria-label="Production flag"]').should("have.value", "1");
-      cy.contains("li", "Production").should("contain", `${ROOT}::Lec 2`).find('input[type="checkbox"]').should("be.checked");
+      cy.contains("li", "Production").should("contain", `${ROOT}::Lec 2`).and("contain", "Suspended");
       cy.get('[aria-label="The word in Anki"]').should("contain", "Marked in Anki").find('input[type="checkbox"]').should("be.checked");
       cy.contains("Changed in Mufradat since Anki last had it");
     });
@@ -112,7 +111,7 @@ describe("Anki", () => {
     cy.get('select[aria-label="Recognition flag"]').should("have.value", "0");
   });
 
-  it("changes the flag, suspension and leech of a card from its page, says what is waiting for Anki, and takes a change back", () => {
+  it("changes the flags and the leech tag of a word from its page, says what is waiting for Anki, and takes a change back", () => {
     fixture();
     sync();
     cy.get(dialog).contains("button", "Close").click();
@@ -125,7 +124,6 @@ describe("Anki", () => {
     cy.get('select[aria-label="Recognition flag"]').should("have.value", "3");
     cy.get(panel).contains("li", "Production").contains("button", "Clear flag").click();
     cy.get('select[aria-label="Production flag"]').should("have.value", "0");
-    cy.get(panel).contains("li", "Production").find('input[type="checkbox"]').uncheck();
     cy.get(panel).contains("label", "Leech in Anki").find("input").uncheck();
     cy.get('[aria-label="The word in Anki"]').should("contain", "Waiting for Anki");
     cy.get(panel).contains("li", "Production").should("not.contain", "Clear flag");
@@ -135,7 +133,6 @@ describe("Anki", () => {
       expect(changes.map(({ guid, ord, field, value }) => ({ guid, ord, field, value }))).to.have.deep.members([
         { guid: ids[ranks.flagged], ord: 0, field: "flag", value: 3 },
         { guid: ids[ranks.flagged], ord: 1, field: "flag", value: 0 },
-        { guid: ids[ranks.flagged], ord: 1, field: "suspended", value: 0 },
         { guid: ids[ranks.flagged], ord: -1, field: "leech", value: 0 },
       ]);
     });
@@ -149,7 +146,7 @@ describe("Anki", () => {
     cy.get('select[aria-label="Recognition flag"]').should("have.value", "3");
     cy.get('select[aria-label="Production flag"]').should("have.value", "0");
     cy.get('[aria-label="The word in Anki"]').should("contain", "Waiting for Anki");
-    for (const [query, count] of [["flag:green", 1], ["flag:purple", 0], ["flag:red", 0], ["anki:pending", 1], ["anki:suspended", 0], ["anki:leech", 0]] as const) {
+    for (const [query, count] of [["flag:green", 1], ["flag:purple", 0], ["flag:red", 0], ["anki:pending", 1], ["anki:leech", 0]] as const) {
       cy.visit(`/?q=${encodeURIComponent(query)}`);
       cy.get('[aria-label="Word list"] > li').should("have.length", count);
     }
@@ -160,7 +157,7 @@ describe("Anki", () => {
     cy.get('select[aria-label="Recognition flag"]').should("have.value", "7");
     cy.get(panel).contains("li", "Recognition").should("not.contain", "Waiting for Anki");
     cy.get(panel).contains("li", "Production").should("contain", "Waiting for Anki");
-    cy.task("ankiChanges").then((file) => expect((file as { changes: unknown[] }).changes).to.have.length(3));
+    cy.task("ankiChanges").then((file) => expect((file as { changes: unknown[] }).changes).to.have.length(2));
   });
 
   it("keeps a change that Anki has applied until the next sync shows what Anki has", () => {
@@ -190,5 +187,41 @@ describe("Anki", () => {
     cy.hydrated('select[aria-label="Recognition flag"]');
     cy.get('select[aria-label="Recognition flag"]').should("have.value", "3");
     cy.get(panel).should("not.contain", "Waiting for Anki");
+  });
+
+  it("suspends a word from its page for both of its Anki cards, says the suspension waits for Anki, and lists it for the add-on", () => {
+    fixture();
+    sync();
+    cy.get(dialog).contains("button", "Close").click();
+    cy.visit(`/cards/${ids[ranks.quiet]}`);
+    cy.hydrated('[title="Suspend word"]');
+    cy.get('[title="Suspend word"]').click();
+    cy.get('[title="Unsuspend word"]').should("be.visible");
+    cy.get(panel).should("contain", "Suspension waiting for Anki");
+    cy.task("ankiChanges").then((file) => {
+      const { changes } = file as { changes: { guid: string; ord: number; field: string; value: number }[] };
+      expect(changes.filter((c) => c.guid === ids[ranks.quiet]).map((c) => [c.ord, c.field, c.value])).to.deep.equal([[0, "suspended", 1], [1, "suspended", 1]]);
+    });
+    cy.visit(`/?q=${encodeURIComponent(`status:suspended rank:${ranks.quiet}`)}`);
+    cy.get('[aria-label="Word list"] > li').should("have.length", 1);
+  });
+
+  it("counts a word as suspended when Anki suspends all of its cards, and not when it suspends only some", () => {
+    cy.task("ankiCollection", {
+      decks: [ROOT],
+      notes: [
+        { guid: ids[ranks.flagged], mod: FAR_FUTURE, cards: [{ ord: 0, queue: -1, deck: ROOT }, { ord: 1, deck: ROOT }] },
+        { guid: ids[ranks.quiet], mod: FAR_FUTURE, cards: [{ ord: 0, queue: -1, deck: ROOT }, { ord: 1, queue: -1, deck: ROOT }] },
+      ],
+    });
+    sync();
+    cy.get(`${dialog} [role="status"]`).should("contain", "1 word suspended").and("contain", "1 word has only some of its Anki cards suspended.");
+    cy.get(dialog).contains("button", "Close").click();
+    cy.visit(`/?q=${encodeURIComponent(`status:suspended rank:${ranks.flagged}-${ranks.absent}`)}`);
+    cy.get('[aria-label="Word list"] > li').should("have.length", 1);
+    cy.wordRow(ranks.quiet).should("contain", "suspended");
+    cy.visit(`/cards/${ids[ranks.flagged]}`);
+    cy.get(panel).contains("li", "Recognition").should("contain", "Suspended");
+    cy.get(panel).contains("li", "Production").should("not.contain", "Suspended");
   });
 });

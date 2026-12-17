@@ -27,7 +27,7 @@ describe("stepping from a card to the next word of its list", () => {
     expect(body).toEqual({ href: `/cards/${third}?q=pos%3Aprep+rank%3A1-11` });
   });
 
-  it("steps over a suspended card, and walks the cards of a status:suspended queue", async () => {
+  it("steps over suspended cards when it walks every word, leaves a suspended card for its neighbours, and walks all that a search lists", async () => {
     const { store } = context();
     const tenth = openCard(store, { rank: 10 })!;
     const eleventh = openCard(store, { rank: 11 })!;
@@ -36,9 +36,11 @@ describe("stepping from a card to the next word of its list", () => {
     store.suspend(thirteenth);
     expect((await step(tenth, "next")).body).toEqual({ href: "/open?rank=12" });
     expect((await step(tenth, "previous")).body).toEqual({ href: "/open?rank=9" });
+    expect((await step(eleventh, "next")).body).toEqual({ href: "/open?rank=12" });
+    expect((await step(eleventh, "previous")).body).toEqual({ href: `/cards/${tenth}` });
     expect((await step(eleventh, "next", "status:suspended")).body).toEqual({ href: `/cards/${thirteenth}?q=status%3Asuspended` });
     expect((await step(thirteenth, "previous", "status:suspended")).body).toEqual({ href: `/cards/${eleventh}?q=status%3Asuspended` });
-    expect((await step(tenth, "next", "rank:1-13")).body).toEqual({ href: "/open?rank=12&q=rank%3A1-13" });
+    expect((await step(tenth, "next", "rank:1-13")).body).toEqual({ href: `/cards/${eleventh}?q=rank%3A1-13` });
   });
 
   it("refuses a direction that is neither previous nor next, or none at all", async () => {

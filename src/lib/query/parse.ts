@@ -8,8 +8,6 @@ export interface Query {
   searchesText: boolean;
   tests: Test[];
   sort: { key: SortKey; descending: boolean } | null;
-  /** True when the query asks for suspended words with a positive status:suspended term. */
-  suspended: boolean;
 }
 
 export type Parsed = { query: Query } | { error: string };
@@ -49,7 +47,7 @@ function tokenize(text: string): { tokens: Token[]; unclosed: boolean } {
 }
 
 export function parseQuery(text: string): Parsed {
-  const query: Query = { texts: [], searchesText: false, tests: [], sort: null, suspended: false };
+  const query: Query = { texts: [], searchesText: false, tests: [], sort: null };
   const { tokens, unclosed } = tokenize(text);
   if (unclosed) return { error: "A quote is not closed." };
   if (tokens.length > MAX_TERMS) return { error: `At most ${MAX_TERMS} terms.` };
@@ -84,7 +82,6 @@ export function parseQuery(text: string): Parsed {
       if (typeof tests === "string") return { error: tests };
       const anyOf: Test = (row, now) => tests.some((t) => t(row, now));
       query.tests.push(minus ? (row, now) => !anyOf(row, now) : anyOf);
-      if (key === "status" && !minus && value.split(",").some((p) => p.trim().toLowerCase() === "suspended")) query.suspended = true;
     }
   }
   return { query };

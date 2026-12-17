@@ -19,6 +19,7 @@ const TABS = [
   { label: "In progress", query: "status:progress sort:-edited", status: "progress" },
   { label: "Ready", query: "status:ready sort:-edited", status: "ready" },
   { label: "Approved", query: "status:approved", status: "approved" },
+  { label: "Suspended", query: "status:suspended", status: "suspended" },
 ] as const;
 
 const COLUMNS: { key: SortKey; label: string; name: string; className: string }[] = [
