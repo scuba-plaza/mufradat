@@ -1,6 +1,6 @@
 import ExportButton from "@/components/ExportButton";
 import Pager from "@/components/Pager";
-import AnkiMarks from "@/components/AnkiMarks";
+import WordBadges from "@/components/WordBadges";
 import StatusMark from "@/components/StatusMark";
 import WordBar from "@/components/WordBar";
 import { rankingSize } from "@/lib/lexicon";
@@ -104,7 +104,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
                     <span className="ar justify-self-end text-ar-sm" lang="ar" dir="rtl">{w.headword}</span>
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate">{w.english}</span>
-                      <AnkiMarks anki={w.anki} />
+                      <WordBadges anki={w.anki} />
                     </span>
                     <span className="justify-self-end">{w.status !== "todo" && <StatusMark status={w.status} />}</span>
                   </a>

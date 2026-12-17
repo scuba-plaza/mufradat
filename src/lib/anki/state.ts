@@ -1,5 +1,6 @@
-import { type AnkiChange, type AnkiChangeField, type Word } from "../types";
+import { type AnkiChange, type AnkiChangeField, type AnkiRow, type Word } from "../types";
 import { FLAGS, flagTitle, type Flag } from "./flags";
+import { changedHere } from "./time";
 
 /** The commonest words have a production card as well as a recognition card. */
 export const PRODUCTION_TOP = 1000;
@@ -50,26 +51,53 @@ export const halfSuspended = (n: Seen & Pick<Word, "rank">): boolean => {
   return some > 0 && some < suspensionOrds(n).length;
 };
 
-const theAnkiCards = (ords: number[]): string => (ords.length === 1 ? `the ${cardName(ords[0])} card` : `the ${ords.map(cardName).join(" and ")} cards`);
+/** What a search and the badges need of a word's Anki side: what its Anki cards will have once the changes made in Mufradat have reached Anki. */
+export const ankiRow = (n: Seen & Pick<Word, "rank" | "editedAt" | "tagsEditedAt">): AnkiRow | null =>
+  n.anki && (n.anki.inDeck
+    ? {
+        inDeck: true, leech: effectiveLeech(n), marked: n.anki.marked, changed: changedHere(n),
+        cards: n.anki.cards.map((c) => ({ ...c, flag: effectiveFlag(n, c.ord), suspended: effectiveSuspended(n, c.ord) })),
+      }
+    : { inDeck: false, elsewhere: n.anki.elsewhere });
 
-export type AnkiGlance = { flags: Flag[]; half: boolean; text: string };
+/** The requests that take back every change still waiting for Anki: a flag by flag, the leech tag, and the suspension of the word. */
+export function takeBackWaiting(n: Pick<Word, "ankiChanges">): AnkiRequest[] {
+  const waiting = n.ankiChanges.filter((c) => c.waiting);
+  return [
+    ...waiting.filter((c) => c.field === "flag").map((c): AnkiRequest => ({ field: "flag", ord: c.ord, value: null })),
+    ...(waiting.some((c) => c.field === "leech") ? [{ field: "leech", value: null } as const] : []),
+    ...(waiting.some((c) => c.field === "suspended") ? [{ field: "suspended", value: null } as const] : []),
+  ];
+}
+
+export type Badge =
+  | { kind: "flag"; flag: Flag }
+  | { kind: "suspended" | "partly-suspended" | "leech" | "marked" | "waiting" };
 
 /**
- * What the card screen shows of Anki without opening anything: each flag the word's cards will have, once, and whether only some of
- * its Anki cards are suspended. A word that is suspended altogether is shown by the Suspended mark of the card screen; null when there is nothing to show.
+ * The small symbols on a word, in the list and on the card: each flag once, then that the word is suspended (or only some of its
+ * Anki cards are), the leech tag, marked, and that a change waits for Anki. The caller says what the row cannot: suspended, waiting.
  */
-export function ankiGlance(n: Seen & Pick<Word, "rank">): AnkiGlance | null {
-  const ords = cardOrds(n);
-  const flagged = FLAGS.map((flag) => ({ flag, on: ords.filter((ord) => effectiveFlag(n, ord) === flag.number) })).filter((f) => f.on.length > 0);
-  const half = halfSuspended(n);
-  if (flagged.length === 0 && !half) return null;
-  const sentences = flagged.map(({ flag, on }) => `${flagTitle(flag)} on ${theAnkiCards(on)}.`);
-  if (half) {
-    const held = suspensionOrds(n).filter((ord) => effectiveSuspended(n, ord));
-    sentences.push(`Only ${theAnkiCards(held)} ${held.length === 1 ? "is" : "are"} suspended.`);
-  }
-  return { flags: flagged.map((f) => f.flag), half, text: sentences.join(" ") };
+export function badgesOf(anki: AnkiRow | null, extra: { suspended?: boolean; waiting?: boolean } = {}): Badge[] {
+  const cards = anki?.inDeck ? anki.cards : [];
+  const badges: Badge[] = FLAGS.filter((f) => cards.some((c) => c.flag === f.number)).map((flag) => ({ kind: "flag", flag }));
+  if (extra.suspended) badges.push({ kind: "suspended" });
+  else if (cards.some((c) => c.suspended) && !cards.every((c) => c.suspended)) badges.push({ kind: "partly-suspended" });
+  if (anki?.inDeck && anki.leech) badges.push({ kind: "leech" });
+  if (anki?.inDeck && anki.marked) badges.push({ kind: "marked" });
+  if (extra.waiting) badges.push({ kind: "waiting" });
+  return badges;
 }
+
+const BADGE_TEXT = {
+  suspended: "Suspended",
+  "partly-suspended": "Only some Anki cards are suspended",
+  leech: "Leech in Anki",
+  marked: "Marked in Anki",
+  waiting: "A change is waiting for Anki",
+};
+
+export const badgeText = (b: Badge): string => (b.kind === "flag" ? flagTitle(b.flag) : BADGE_TEXT[b.kind]);
 
 export const effectiveLeech = (n: Seen): boolean => {
   const edit = changeOf(n, "leech", LEECH_ORD);

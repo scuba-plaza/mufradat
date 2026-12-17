@@ -13,7 +13,7 @@ const at = (el: Element) => {
   return [box.left, box.top + el.ownerDocument.defaultView!.scrollY, box.width, box.height];
 };
 const askForExample = () => cy.get(inGroup(example, "New example")).click();
-const tagsButton = '[title="Tags and details"]';
+const tagsButton = '[title="Details"]';
 /** An MP3 frame header and nothing playable after it: the store accepts it, a browser cannot decode it. */
 const unplayable = { contents: Cypress.Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]), fileName: "word.mp3", mimeType: "audio/mpeg" };
 

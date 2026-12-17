@@ -1,7 +1,7 @@
 export {};
 
 const by = (label: string) => `[aria-label="${label}"]`;
-const tagsButton = '[title="Tags and details"]';
+const tagsButton = '[title="Details"]';
 const addTag = by("Add tag");
 const chips = 'dialog[open] section[aria-labelledby="tags-heading"] ul li';
 
@@ -42,7 +42,7 @@ describe("the tags and details of a card", () => {
       });
     });
     cy.get(tagsButton).click();
-    cy.get("dialog[open]").should("be.visible").and("contain", "Tags and details of ");
+    cy.get("dialog[open]").should("be.visible").and("contain", "Details of ");
   });
 
   it("focuses Add tag when the dialog opens, and gives the focus back to the button on Esc", () => {
@@ -51,7 +51,7 @@ describe("the tags and details of a card", () => {
     cy.focused().should("have.attr", "aria-label", "Add tag");
     cy.pressEscape();
     cy.get("dialog[open]").should("not.exist");
-    cy.focused().should("have.attr", "title", "Tags and details");
+    cy.focused().should("have.attr", "title", "Details");
   });
 
   it("adds a tag with Enter, shows it as stored without changing the height of the dialog, and keeps it after a reload", () => {

@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ankiGlance, type AnkiRequest } from "@/lib/anki/state";
+import { ankiRow, type AnkiRequest } from "@/lib/anki/state";
 import { listPath } from "@/lib/paging";
 import type { Word } from "@/lib/types";
 import { plainExample } from "@/lib/validate";
 import ActionBar from "./ActionBar";
-import { FlagGlyph } from "./AnkiMarks";
+import AnkiDialog from "./AnkiDialog";
 import { api, post, put, type Refusal } from "./api";
 import Clip from "./Clip";
 import ExampleText from "./ExampleText";
@@ -13,7 +13,8 @@ import FormsDialog from "./FormsDialog";
 import InlineText from "./InlineText";
 import { keyPressed } from "./keys";
 import ResetDialog from "./ResetDialog";
-import TagsAndDetailsDialog from "./TagsAndDetailsDialog";
+import DetailsDialog from "./DetailsDialog";
+import WordBadges from "./WordBadges";
 
 const SAVE_TEXT = { idle: "", saving: "Saving…", saved: "Saved", failed: "Not saved" };
 
@@ -35,13 +36,11 @@ export default function WordScreen({ initial, total, q }: { initial: Word; total
   const [exampleProblem, setExampleProblem] = useState("");
   const [formsOpen, setFormsOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
-  const [tagsOpen, setTagsOpen] = useState(false);
-  const [dialogFocus, setDialogFocus] = useState<"tags" | "anki" | "suspension">("tags");
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [ankiOpen, setAnkiOpen] = useState(false);
   const [tagProblem, setTagProblem] = useState("");
   const [wordMessage, setWordMessage] = useState("");
   const [leaving, setLeaving] = useState(false);
-  const tagsButton = useRef<HTMLButtonElement>(null);
-  const opener = useRef<Element | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const tags = useRef(initial.tags);
 
@@ -79,8 +78,7 @@ export default function WordScreen({ initial, total, q }: { initial: Word; total
         } catch (e) {
           setTagProblem((e as Error).message);
           setSaved("failed");
-          setDialogFocus("tags");
-          setTagsOpen(true);
+          setDetailsOpen(true);
           resolve(false);
         }
       }),
@@ -140,8 +138,6 @@ export default function WordScreen({ initial, total, q }: { initial: Word; total
     });
   }
 
-  const setSuspended = (suspended: boolean) => editAnki([{ field: "suspended", value: suspended }]);
-
   useEffect(() => {
     const play = (name: string) => document.querySelector<HTMLButtonElement>(`button[title="Play ${name}"], button[title="Playing ${name}"]`)?.click();
     const go = (direction: "previous" | "next") =>
@@ -171,19 +167,6 @@ export default function WordScreen({ initial, total, q }: { initial: Word; total
   }, [note.id, q]);
 
   const forms = formsAudio(note);
-  const glance = ankiGlance(note);
-  const openDialog = (focus: "tags" | "anki" | "suspension") => {
-    opener.current = document.activeElement;
-    setTagProblem("");
-    setDialogFocus(focus);
-    setTagsOpen(true);
-  };
-  /** A dialog gives the focus back to its opener, which is gone when it was the glance button and the last flag was cleared. */
-  const closeDialog = () => {
-    setTagsOpen(false);
-    if (opener.current && !opener.current.isConnected) tagsButton.current?.focus();
-  };
-
   return (
     <div className="pb-[var(--bar-h)]">
       <h1 className="sr-only">{note.headword}</h1>
@@ -195,29 +178,18 @@ export default function WordScreen({ initial, total, q }: { initial: Word; total
               <path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" />
             </svg>
           </button>
-          <button ref={tagsButton} className="action-quiet min-w-control-sm px-2" title="Tags and details" aria-haspopup="dialog" onClick={() => openDialog("tags")}>
+          <button className="action-quiet min-w-control-sm px-2" title="Details" aria-haspopup="dialog" onClick={() => { setTagProblem(""); setDetailsOpen(true); }}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><path d="M7 7h.01" />
             </svg>
           </button>
-          {note.suspended && (
-            <button className="action-quiet gap-1.5 border border-rule-strong px-2.5 text-ink" title="Suspended: change it in the details" aria-haspopup="dialog" onClick={() => openDialog("suspension")}>
-              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">
-                <path d="M4 2.5v7M8 2.5v7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
-              Suspended
-            </button>
-          )}
-          {glance && (
-            <button className="action-quiet min-w-control-sm gap-1 px-2" title={`In Anki: ${glance.text}`} aria-haspopup="dialog" onClick={() => openDialog("anki")}>
-              {glance.flags.map((f) => <FlagGlyph key={f.number} flag={f} />)}
-              {glance.half && (
-                <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">
-                  <path d="M4 2.5v7M8 2.5v7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                </svg>
-              )}
-            </button>
-          )}
+          <button className="action-quiet min-w-control-sm gap-1.5 px-2" title="In Anki" aria-haspopup="dialog" onClick={() => setAnkiOpen(true)}>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="6" width="14" height="14" rx="2" /><path d="M7 6V4a1 1 0 0 1 1-1h11a2 2 0 0 1 2 2v11a1 1 0 0 1-1 1h-3" />
+            </svg>
+            <span className="sr-only">In Anki</span>
+            <WordBadges anki={ankiRow(note)} suspended={note.suspended} waiting={note.ankiChanges.some((c) => c.waiting)} />
+          </button>
         </div>
         <div className="flex min-w-0 items-center gap-3">
           {wordMessage && <span role="alert" title={wordMessage} className="min-w-0 truncate text-right text-xs text-danger">{wordMessage}</span>}
@@ -267,7 +239,8 @@ export default function WordScreen({ initial, total, q }: { initial: Word; total
         </Clip>
       </div>
 
-      <TagsAndDetailsDialog note={note} open={tagsOpen} focus={dialogFocus} onClose={closeDialog} save={save} saveTags={saveTags} editAnki={editAnki} setSuspended={setSuspended} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
+      <DetailsDialog word={note} open={detailsOpen} onClose={() => setDetailsOpen(false)} save={save} saveTags={saveTags} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
+      <AnkiDialog word={note} open={ankiOpen} onClose={() => setAnkiOpen(false)} edit={editAnki} problems={problems} />
       <FormsDialog note={note} open={formsOpen} onClose={() => setFormsOpen(false)} save={save} onWord={setWord} />
       <ResetDialog note={note} open={resetOpen} busy={leaving} onClose={() => setResetOpen(false)} onReset={reset} />
       <ActionBar note={note} problems={problems} leaving={leaving} onApprove={approve} />

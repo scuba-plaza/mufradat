@@ -1,19 +1,10 @@
-import { effectiveFlag, effectiveLeech, effectiveSuspended, inAnki } from "./anki/state";
-import { changedHere } from "./anki/time";
+import { ankiRow, inAnki } from "./anki/state";
 import { wordForRank, lookup, rankedEntries, wiktionaryEntries } from "./lexicon";
 import { wordStatus } from "./missing";
 import { parseQuery, type Query } from "./query/parse";
 import { runQuery } from "./query/run";
 import type { Store } from "./store";
 import { POS_VALUES, type AnkiRow, type NewWord, type Word, type POS, type WordRow } from "./types";
-
-const ankiRow = (n: Word): AnkiRow | null =>
-  n.anki && (n.anki.inDeck
-    ? {
-        inDeck: true, leech: effectiveLeech(n), marked: n.anki.marked, changed: changedHere(n),
-        cards: n.anki.cards.map((c) => ({ ...c, flag: effectiveFlag(n, c.ord), suspended: effectiveSuspended(n, c.ord) })),
-      }
-    : { inDeck: false, elsewhere: n.anki.elsewhere });
 
 const fromWord = (n: Word): WordRow => ({
   id: n.id,

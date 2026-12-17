@@ -4,22 +4,22 @@ const ROOT = "Arabic MSA Core";
 const rows = '[aria-label="Word list"] > li';
 const tabs = 'nav[aria-label="Status"]';
 const bar = '[role="toolbar"]';
-const tagsButton = '[title="Tags and details"]';
-const pill = '[title^="Suspended"]';
+const ankiButton = '[title="In Anki"]';
+const badge = `${ankiButton} [data-badge="suspended"]`;
 const dialog = "dialog[open]";
 
-/** The Suspended switch in the details of the open dialog. */
+/** The Suspended switch in the In Anki dialog that is open. */
 const suspension = () => cy.contains(`${dialog} label`, "Suspended").find("input");
 
 /** Opens the card of a word, once the page is ready to take input. */
 function openWord(rank: number) {
   cy.visit(`/open?rank=${rank}`);
-  cy.hydrated(tagsButton);
+  cy.hydrated(ankiButton);
 }
 
-/** Turns the Suspended switch in the details of the card on screen on or off, and closes the dialog. */
+/** Turns the Suspended switch in the In Anki dialog of the card on screen on or off, and closes the dialog. */
 function setSuspended(on: boolean) {
-  cy.get(tagsButton).click();
+  cy.get(ankiButton).click();
   if (on) suspension().check();
   else suspension().uncheck();
   suspension().should(on ? "be.checked" : "not.be.checked");
@@ -42,7 +42,7 @@ describe("suspending a word", () => {
     cy.get('[aria-label="Arabic headword"]').invoke("val").then((value) => {
       const headword = String(value);
       setSuspended(true);
-      cy.get(pill).should("be.visible");
+      cy.get(badge).should("be.visible");
       cy.visit("/?q=rank%3A30");
       cy.get(rows).should("have.length", 1).first().should("contain", headword).and("contain", "suspended");
       cy.visit("/?q=status%3Asuspended");
@@ -50,11 +50,11 @@ describe("suspending a word", () => {
     });
   });
 
-  it("says plainly on the card that the word is suspended, without opening the details, and the bar below says nothing long", () => {
+  it("says on the card that the word is suspended, without opening anything, and the bar below says nothing long", () => {
     openWord(35);
-    cy.get(pill).should("not.exist");
+    cy.get(badge).should("not.exist");
     setSuspended(true);
-    cy.get(pill).should("be.visible").and("contain", "Suspended");
+    cy.get(badge).should("exist").and("have.attr", "title", "Suspended");
     cy.get(bar).should("not.contain", "skip");
     cy.get(bar).contains("a", "Next").should("be.visible");
     cy.get(bar).contains("button", "Unsuspend").should("not.exist");
@@ -63,12 +63,11 @@ describe("suspending a word", () => {
     cy.colorScheme("dark");
     cy.axe();
     cy.colorScheme("light");
-    cy.get(pill).click();
+    cy.get(ankiButton).click();
     cy.get(dialog).should("be.visible");
-    cy.focused().should("have.attr", "type", "checkbox").and("be.checked");
-    suspension().uncheck();
+    suspension().should("be.checked").uncheck();
     cy.get(dialog).contains("button", "Done").click();
-    cy.get(pill).should("not.exist");
+    cy.get(badge).should("not.exist");
     cy.get(bar).contains("button", "Approve").should("be.visible");
   });
 
@@ -78,21 +77,21 @@ describe("suspending a word", () => {
       const id = card.split("/").pop()!;
       cy.request("POST", `/api/words/${id}/approve`, {});
       cy.visit(card);
-      cy.hydrated(tagsButton);
-      cy.get(tagsButton).click();
+      cy.hydrated(ankiButton);
+      cy.get(ankiButton).click();
       suspension().check();
-      cy.get(dialog).contains("h2", "Tags and details of").should("be.visible");
+      cy.get(dialog).contains("h2", " in Anki").should("be.visible");
       cy.get(dialog).should("not.contain", "Suspend this word?");
       suspension().should("be.checked");
       cy.get(dialog).contains("button", "Done").click();
-      cy.get(pill).should("be.visible");
+      cy.get(badge).should("be.visible");
       cy.get(bar).contains("a", "Next").should("be.visible");
       cy.get(bar).contains("button", "Approve").should("not.exist");
       cy.task("ankiChanges").then((file) => {
         expect((file as Changes).changes.filter((c) => c.guid === id).map((c) => [c.ord, c.field, c.value])).to.deep.equal([[0, "suspended", 1], [1, "suspended", 1]]);
       });
       setSuspended(false);
-      cy.get(pill).should("not.exist");
+      cy.get(badge).should("not.exist");
       cy.get(bar).contains("a", "Next").should("be.visible");
       cy.get(bar).contains("button", "Approve").should("not.exist");
       cy.task("ankiChanges").then((file) => {
@@ -105,7 +104,7 @@ describe("suspending a word", () => {
     openWord(31);
     setSuspended(true);
     setSuspended(false);
-    cy.get(pill).should("not.exist");
+    cy.get(badge).should("not.exist");
     cy.visit("/?q=rank%3A31");
     cy.wordRow(31).should("exist").and("not.contain", "suspended");
     cy.visit("/?q=status%3Asuspended%20rank%3A31");

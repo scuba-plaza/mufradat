@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ankiGlance, cardName, cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, halfSuspended, inAnki, parseAnkiRequest, suspensionOrds, wordSuspended } from "./state";
-import type { AnkiChange, AnkiState } from "../types";
+import { badgesOf, badgeText, takeBackWaiting, cardName, cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, halfSuspended, inAnki, parseAnkiRequest, suspensionOrds, wordSuspended } from "./state";
+import type { AnkiChange, AnkiRow, AnkiState } from "../types";
 
 const inDeck = (over: Partial<Extract<AnkiState, { inDeck: true }>> = {}): AnkiState => ({
   inDeck: true, modified: 0, leech: false, marked: false,
@@ -124,39 +124,46 @@ describe("naming a card of the word", () => {
   });
 });
 
-describe("what the card screen shows of Anki without opening anything", () => {
-  const word = (anki: AnkiState | null, ankiChanges: AnkiChange[] = [], rank = 1) => ({ rank, anki, ankiChanges });
+describe("the badges of a word", () => {
+  const card = (ord: number, flag = 0, suspended = false) => ({ ord, flag, suspended, deck: "D" });
+  const row = (cards: ReturnType<typeof card>[], over: Partial<Extract<AnkiRow, { inDeck: true }>> = {}): AnkiRow =>
+    ({ inDeck: true, leech: false, marked: false, changed: false, cards, ...over });
 
-  it("is nothing for a word Anki shows no flag or half suspension of, also before a sync", () => {
-    expect(ankiGlance(word(null))).toBeNull();
-    expect(ankiGlance(word({ inDeck: false, elsewhere: [] }))).toBeNull();
-    expect(ankiGlance(word(inDeck({ cards: [{ ord: 0, flag: 0, suspended: false, deck: "D" }, { ord: 1, flag: 0, suspended: true, deck: "D" }], leech: true, marked: true }), [edit("suspended", 1, 0)]))).toBeNull();
+  it("is nothing for a word with nothing to show, also before a sync or when Anki has no card of it", () => {
+    expect(badgesOf(null)).toEqual([]);
+    expect(badgesOf({ inDeck: false, elsewhere: [] })).toEqual([]);
+    expect(badgesOf(row([card(0), card(1)], { changed: true }))).toEqual([]);
   });
 
-  it("is each flag the cards have once, in its colour, with the cards it is on named in words", () => {
-    const flags = (cards: [number, number], edits: AnkiChange[] = []) =>
-      ankiGlance(word(inDeck({ cards: [{ ord: 0, flag: cards[0], suspended: false, deck: "D" }, { ord: 1, flag: cards[1], suspended: false, deck: "D" }] }), edits));
-    expect(flags([7, 0])).toMatchObject({ half: false, text: "Purple flag: Hint missing on the Recognition card." });
-    expect(flags([7, 7])?.flags.map((f) => f.colour)).toEqual(["purple"]);
-    expect(flags([7, 7])?.text).toBe("Purple flag: Hint missing on the Recognition and Production cards.");
-    expect(flags([1, 7])?.flags.map((f) => f.colour)).toEqual(["purple", "red"]);
-    expect(flags([1, 7])?.text).toBe("Purple flag: Hint missing on the Production card. Red flag: Audio wrong on the Recognition card.");
+  it("has each flag once, in the order the flags are offered, then suspension, the leech tag, marked, and a change that waits", () => {
+    const badges = badgesOf(row([card(0, 1), card(1, 7)], { leech: true, marked: true }), { suspended: true, waiting: true });
+    expect(badges.map((b) => (b.kind === "flag" ? b.flag.colour : b.kind))).toEqual(["purple", "red", "suspended", "leech", "marked", "waiting"]);
+    expect(badgesOf(row([card(0, 7), card(1, 7)])).length).toBe(1);
   });
 
-  it("goes by what the cards will have once the changes made in Mufradat have reached Anki", () => {
-    const glance = ankiGlance(word(inDeck({ cards: [{ ord: 0, flag: 7, suspended: false, deck: "D" }, { ord: 1, flag: 0, suspended: false, deck: "D" }] }), [edit("flag", 0, 0), edit("flag", 1, 2)]));
-    expect(glance?.flags.map((f) => f.colour)).toEqual(["orange"]);
-    expect(glance?.text).toBe("Orange flag: Arabic wrong on the Production card.");
-    expect(ankiGlance(word(null, [edit("flag", 0, 5)]))?.flags.map((f) => f.colour)).toEqual(["pink"]);
+  it("says suspended when the word is suspended altogether, and partly suspended when only some of its Anki cards are, never both", () => {
+    expect(badgesOf(row([card(0, 0, true), card(1)])).map((b) => b.kind)).toEqual(["partly-suspended"]);
+    expect(badgesOf(row([card(0, 0, true), card(1, 0, true)])).map((b) => b.kind)).toEqual([]);
+    expect(badgesOf(row([card(0, 0, true), card(1, 0, true)]), { suspended: true }).map((b) => b.kind)).toEqual(["suspended"]);
+    expect(badgesOf(row([card(0, 0, true), card(1)]), { suspended: true }).map((b) => b.kind)).toEqual(["suspended"]);
   });
 
-  it("says when only some of the word's Anki cards are suspended, and not when all of them are", () => {
-    const some = ankiGlance(word(inDeck({ cards: [{ ord: 0, flag: 0, suspended: true, deck: "D" }, { ord: 1, flag: 0, suspended: false, deck: "D" }] })));
-    expect(some).toMatchObject({ flags: [], half: true, text: "Only the Recognition card is suspended." });
-    const both = ankiGlance(word(inDeck({ cards: [{ ord: 0, flag: 7, suspended: true, deck: "D" }, { ord: 1, flag: 0, suspended: true, deck: "D" }] })));
-    expect(both).toMatchObject({ half: false, text: "Purple flag: Hint missing on the Recognition card." });
-    expect(ankiGlance(word(inDeck({ cards: [{ ord: 0, flag: 7, suspended: true, deck: "D" }, { ord: 1, flag: 0, suspended: false, deck: "D" }] })))?.text).toBe(
-      "Purple flag: Hint missing on the Recognition card. Only the Recognition card is suspended.",
-    );
+  it("names each badge in words", () => {
+    expect(badgesOf(row([card(0, 7)], { leech: true, marked: true }), { suspended: true, waiting: true }).map(badgeText)).toEqual([
+      "Purple flag: Hint missing", "Suspended", "Leech in Anki", "Marked in Anki", "A change is waiting for Anki",
+    ]);
+    expect(badgesOf(row([card(0, 0, true), card(1)])).map(badgeText)).toEqual(["Only some Anki cards are suspended"]);
+  });
+});
+
+describe("taking back what waits for Anki", () => {
+  it("is one request per waiting flag, one for the leech tag and one for the suspension of the word, and none for what Anki has taken", () => {
+    const changes = [edit("flag", 0, 3), edit("flag", 1, 0, false), edit("suspended", 0, 1), edit("suspended", 1, 1), edit("leech", -1, 1)];
+    expect(takeBackWaiting({ ankiChanges: changes })).toEqual([
+      { field: "flag", ord: 0, value: null },
+      { field: "leech", value: null },
+      { field: "suspended", value: null },
+    ]);
+    expect(takeBackWaiting({ ankiChanges: [edit("flag", 0, 3, false)] })).toEqual([]);
   });
 });
