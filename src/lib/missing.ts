@@ -1,10 +1,10 @@
 import type { Word, WordStatus } from "./types";
 import { splitExample } from "./validate";
 
-export function wordStatus(n: Word): Exclude<WordStatus, "todo"> {
+export function wordStatus(n: Word): Exclude<WordStatus, "not-started"> {
   if (n.suspended) return "suspended";
   if (n.status === "approved") return "approved";
-  return missingParts(n).length === 0 ? "ready" : "progress";
+  return missingParts(n).length === 0 ? "ready" : "in-progress";
 }
 
 /** What a card still lacks, in words for the person making it; empty once it has all of it. */

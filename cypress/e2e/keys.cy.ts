@@ -120,14 +120,14 @@ describe("the keys of a card opened from a list", () => {
   });
 
   it("goes on to the next word from a word that was just started in the list of the words not started", () => {
-    openFrom("status:todo rank:195-199", 197);
+    openFrom("status:not-started rank:195-199", 197);
     cy.contains("Word 197 of 5000");
     cy.get("body").type("{ctrl}{rightarrow}");
     cy.contains("Word 198 of 5000");
   });
 
   it("goes back to the previous word from a word that was just started in the list of the words not started", () => {
-    openFrom("status:todo rank:175-179", 177);
+    openFrom("status:not-started rank:175-179", 177);
     cy.contains("Word 177 of 5000");
     cy.get("body").type("{ctrl}{leftarrow}");
     cy.contains("Word 176 of 5000");

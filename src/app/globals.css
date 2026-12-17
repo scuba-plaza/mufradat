@@ -332,7 +332,7 @@
   .status[data-status="ready"] {
     color: rgb(var(--ok-ink));
   }
-  .status[data-status="progress"] {
+  .status[data-status="in-progress"] {
     color: rgb(var(--wip-ink));
   }
   @media (min-width: 640px) {
@@ -344,7 +344,7 @@
     .status[data-status="ready"] {
       background: rgb(var(--ok-bg));
     }
-    .status[data-status="progress"] {
+    .status[data-status="in-progress"] {
       background: rgb(var(--wip-bg));
     }
     .status svg {

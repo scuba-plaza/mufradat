@@ -1,4 +1,4 @@
-import { POS_VALUES, type WordRow } from "../types";
+import { POS_VALUES, WORD_STATUSES, type WordRow } from "../types";
 import { FLAGS, flagOf } from "../anki/flags";
 import { fold } from "./fuzzy";
 import type { Matcher } from "@mufradat/regex";
@@ -23,7 +23,7 @@ export type SortKey = keyof typeof SORT_KEYS;
 export const listed = (words: readonly string[]) =>
   words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words[words.length - 1]}`;
 
-const STATUSES = ["todo", "progress", "ready", "approved", "suspended"] as const;
+const STATUSES = WORD_STATUSES.map((s) => s.value);
 const GENDERS = ["m", "f", "m+f"] as const;
 const VERB_FORMS = [
   "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "Iq", "IIq", "IIIq", "IVq",
@@ -88,26 +88,22 @@ const tag: Field = {
 /** The flags on the word's cards in Anki; none before a sync or when the word is not in Anki. */
 const flagsOf = (row: WordRow) => (row.anki?.inDeck ? row.anki.cards.flatMap((c) => flagOf(c.flag) ?? []) : []);
 
-const flag = choice([...FLAGS.map((f) => f.colour), "any", "none"], (row) => {
+/** A flag is found by its colour or by what it stands for, so flag:red and flag:audio are the same; any and none count every flag. */
+const flag = choice([...FLAGS.map((f) => f.colour), ...FLAGS.flatMap((f) => f.fix ?? []), "any", "none"], (row) => {
   if (!row.anki?.inDeck) return [];
   const flags = flagsOf(row);
-  return [...flags.map((f) => f.colour), flags.length > 0 ? "any" : "none"];
+  return [...flags.flatMap((f) => (f.fix ? [f.colour, f.fix] : [f.colour])), flags.length > 0 ? "any" : "none"];
 });
 
-const fix = choice([...FLAGS.flatMap((f) => f.fix ?? []), "any"], (row) => {
-  const kinds = flagsOf(row).flatMap((f) => f.fix ?? []);
-  return kinds.length > 0 ? [...kinds, "any"] : [];
-});
-
-const anki = choice(["leech", "marked", "missing", "changed", "pending"], (row) => {
-  const pending = row.pending ? ["pending"] : [];
-  if (!row.anki) return pending;
-  if (!row.anki.inDeck) return row.id === null || row.anki.elsewhere.length > 0 ? pending : ["missing", ...pending];
+const anki = choice(["leech", "marked", "missing", "edited", "waiting"], (row) => {
+  const waiting = row.pending ? ["waiting"] : [];
+  if (!row.anki) return waiting;
+  if (!row.anki.inDeck) return row.id === null || row.anki.elsewhere.length > 0 ? waiting : ["missing", ...waiting];
   return [
     ...(row.anki.leech ? ["leech"] : []),
     ...(row.anki.marked ? ["marked"] : []),
-    ...(row.anki.changed ? ["changed"] : []),
-    ...pending,
+    ...(row.anki.changed ? ["edited"] : []),
+    ...waiting,
   ];
 });
 
@@ -121,6 +117,5 @@ export const FIELDS: Record<string, Field> = {
   edited,
   tag,
   flag,
-  fix,
   anki,
 };

@@ -8,19 +8,16 @@ import { firstParam, listPath, paginate, requestedPage } from "@/lib/paging";
 import type { SortKey } from "@/lib/query/fields";
 import { nextSort, withSort } from "@/lib/query/parse";
 import { context } from "@/lib/server";
-import type { WordStatus } from "@/lib/types";
+import { WORD_STATUSES, type WordStatus } from "@/lib/types";
 import { approvedIds, approvedInAnki, continueFrom, rowHref, view, wordRows } from "@/lib/words";
 
 const PAGE_SIZE = 30;
 
+const NEWEST_FIRST = ["in-progress", "ready"];
 const TABS = [
   { label: "All", query: "", status: null },
-  { label: "Not started", query: "status:todo", status: "todo" },
-  { label: "In progress", query: "status:progress sort:-edited", status: "progress" },
-  { label: "Ready", query: "status:ready sort:-edited", status: "ready" },
-  { label: "Approved", query: "status:approved", status: "approved" },
-  { label: "Suspended", query: "status:suspended", status: "suspended" },
-] as const;
+  ...WORD_STATUSES.map((s) => ({ label: s.label, query: `status:${s.value}${NEWEST_FIRST.includes(s.value) ? " sort:-edited" : ""}`, status: s.value })),
+];
 
 const COLUMNS: { key: SortKey; label: string; name: string; className: string }[] = [
   { key: "rank", label: "#", name: "Rank (#)", className: "justify-self-end" },
@@ -54,7 +51,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
         ) : (
           <p className="text-lg">Every word is approved.</p>
         )}
-        <p className="mt-8 text-sm text-quiet">{count("approved")} approved · {count("progress")} in progress · {count("ready")} ready</p>
+        <p className="mt-8 text-sm text-quiet">{count("approved")} approved · {count("in-progress")} in progress · {count("ready")} ready</p>
         <div role="progressbar" aria-label="Approved among the most frequent words" aria-valuemin={0} aria-valuemax={listed} aria-valuenow={approvedListed} className="mx-auto mt-2 h-1 w-48 overflow-hidden rounded-full bg-rule-strong/30">
           <div className="h-full rounded-full bg-progress" style={{ width: `${(approvedListed / listed) * 100}%` }} />
         </div>
@@ -106,7 +103,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
                       <span className="truncate">{w.english}</span>
                       <WordBadges anki={w.anki} />
                     </span>
-                    <span className="justify-self-end">{w.status !== "todo" && <StatusMark status={w.status} />}</span>
+                    <span className="justify-self-end">{w.status !== "not-started" && <StatusMark status={w.status} />}</span>
                   </a>
                 </li>
               ))}

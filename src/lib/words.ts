@@ -25,7 +25,7 @@ const fromWord = (n: Word): WordRow => ({
 const notStarted = (row: Pick<WordRow, "rank" | "headword" | "english" | "pos" | "gender" | "root" | "verbForm">): WordRow => ({
   ...row,
   id: null,
-  status: "todo",
+  status: "not-started",
   edited: null,
   tags: [],
   anki: null,
@@ -62,8 +62,8 @@ export const wordRows = (store: Store): WordRow[] => listRows(store.allWords(), 
 
 /** Cards being worked on come first, then words not started, then approved cards, and last the suspended ones. */
 function group(r: WordRow): number {
-  if (r.status === "progress" || r.status === "ready") return 0;
-  if (r.status === "todo") return 1;
+  if (r.status === "in-progress" || r.status === "ready") return 0;
+  if (r.status === "not-started") return 1;
   if (r.status === "approved") return 2;
   return 3;
 }

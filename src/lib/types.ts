@@ -10,7 +10,15 @@ export const POS_LABELS: Record<POS, string> = {
 };
 
 type Approval = "draft" | "approved";
-export type WordStatus = "todo" | "progress" | "ready" | "approved" | "suspended";
+/** Where a word stands, in the order a word goes through them: the search takes the value, a tab and a badge show the label. */
+export const WORD_STATUSES = [
+  { value: "not-started", label: "Not started" },
+  { value: "in-progress", label: "In progress" },
+  { value: "ready", label: "Ready" },
+  { value: "approved", label: "Approved" },
+  { value: "suspended", label: "Suspended" },
+] as const;
+export type WordStatus = (typeof WORD_STATUSES)[number]["value"];
 
 /** "word", "example", or a form id. */
 export type Slot = string;

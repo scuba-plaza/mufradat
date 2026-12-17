@@ -134,7 +134,7 @@ describe("the status of a word in the list", () => {
     cy.location("pathname").then((card) => cy.request("POST", `/api${card}/approve`, {}));
     cy.visit(typed("rank:4101-4103"));
     cy.get(rows).should("have.length", 3);
-    for (const [rank, status, label] of [[4101, "progress", "in progress"], [4102, "ready", "ready"], [4103, "approved", "approved"]] as const) {
+    for (const [rank, status, label] of [[4101, "in-progress", "in progress"], [4102, "ready", "ready"], [4103, "approved", "approved"]] as const) {
       cy.wordRow(rank).find(".status").should("have.attr", "data-status", status);
       cy.wordRow(rank).find(".status").should("contain", label);
     }
@@ -184,7 +184,7 @@ describe("the search bar", () => {
       const count = Number(label.match(/\d+/)![0]);
       expect(count).to.be.at.least(1);
       cy.get(tabs).contains("a", "In progress").click();
-      cy.location("search").should("eq", "?q=status%3Aprogress+sort%3A-edited");
+      cy.location("search").should("eq", "?q=status%3Ain-progress+sort%3A-edited");
       cy.get(tabs).contains("a", "In progress").should("have.attr", "aria-current", "page");
       cy.contains(new RegExp(`^${count} words?$`));
       cy.get(rows).first().should("contain", "in progress");
@@ -193,7 +193,7 @@ describe("the search bar", () => {
     cy.location("search").should("eq", "");
     cy.get(tabs).contains("a", /^All/).should("have.attr", "aria-current", "page");
     cy.get(tabs).contains("a", "Not started").click();
-    cy.location("search").should("eq", "?q=status%3Atodo");
+    cy.location("search").should("eq", "?q=status%3Anot-started");
     cy.get(rows).first().should("not.contain", "in progress").and("not.contain", "approved");
   });
 

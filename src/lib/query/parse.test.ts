@@ -37,22 +37,21 @@ describe("reading what was typed in the bar", () => {
 describe("what the bar says about a term it cannot use", () => {
   it("names a field that does not exist and lists the ones that do", () => {
     expect(failure("colour:red")).toBe(
-      'Unknown field "colour". Fields: status, pos, rank, root, gender, verbform, edited, tag, flag, fix, anki, sort.',
+      'Unknown field "colour". Fields: status, pos, rank, root, gender, verbform, edited, tag, flag, anki, sort.',
     );
   });
 
   it("names the field and what it allows for a value it does not know", () => {
-    expect(failure("status:done")).toBe('status: expects todo, progress, ready, approved or suspended, not "done".');
+    expect(failure("status:done")).toBe('status: expects not-started, in-progress, ready, approved or suspended, not "done".');
     expect(failure("pos:animal")).toBe(
       'pos: expects noun, verb, adj, adv, prep, conj, particle, pron, num, intj, phrase or det, not "animal".',
     );
-    expect(failure("missing:colour")).toBe('Unknown field "missing". Fields: status, pos, rank, root, gender, verbform, edited, tag, flag, fix, anki, sort.');
-    expect(failure("has:colour")).toBe('Unknown field "has". Fields: status, pos, rank, root, gender, verbform, edited, tag, flag, fix, anki, sort.');
-    expect(failure("example:both")).toBe('Unknown field "example". Fields: status, pos, rank, root, gender, verbform, edited, tag, flag, fix, anki, sort.');
+    expect(failure("missing:colour")).toBe('Unknown field "missing". Fields: status, pos, rank, root, gender, verbform, edited, tag, flag, anki, sort.');
+    expect(failure("has:colour")).toBe('Unknown field "has". Fields: status, pos, rank, root, gender, verbform, edited, tag, flag, anki, sort.');
+    expect(failure("example:both")).toBe('Unknown field "example". Fields: status, pos, rank, root, gender, verbform, edited, tag, flag, anki, sort.');
     expect(failure("gender:x")).toBe('gender: expects m, f or m+f, not "x".');
-    expect(failure("flag:mauve")).toBe('flag: expects purple, red, orange, blue, green, pink, turquoise, any or none, not "mauve".');
-    expect(failure("fix:turquoise")).toBe('fix: expects hint, audio, arabic, english, example, forms or any, not "turquoise".');
-    expect(failure("anki:flagged")).toBe('anki: expects leech, marked, missing, changed or pending, not "flagged".');
+    expect(failure("flag:mauve")).toBe('flag: expects purple, red, orange, blue, green, pink, turquoise, hint, audio, arabic, english, example, forms, any or none, not "mauve".');
+    expect(failure("anki:flagged")).toBe('anki: expects leech, marked, missing, edited or waiting, not "flagged".');
     expect(failure("verbform:XIV")).toBe(
       'verbform: expects I, II, III, IV, V, VI, VII, VIII, IX, X, XI, XII, XIII, Iq, IIq, IIIq or IVq, not "XIV".',
     );
@@ -89,7 +88,7 @@ describe("what the bar says about a term it cannot use", () => {
   it("reads field names and sort keys in any case, and values with a space in quotes", () => {
     expect(failure("POS:noun")).toBeNull();
     expect(failure("Sort:-RANK")).toBeNull();
-    expect(failure('status:"in progress"')).toBe('status: expects todo, progress, ready, approved or suspended, not "in progress".');
+    expect(failure('status:"in progress"')).toBe('status: expects not-started, in-progress, ready, approved or suspended, not "in progress".');
     expect(failure('root:"ك ت ب"')).toBeNull();
   });
 
@@ -114,7 +113,7 @@ describe("what the bar says about a term it cannot use", () => {
   });
 
   it("reports the first term it cannot use", () => {
-    expect(failure("status:done pos:animal")).toBe('status: expects todo, progress, ready, approved or suspended, not "done".');
+    expect(failure("status:done pos:animal")).toBe('status: expects not-started, in-progress, ready, approved or suspended, not "done".');
   });
 });
 

@@ -25,7 +25,7 @@ describe("a card through the API", () => {
     const res = await remove(id);
     expect(res.status).toBe(204);
     expect(store.getWord(id)).toBeNull();
-    expect(wordRows(store)[9]).toMatchObject({ rank: 10, id: null, status: "todo" });
+    expect(wordRows(store)[9]).toMatchObject({ rank: 10, id: null, status: "not-started" });
     expect(listSnapshots(store.root).filter((s) => s.reason !== "daily")).toEqual([]);
   });
 

@@ -13,7 +13,7 @@ function finish(s: Store, id: string) {
 }
 
 const blank: WordRow = {
-  id: null, rank: null, headword: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], anki: null, pending: false,
+  id: null, rank: null, headword: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "not-started", edited: null, tags: [], anki: null, pending: false,
 };
 
 const row = (rank: number | null, status: WordRow["status"], edited: string | null, headword = String(rank)): WordRow => ({
@@ -45,7 +45,7 @@ describe("the list of words", () => {
     const approved = openWord(s, { rank: 3 })!;
     finish(s, approved);
     expect(s.approve(approved).ok).toBe(true);
-    expect(wordRows(s).slice(0, 4).map((w) => w.status)).toEqual(["progress", "ready", "approved", "todo"]);
+    expect(wordRows(s).slice(0, 4).map((w) => w.status)).toEqual(["in-progress", "ready", "approved", "not-started"]);
   });
 
   it("takes a card that lost its approval back to ready or progress", () => {
@@ -56,7 +56,7 @@ describe("the list of words", () => {
     s.updateWord(id, { hintEn: "a hint" });
     expect(wordRows(s)[0].status).toBe("ready");
     s.updateWord(id, { example: "" });
-    expect(wordRows(s)[0].status).toBe("progress");
+    expect(wordRows(s)[0].status).toBe("in-progress");
   });
 
   it("lists the cards you made yourself after the frequency words, without a rank", () => {
@@ -64,7 +64,7 @@ describe("the list of words", () => {
     const id = openWord(s, { headword: "عَلَى", pos: "verb" })!;
     const rows = wordRows(s);
     expect(rows).toHaveLength(5001);
-    expect(rows[5000]).toMatchObject({ id, rank: null, headword: "عَلَى", status: "progress" });
+    expect(rows[5000]).toMatchObject({ id, rank: null, headword: "عَلَى", status: "in-progress" });
   });
 });
 
@@ -101,7 +101,7 @@ describe("what a row says about a word", () => {
     const id = openWord(s, { rank: 6 })!;
     s.setAudio(id, "word", mp3);
     expect(wordRows(s)[5]).toEqual({
-      ...blank, id, rank: 6, headword: "كَانَ", english: "to be", pos: "verb", verbForm: "I", status: "progress", edited: s.getWord(id)!.editedAt,
+      ...blank, id, rank: 6, headword: "كَانَ", english: "to be", pos: "verb", verbForm: "I", status: "in-progress", edited: s.getWord(id)!.editedAt,
     });
   });
 });
@@ -110,19 +110,19 @@ describe("the order of the list when nothing is asked for", () => {
   it("puts cards being worked on first, latest edit on top, then words not started by rank, then approved ones by rank", () => {
     const rows = [
       row(1, "approved", "2026-01-01T00:00:00Z"),
-      row(2, "todo", null),
-      row(3, "progress", "2026-01-02T00:00:00Z"),
+      row(2, "not-started", null),
+      row(3, "in-progress", "2026-01-02T00:00:00Z"),
       row(4, "ready", "2026-01-03T00:00:00Z"),
       row(null, "approved", "2026-01-06T00:00:00Z", "added approved"),
-      row(5, "todo", null),
+      row(5, "not-started", null),
       row(6, "approved", "2026-01-05T00:00:00Z"),
-      row(null, "progress", "2026-01-04T00:00:00Z", "added"),
+      row(null, "in-progress", "2026-01-04T00:00:00Z", "added"),
     ];
     expect(defaultOrder(rows).map((r) => r.headword)).toEqual(["added", "4", "3", "2", "5", "1", "6", "added approved"]);
   });
 
   it("leaves the rows it was given as they were", () => {
-    const rows = [row(2, "todo", null), row(1, "progress", "2026-01-01T00:00:00Z")];
+    const rows = [row(2, "not-started", null), row(1, "in-progress", "2026-01-01T00:00:00Z")];
     defaultOrder(rows);
     expect(rows.map((r) => r.headword)).toEqual(["2", "1"]);
   });
@@ -130,12 +130,12 @@ describe("the order of the list when nothing is asked for", () => {
 
 describe("what Continue opens", () => {
   it("is the card being worked on that was edited last", () => {
-    const rows = [row(1, "progress", "2026-01-01T00:00:00Z"), row(2, "ready", "2026-01-03T00:00:00Z"), row(3, "progress", "2026-01-02T00:00:00Z"), row(4, "todo", null)];
+    const rows = [row(1, "in-progress", "2026-01-01T00:00:00Z"), row(2, "ready", "2026-01-03T00:00:00Z"), row(3, "in-progress", "2026-01-02T00:00:00Z"), row(4, "not-started", null)];
     expect(continueFrom(rows)).toBe(rows[1]);
   });
 
   it("is the most frequent word not started when nothing is being worked on", () => {
-    const rows = [row(1, "approved", "2026-01-09T00:00:00Z"), row(3, "todo", null), row(2, "todo", null)];
+    const rows = [row(1, "approved", "2026-01-09T00:00:00Z"), row(3, "not-started", null), row(2, "not-started", null)];
     expect(continueFrom(rows)).toBe(rows[2]);
   });
 
@@ -222,8 +222,8 @@ describe("the words a query asks for", () => {
     const { rows, error } = view(s, "", now);
     expect(error).toBeNull();
     expect(rows).toHaveLength(5000);
-    expect(rows[0]).toMatchObject({ rank: 3, status: "progress" });
-    expect(rows[1]).toMatchObject({ rank: 1, status: "todo" });
+    expect(rows[0]).toMatchObject({ rank: 3, status: "in-progress" });
+    expect(rows[1]).toMatchObject({ rank: 1, status: "not-started" });
   });
 
   it("filters the frequency words and the cards alike", () => {
@@ -231,8 +231,8 @@ describe("the words a query asks for", () => {
     finish(s, openWord(s, { rank: 1 })!);
     openWord(s, { rank: 2 });
     expect(lemmas("status:ready", s)).toEqual(["فِي"]);
-    expect(view(s, "status:progress", now).rows.map((r) => r.rank)).toEqual([2]);
-    expect(view(s, "status:todo rank:1-4", now).rows.map((r) => r.rank)).toEqual([3, 4]);
+    expect(view(s, "status:in-progress", now).rows.map((r) => r.rank)).toEqual([2]);
+    expect(view(s, "status:not-started rank:1-4", now).rows.map((r) => r.rank)).toEqual([3, 4]);
     expect(view(s, "pos:prep rank:1-9", now).rows.map((r) => r.rank)).toEqual([1, 2, 3, 9]);
   });
 
@@ -241,7 +241,7 @@ describe("the words a query asks for", () => {
     openWord(s, { rank: 9 });
     expect(view(s, "", now).rows[0]).toMatchObject({ rank: 9 });
     expect(view(s, "pos:prep rank:1-11", now).rows.map((r) => r.rank)).toEqual([1, 2, 3, 9]);
-    expect(view(s, "status:progress", now).rows.map((r) => r.rank)).toEqual([9]);
+    expect(view(s, "status:in-progress", now).rows.map((r) => r.rank)).toEqual([9]);
   });
 
   it("reports the problem with the query and shows no rows", () => {
@@ -267,7 +267,7 @@ describe("the words a query asks for", () => {
     ]);
   });
 
-  it.each(["status:todo pos:verb", "root:re:.*", "tag:re:.*"])("does not look in Wiktionary for %s, which has no text", (query) => {
+  it.each(["status:not-started pos:verb", "root:re:.*", "tag:re:.*"])("does not look in Wiktionary for %s, which has no text", (query) => {
     expect(view(openStore(":memory:"), query, now).rows.every((r) => r.rank !== null)).toBe(true);
   });
 
@@ -276,7 +276,7 @@ describe("the words a query asks for", () => {
     const id = openWord(s, { headword: "عَلَى", pos: "verb" })!;
     const found = view(s, "على", now).rows.filter((r) => r.headword === "عَلَى");
     expect(found).toHaveLength(2);
-    expect(found.find((r) => r.rank === null)).toMatchObject({ id, pos: "verb", status: "progress" });
+    expect(found.find((r) => r.rank === null)).toMatchObject({ id, pos: "verb", status: "in-progress" });
   });
 
   it("finds every entry whose letters match, each as its own row", () => {
@@ -288,7 +288,7 @@ describe("the words a query asks for", () => {
     expect(view(s, "على status:approved", now).rows).toEqual([]);
     const verbs = view(s, "على verbform:I rank:none", now).rows;
     expect(verbs.map((r) => r.english)).toContain("to climb");
-    expect(verbs.every((r) => r.verbForm === "I" && r.rank === null && r.status === "todo")).toBe(true);
+    expect(verbs.every((r) => r.verbForm === "I" && r.rank === null && r.status === "not-started")).toBe(true);
   });
 });
 
@@ -304,7 +304,7 @@ describe("a suspended word", () => {
     expect(listed.at(-1)).toMatchObject({ id, status: "suspended" });
     expect(listed.filter((r) => r.status === "suspended").length).toBe(1);
     expect(view(s, "\u0641\u0650\u064a", now).rows[0]).toMatchObject({ id, status: "suspended" });
-    expect(view(s, "status:progress,ready,approved", now).rows).toEqual([]);
+    expect(view(s, "status:in-progress,ready,approved", now).rows).toEqual([]);
     expect(view(s, "status:suspended", now).rows.map((r) => r.id)).toEqual([id]);
     expect(view(s, "-status:suspended rank:1", now).rows).toEqual([]);
   });
@@ -350,7 +350,7 @@ describe("a suspended word", () => {
     const id = openWord(s, { rank: 1 })!;
     s.suspend(id);
     s.unsuspend(id);
-    expect(view(s, "", now).rows[0]).toMatchObject({ id, status: "progress" });
+    expect(view(s, "", now).rows[0]).toMatchObject({ id, status: "in-progress" });
     expect(view(s, "status:suspended", now).rows).toEqual([]);
   });
 });
@@ -377,7 +377,7 @@ describe("finding words by tag", () => {
 
   it("finds the cards without a tag with -tag:", () => {
     const s = tagged();
-    expect(ranks(s, "-tag:lesson_1,lesson_2,lesson_10,grammar status:progress")).toEqual([4]);
+    expect(ranks(s, "-tag:lesson_1,lesson_2,lesson_10,grammar status:in-progress")).toEqual([4]);
   });
 
   it("takes every character as typed, * and . included", () => {
@@ -485,7 +485,7 @@ describe("the word an arrow leads to", () => {
     vi.setSystemTime(new Date("2026-11-01T10:02:00Z"));
     const done = openWord(s, { rank: 3 })!;
     finish(s, done);
-    const query = "status:progress sort:-edited";
+    const query = "status:in-progress sort:-edited";
     expect(neighbour(s, done, query, "next", now)).toMatchObject({ id: second });
     expect(neighbour(s, done, query, "previous", now)).toBeNull();
   });
@@ -499,8 +499,8 @@ describe("the word an arrow leads to", () => {
   it("resumes at the place of a word that has just been opened from a list of the words not started", () => {
     const s = openStore(":memory:");
     const id = openWord(s, { rank: 5 })!;
-    expect(neighbour(s, id, "status:todo", "next", now)).toMatchObject({ rank: 6 });
-    expect(neighbour(s, id, "status:todo", "previous", now)).toMatchObject({ rank: 4 });
+    expect(neighbour(s, id, "status:not-started", "next", now)).toMatchObject({ rank: 6 });
+    expect(neighbour(s, id, "status:not-started", "previous", now)).toMatchObject({ rank: 4 });
   });
 
   it("keeps a Wiktionary entry in its place in the list once it was opened, so that its neighbours stay its neighbours", () => {
@@ -531,11 +531,11 @@ describe("the list after a sync with Anki", () => {
     s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(flagged, { flag: 7, modified: same }), seen(older, { modified: same - 60, leech: true })], outside: [] });
     expect(found(s, "flag:purple")).toEqual([flagged]);
     expect(found(s, "anki:leech")).toEqual([older]);
-    expect(found(s, "anki:changed")).toEqual([older]);
+    expect(found(s, "anki:edited")).toEqual([older]);
     expect(found(s, "anki:missing")).toEqual([absent]);
     vi.setSystemTime(new Date("2026-11-11T10:00:00Z"));
     s.setTags(flagged, ["lesson_1"]);
-    expect(found(s, "anki:changed")).toEqual([flagged, older]);
+    expect(found(s, "anki:edited")).toEqual([flagged, older]);
   });
 
   it("shows nothing of Anki before a sync, on a card or on a word without one", () => {
@@ -558,20 +558,20 @@ describe("the list once the words have been changed in Mufradat for Anki", () =>
       cards: [seen(a, 0, { flag: 7 }), seen(a, 1), seen(b, 0, { suspended: true }), seen(b, 1, { suspended: true }), seen(c, 0, { leech: true }), seen(c, 1, { leech: true })],
       outside: [],
     });
-    expect([found(s, "flag:purple"), found(s, "status:suspended"), found(s, "anki:leech"), found(s, "anki:pending")]).toEqual([[a], [b], [c], []]);
+    expect([found(s, "flag:purple"), found(s, "status:suspended"), found(s, "anki:leech"), found(s, "anki:waiting")]).toEqual([[a], [b], [c], []]);
     s.requestAnkiChange(a, 0, "flag", 2);
     s.requestAnkiChange(a, 1, "flag", 1);
     s.requestAnkiChange(b, 0, "suspended", 0);
     s.requestAnkiChange(c, -1, "leech", 0);
     expect(found(s, "flag:purple")).toEqual([]);
-    expect(found(s, "fix:arabic")).toEqual([a]);
-    expect(found(s, "fix:audio")).toEqual([a]);
+    expect(found(s, "flag:arabic")).toEqual([a]);
+    expect(found(s, "flag:audio")).toEqual([a]);
     expect(found(s, "status:suspended")).toEqual([]);
     expect(found(s, "anki:leech")).toEqual([]);
-    expect(found(s, "anki:pending")).toEqual([a, b, c]);
+    expect(found(s, "anki:waiting")).toEqual([a, b, c]);
     s.markAnkiApplied(s.pendingAnkiChanges().map((p) => p.id));
-    expect(found(s, "anki:pending")).toEqual([]);
-    expect(found(s, "fix:arabic")).toEqual([a]);
+    expect(found(s, "anki:waiting")).toEqual([]);
+    expect(found(s, "flag:arabic")).toEqual([a]);
     expect(found(s, "anki:leech")).toEqual([]);
   });
 
@@ -579,9 +579,9 @@ describe("the list once the words have been changed in Mufradat for Anki", () =>
     const s = openStore(":memory:");
     const a = s.createWord({ headword: "1", english: "x", pos: "noun", rank: 1 }).id;
     s.requestAnkiChange(a, 0, "flag", 7);
-    expect([found(s, "anki:pending"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], []]);
+    expect([found(s, "anki:waiting"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], []]);
     s.replaceAnkiSync("Arabic MSA Core", { cards: [], outside: [] });
-    expect([found(s, "anki:pending"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], [a]]);
+    expect([found(s, "anki:waiting"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], [a]]);
   });
 });
 

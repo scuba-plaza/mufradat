@@ -90,12 +90,12 @@ describe("Anki", () => {
     cy.axe();
     cy.colorScheme("light");
 
-    for (const [query, rank] of [["fix:hint", ranks.flagged], ["flag:red", ranks.flagged], ["anki:leech", ranks.flagged], ["anki:changed", ranks.flagged], [`anki:missing rank:${ranks.absent}`, ranks.absent]] as const) {
+    for (const [query, rank] of [["flag:hint", ranks.flagged], ["flag:red", ranks.flagged], ["anki:leech", ranks.flagged], ["anki:edited", ranks.flagged], [`anki:missing rank:${ranks.absent}`, ranks.absent]] as const) {
       cy.visit(`/?q=${encodeURIComponent(query)}`);
       cy.get('[aria-label="Word list"] > li').should("have.length", 1);
       cy.wordRow(rank).should("exist");
     }
-    cy.visit(`/?q=${encodeURIComponent("fix:audio -anki:leech")}`);
+    cy.visit(`/?q=${encodeURIComponent("flag:audio -anki:leech")}`);
     cy.get('[aria-label="Word list"] > li').should("have.length", 0);
 
     cy.visit(`/words/${ids[ranks.flagged]}`);
@@ -180,7 +180,7 @@ describe("Anki", () => {
     cy.get('select[aria-label="Recognition flag"]').should("have.value", "3");
     cy.get('select[aria-label="Production flag"]').should("have.value", "0");
     cy.get(panel).should("contain", "3 changes are waiting for Anki.");
-    for (const [query, count] of [["flag:green", 1], ["flag:purple", 0], ["flag:red", 0], ["anki:pending", 1], ["anki:leech", 0]] as const) {
+    for (const [query, count] of [["flag:green", 1], ["flag:purple", 0], ["flag:red", 0], ["anki:waiting", 1], ["anki:leech", 0]] as const) {
       cy.visit(`/?q=${encodeURIComponent(query)}`);
       cy.get('[aria-label="Word list"] > li').should("have.length", count);
     }

@@ -7,15 +7,15 @@ const now = new Date(2026, 10, 6, 12, 0, 0);
 const at = (day: number, hour = 12) => new Date(2026, 10, day, hour, 0, 0).toISOString();
 
 const row = (over: Partial<WordRow>): WordRow => ({
-  id: null, rank: null, headword: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], anki: null, pending: false, ...over,
+  id: null, rank: null, headword: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "not-started", edited: null, tags: [], anki: null, pending: false, ...over,
 });
 
 const rows: WordRow[] = [
   row({ rank: 1, headword: "كِتَاب", english: "book", gender: "m", root: "ك ت ب", status: "approved", edited: at(1), id: "a" }),
-  row({ rank: 2, headword: "كَتَبَ", english: "to write", pos: "verb", verbForm: "I", root: "ك ت ب", status: "progress", edited: at(5), id: "b" }),
+  row({ rank: 2, headword: "كَتَبَ", english: "to write", pos: "verb", verbForm: "I", root: "ك ت ب", status: "in-progress", edited: at(5), id: "b" }),
   row({ rank: 3, headword: "مَدْرَسَة", english: "school", gender: "f", root: "د ر س", status: "ready", edited: at(6, 9), id: "c" }),
   row({ rank: 4, headword: "أَنَّ", english: "that", pos: "conj" }),
-  row({ rank: null, headword: "إِنَّ", english: "indeed", pos: "particle", status: "progress", edited: at(6, 10), id: "d" }),
+  row({ rank: null, headword: "إِنَّ", english: "indeed", pos: "particle", status: "in-progress", edited: at(6, 10), id: "d" }),
   row({ rank: 2500, headword: "مَكْتَبَة", english: "library, bookshop", gender: "f", root: "ك ت ب" }),
 ];
 
@@ -64,18 +64,18 @@ describe("finding words by text", () => {
 describe("filtering by field", () => {
   it("keeps the words in any of the values of a field", () => {
     expect(find("status:approved")).toEqual(["book"]);
-    expect(find("status:progress,ready")).toEqual(["to write", "school", "indeed"]);
+    expect(find("status:in-progress,ready")).toEqual(["to write", "school", "indeed"]);
     expect(find("pos:verb,conj")).toEqual(["to write", "that"]);
     expect(find("pos:particle")).toEqual(["indeed"]);
   });
 
   it("needs every field to match", () => {
-    expect(find("pos:noun status:todo")).toEqual(["library, bookshop"]);
+    expect(find("pos:noun status:not-started")).toEqual(["library, bookshop"]);
   });
 
   it("takes words out with a minus", () => {
-    expect(find("-status:todo")).toEqual(["book", "to write", "school", "indeed"]);
-    expect(find("pos:noun -status:todo -status:approved")).toEqual(["school"]);
+    expect(find("-status:not-started")).toEqual(["book", "to write", "school", "indeed"]);
+    expect(find("pos:noun -status:not-started -status:approved")).toEqual(["school"]);
   });
 
   it("reads rank as a number, a range, none, or a list of them", () => {
@@ -103,7 +103,7 @@ describe("filtering by field", () => {
     const suspended = row({ rank: 7, headword: "\u0645\u064e\u0648\u0642\u0648\u0641", english: "suspended", status: "suspended", edited: at(2), id: "s" });
     const ask = (text: string) => findIn([...rows, suspended], text);
     expect(ask("status:suspended")).toEqual(["suspended"]);
-    expect(ask("status:progress,ready,approved")).toEqual(["book", "to write", "school", "indeed"]);
+    expect(ask("status:in-progress,ready,approved")).toEqual(["book", "to write", "school", "indeed"]);
     expect(ask("-status:suspended")).toEqual(["book", "to write", "school", "that", "indeed", "library, bookshop"]);
   });
 });
@@ -261,35 +261,36 @@ describe("finding words by what Anki shows of their cards", () => {
     expect(ask("flag:blue")).toEqual(["two flags"]);
     expect(ask("flag:any")).toEqual(["purple", "red and suspended", "pink and leech", "turquoise", "two flags"]);
     expect(ask("flag:none")).toEqual(["marked"]);
-    expect(ask("-flag:any status:todo")).toEqual(["marked", "not in anki", "in another deck", "no card"]);
+    expect(ask("-flag:any status:not-started")).toEqual(["marked", "not in anki", "in another deck", "no card"]);
   });
 
   it("finds a kind of error by its name, and leaves the free flag out of any", () => {
-    expect(ask("fix:hint")).toEqual(["purple"]);
-    expect(ask("fix:audio,forms")).toEqual(["red and suspended", "pink and leech"]);
-    expect(ask("fix:arabic")).toEqual(["two flags"]);
-    expect(ask("fix:english")).toEqual(["two flags"]);
-    expect(ask("fix:any")).toEqual(["purple", "red and suspended", "pink and leech", "two flags"]);
+    expect(ask("flag:hint")).toEqual(["purple"]);
+    expect(ask("flag:audio,forms")).toEqual(["red and suspended", "pink and leech"]);
+    expect(ask("flag:arabic")).toEqual(["two flags"]);
+    expect(ask("flag:english")).toEqual(["two flags"]);
+    expect(ask("flag:red")).toEqual(ask("flag:audio"));
+    expect(ask("flag:any -flag:turquoise")).toEqual(["purple", "red and suspended", "pink and leech", "two flags"]);
   });
 
   it("finds leech, marked, changed in Mufradat and missing from Anki", () => {
     expect(ask("anki:leech")).toEqual(["pink and leech"]);
     expect(ask("anki:marked")).toEqual(["marked"]);
-    expect(ask("anki:changed")).toEqual(["two flags"]);
+    expect(ask("anki:edited")).toEqual(["two flags"]);
     expect(ask("anki:missing")).toEqual(["not in anki"]);
-    expect(ask("fix:any anki:changed")).toEqual(["two flags"]);
+    expect(ask("flag:any anki:edited")).toEqual(["two flags"]);
     expect(ask("flag:any -anki:leech")).toEqual(["purple", "red and suspended", "turquoise", "two flags"]);
   });
 
   it("finds the words with a change waiting for Anki, synced or not", () => {
     const waiting = [...synced, row({ english: "waiting, never synced", id: "w", anki: null, pending: true }), row({ english: "waiting in anki", id: "x", anki: inDeck([card(0)]), pending: true })];
-    expect(findIn(waiting, "anki:pending")).toEqual(["waiting, never synced", "waiting in anki"]);
-    expect(findIn(waiting, "-anki:pending").length).toBe(waiting.length - 2);
+    expect(findIn(waiting, "anki:waiting")).toEqual(["waiting, never synced", "waiting in anki"]);
+    expect(findIn(waiting, "-anki:waiting").length).toBe(waiting.length - 2);
   });
 
   it("finds nothing by any of these before a sync, and never calls a word without a card missing", () => {
     const before = [word("never synced", null), row({ english: "no card", anki: null })];
-    for (const text of ["flag:any", "flag:none", "fix:any", "anki:leech", "anki:marked", "anki:changed", "anki:missing"]) {
+    for (const text of ["flag:any", "flag:none", "flag:audio", "anki:leech", "anki:marked", "anki:edited", "anki:missing"]) {
       expect(findIn(before, text)).toEqual([]);
     }
   });
