@@ -2,12 +2,12 @@ import Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { cardOrds, inAnki } from "./anki-state";
-import { exportMod } from "./anki-time";
-import { audioFileName, slotLabel, type ClipPlace } from "./audio";
-import { plainExample, splitExample } from "./validate";
-import { POS_LABELS, type Word } from "./types";
-import { zipStored } from "./zip";
+import { cardOrds, inAnki } from "./state";
+import { exportMod } from "./time";
+import { audioFileName, slotLabel, type ClipPlace } from "../audio";
+import { plainExample, splitExample } from "../validate";
+import { POS_LABELS, type Word } from "../types";
+import { zipStored } from "../zip";
 
 const MODEL_NAME = "Arabic MSA Word";
 const FONT_FILE = "ScheherazadeNew-Regular.ttf";

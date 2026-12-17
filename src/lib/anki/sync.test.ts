@@ -2,12 +2,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { exportMod } from "./anki-time";
-import { syncAnki } from "./anki-sync";
-import { openStore, type Store } from "./store";
-import { ankiCollection, type FixtureNote } from "./testing/anki-collection";
-import { mp3 } from "./testing/workspace";
-import { openWord } from "./words";
+import { exportMod } from "./time";
+import { syncAnki } from "./sync";
+import { openStore, type Store } from "../store";
+import { ankiCollection, type FixtureNote } from "../testing/anki-collection";
+import { mp3 } from "../testing/workspace";
+import { openWord } from "../words";
 
 const ROOT = "Arabic MSA Core";
 let dir = "";

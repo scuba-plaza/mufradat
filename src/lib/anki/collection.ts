@@ -2,8 +2,8 @@ import Database from "better-sqlite3";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { Refused } from "./errors";
-import { ankiDeck, deckKey } from "./subdeck";
+import { Refused } from "../errors";
+import { ankiDeck, deckKey } from "./deck";
 
 /** One card of the tree, joined with its note. */
 export interface TreeCard {

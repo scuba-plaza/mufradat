@@ -1,4 +1,4 @@
-import { FLAGS, flagTitle, type AnkiEdit, type AnkiEditField, type Flag, type Word } from "./types";
+import { FLAGS, flagTitle, type AnkiEdit, type AnkiEditField, type Flag, type Word } from "../types";
 
 /** The commonest words have a production card as well as a recognition card. */
 export const PRODUCTION_TOP = 1000;

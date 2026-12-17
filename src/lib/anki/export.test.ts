@@ -1,11 +1,11 @@
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildApkg, deckIdFor } from "./anki";
-import { audioKey, audioPath } from "./audio";
-import { openStore, type Store } from "./store";
-import { unzip } from "./testing/deck";
-import type { Word } from "./types";
+import { buildApkg, deckIdFor } from "./export";
+import { audioKey, audioPath } from "../audio";
+import { openStore, type Store } from "../store";
+import { unzip } from "../testing/deck";
+import type { Word } from "../types";
 
 const FIELDS = [
   "Arabic", "English", "Hint", "HintArabic", "Forms", "Example", "ExampleEnglish", "WordAudio", "FormsAudio",

@@ -1,7 +1,7 @@
 "use client";
 import type { Ref } from "react";
-import { cardName, cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, LEECH_ORD, type AnkiEditRequest } from "@/lib/anki-state";
-import { changedHere } from "@/lib/anki-time";
+import { cardName, cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, LEECH_ORD, type AnkiEditRequest } from "@/lib/anki/state";
+import { changedHere } from "@/lib/anki/time";
 import { FLAGS, flagTitle, type AnkiEdit, type Word } from "@/lib/types";
 import { ankiStatus } from "./anki-sentences";
 

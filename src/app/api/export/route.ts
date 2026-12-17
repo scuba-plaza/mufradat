@@ -1,8 +1,8 @@
 import fs from "node:fs";
-import { buildApkg } from "@/lib/anki";
+import { buildApkg } from "@/lib/anki/export";
 import { audioPath, MissingClipError, type ClipPlace } from "@/lib/audio";
 import { context, fail, handle } from "@/lib/server";
-import { parseSubdeck, subdeckSlug } from "@/lib/subdeck";
+import { parseSubdeck, subdeckSlug } from "@/lib/anki/deck";
 import { approvedIds, view } from "@/lib/words";
 
 export const dynamic = "force-dynamic";

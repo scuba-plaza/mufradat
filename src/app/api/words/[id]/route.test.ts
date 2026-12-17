@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHANGES_FILE, writeChanges } from "@/lib/anki-changes";
+import { CHANGES_FILE, writeChanges } from "@/lib/anki/changes";
 import { context } from "@/lib/server";
 import { listSnapshots } from "@/lib/snapshots";
 import { openWord, wordRows } from "@/lib/words";

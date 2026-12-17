@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ankiGlance, type AnkiEditRequest } from "@/lib/anki-state";
+import { ankiGlance, type AnkiEditRequest } from "@/lib/anki/state";
 import { listPath } from "@/lib/paging";
 import type { Word } from "@/lib/types";
 import { plainExample } from "@/lib/validate";

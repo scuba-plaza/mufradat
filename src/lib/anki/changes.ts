@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Store } from "./store";
+import type { Store } from "../store";
 
 /** Mufradat writes this file and only this one: the edits the add-on in Anki has yet to apply. */
 export const CHANGES_FILE = "anki-changes.json";

@@ -1,5 +1,5 @@
-import type { SyncSummary } from "@/lib/anki-sync";
-import { ankiDeck, deckKey } from "@/lib/subdeck";
+import type { SyncSummary } from "@/lib/anki/sync";
+import { ankiDeck, deckKey } from "@/lib/anki/deck";
 import { flagOf, type Word } from "@/lib/types";
 import { plural, when } from "./format";
 

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { SyncSummary } from "@/lib/anki-sync";
+import type { SyncSummary } from "@/lib/anki/sync";
 import { api } from "./api";
 import { syncSentences } from "./anki-sentences";
 import { when } from "./format";

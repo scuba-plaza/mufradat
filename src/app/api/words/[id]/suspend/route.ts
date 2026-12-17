@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { writeChanges } from "@/lib/anki-changes";
+import { writeChanges } from "@/lib/anki/changes";
 import { context, handle } from "@/lib/server";
 import type { IdContext } from "../../../route-helpers";
 

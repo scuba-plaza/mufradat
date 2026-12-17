@@ -1,5 +1,5 @@
-import { effectiveFlag, effectiveLeech, effectiveSuspended, inAnki } from "./anki-state";
-import { changedHere } from "./anki-time";
+import { effectiveFlag, effectiveLeech, effectiveSuspended, inAnki } from "./anki/state";
+import { changedHere } from "./anki/time";
 import { wordForRank, lookup, rankedEntries, wiktionaryEntries } from "./lexicon";
 import { wordStatus } from "./missing";
 import { parseQuery, type Query } from "./query/parse";

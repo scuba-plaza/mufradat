@@ -2,8 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { APPLIED_FILE, CHANGES_FILE, ingestAcks, readApplied, writeChanges } from "./anki-changes";
-import { openStore } from "./store";
+import { APPLIED_FILE, CHANGES_FILE, ingestAcks, readApplied, writeChanges } from "./changes";
+import { openStore } from "../store";
 
 let dir = "";
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "mufradat-changes-")); });

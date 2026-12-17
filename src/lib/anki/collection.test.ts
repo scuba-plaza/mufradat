@@ -3,8 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readTree, withCollection } from "./anki-collection";
-import { ankiCollection, type FixtureNote } from "./testing/anki-collection";
+import { readTree, withCollection } from "./collection";
+import { ankiCollection, type FixtureNote } from "../testing/anki-collection";
 
 let dir = "";
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "mufradat-anki-")); });

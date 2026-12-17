@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SyncSummary } from "@/lib/anki-sync";
+import type { SyncSummary } from "@/lib/anki/sync";
 import { ankiStatus, exportSentences, subdeckHint, syncSentences } from "./anki-sentences";
 
 const summary = (over: Partial<SyncSummary> = {}): SyncSummary => ({

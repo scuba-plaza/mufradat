@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { APPLIED_FILE, ingestAcks, writeChanges } from "./anki-changes";
+import { APPLIED_FILE, ingestAcks, writeChanges } from "./anki/changes";
 import { loadConfig, type Config } from "./config";
 import { NotFound, Refused } from "./errors";
 import { createSnapshot, dailyDue, listSnapshots, localDay } from "./snapshots";

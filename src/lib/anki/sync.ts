@@ -1,9 +1,9 @@
-import { halfSuspended } from "./anki-state";
-import { changedHere } from "./anki-time";
-import { readTree, withCollection } from "./anki-collection";
-import type { Config } from "./config";
-import type { Store } from "./store";
-import { FLAGS } from "./types";
+import { halfSuspended } from "./state";
+import { changedHere } from "./time";
+import { readTree, withCollection } from "./collection";
+import type { Config } from "../config";
+import type { Store } from "../store";
+import { FLAGS } from "../types";
 
 export interface SyncSummary {
   root: string;

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { readConfigValues, SETTINGS, type SettingDef, type SettingGroup, type SettingKind } from "./config";
-import { deckPath } from "./subdeck";
+import { deckPath } from "./anki/deck";
 
 export interface SettingView {
   key: string;

@@ -1,6 +1,6 @@
 "use client";
 import { useRef } from "react";
-import type { AnkiEditRequest } from "@/lib/anki-state";
+import type { AnkiEditRequest } from "@/lib/anki/state";
 import type { Word } from "@/lib/types";
 import AnkiSection from "./AnkiSection";
 import Details from "./Details";

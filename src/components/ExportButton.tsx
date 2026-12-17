@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { parseSubdeck } from "@/lib/subdeck";
+import { parseSubdeck } from "@/lib/anki/deck";
 import { api, refusal } from "./api";
 import { exportSentences, subdeckHint } from "./anki-sentences";
 import { plural } from "./format";

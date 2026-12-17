@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { context, handle } from "@/lib/server";
-import { subdecksOf } from "@/lib/subdeck";
+import { subdecksOf } from "@/lib/anki/deck";
 
 export const dynamic = "force-dynamic";
 

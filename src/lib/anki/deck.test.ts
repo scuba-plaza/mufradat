@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deckPath, parseSubdeck, subdeckSlug, subdecksOf } from "./subdeck";
+import { deckPath, parseSubdeck, subdeckSlug, subdecksOf } from "./deck";
 
 const ROOT = "Arabic MSA Core";
 const parse = (raw: string, root = ROOT) => parseSubdeck(raw, root);

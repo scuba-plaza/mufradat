@@ -6,8 +6,8 @@ import path from "node:path";
 import { audioFiles, audioKey, audioPath, mp3Problem, slotLabel, slotText, type AudioFile } from "./audio";
 import { NotFound, Refused } from "./errors";
 import { approvalProblems } from "./validate";
-import type { Tree } from "./anki-collection";
-import { suspensionOrds, wordSuspended } from "./anki-state";
+import type { Tree } from "./anki/collection";
+import { suspensionOrds, wordSuspended } from "./anki/state";
 import type { AnkiEdit, AnkiEditField, AnkiState, Clip, Form, Word, WordEdit, NewWord, POS, Slot, WorkspaceCheck } from "./types";
 
 export const SCHEMA_VERSION = 8;

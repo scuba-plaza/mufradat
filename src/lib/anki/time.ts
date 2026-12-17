@@ -1,4 +1,4 @@
-import type { Word } from "./types";
+import type { Word } from "../types";
 
 /** The note's modification time in seconds. Anki's re-import compares it, so a tag change has to move it as well as an edit. */
 export function exportMod(n: Pick<Word, "editedAt" | "tagsEditedAt">): number {

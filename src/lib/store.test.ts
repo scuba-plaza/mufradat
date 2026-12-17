@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { audioKey, audioPath } from "./audio";
 import { missingParts } from "./missing";
 import { openStore, SCHEMA_VERSION, type Store } from "./store";
-import type { TreeCard } from "./anki-collection";
+import type { TreeCard } from "./anki/collection";
 
 const mp3 = Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]);
 const kitab = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ankiGlance, cardName, cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, halfSuspended, inAnki, parseAnkiEdit, suspensionOrds, wordSuspended } from "./anki-state";
-import type { AnkiEdit, AnkiState } from "./types";
+import { ankiGlance, cardName, cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, halfSuspended, inAnki, parseAnkiEdit, suspensionOrds, wordSuspended } from "./state";
+import type { AnkiEdit, AnkiState } from "../types";
 
 const inDeck = (over: Partial<Extract<AnkiState, { inDeck: true }>> = {}): AnkiState => ({
   inDeck: true, modified: 0, leech: false, marked: false,
