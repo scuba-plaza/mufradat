@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { SettingGroup, SettingView } from "@/lib/settings";
+import type { SettingGroup } from "@/lib/config";
+import type { SettingView } from "@/lib/settings";
 import { api, put } from "./api";
 import Modal from "./Modal";
 import Spinner from "./Spinner";
@@ -11,18 +12,6 @@ const GROUPS: { id: SettingGroup; title: string }[] = [
   { id: "audio", title: "Audio, from Google Cloud Text-to-Speech" },
   { id: "examples", title: "Example sentences, from Mistral" },
 ];
-
-const HELP: Record<string, string> = {
-  deck_name: "The one Anki deck: an export puts cards in it or in a subdeck of it, and Sync with Anki reads it and its subdecks.",
-  deck_description: "What Anki shows for the deck. An export writes it into the package, and importing the package sets it on the deck, replacing the one there.",
-  anki_collection: "Anki's collection file. Sync with Anki reads a copy of it and never writes to it.",
-  model_id: "Anki's id for the note type. A note Anki already has keeps the note type it was exported with: use the id it was first exported with.",
-  workspace: "The folder with the cards, the audio and the backups. Mufradat opens the folder you name, with the cards that are in it, or none.",
-  google_credentials_file: "A service account file, or application default credentials.",
-  audio_rate: "From 0.25 to 4.",
-  mistral_agent_id: "The Mistral agent that writes the examples.",
-  mistral_agent_version: "The version of that agent.",
-};
 
 const inputMode = (kind: SettingView["kind"]) => (kind === "integer" ? "numeric" : kind === "number" ? "decimal" : undefined);
 
@@ -74,7 +63,7 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
             <h3 id={`settings-group-${group.id}`} className="text-sm font-medium text-quiet">{group.title}</h3>
             <div className="mt-3 grid gap-4">
               {(settings ?? []).filter((s) => s.group === group.id).map((s) => {
-                const note = s.env ? `Set by the environment variable ${s.env}, which wins over the file.` : HELP[s.key];
+                const note = s.env ? `Set by the environment variable ${s.env}, which wins over the file.` : s.help;
                 const helpId = `settings-help-${s.key}`;
                 return (
                   <div key={s.key} className="grid gap-1">

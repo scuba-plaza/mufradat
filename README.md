@@ -149,6 +149,7 @@ On a word, while no field has focus and no dialog is open: Ctrl+← and Ctrl+→
       # deck_description = "The most common Modern Standard Arabic words in frequency order, with fully vowelled examples."  # what Anki shows for that deck
       # anki_collection = "~/.local/share/Anki2/User 1/collection.anki2"  # read by Sync with Anki, never written
       # model_id = 1700000000002
+      # workspace = "~/.local/share/mufradat"  # the folder of the database, the clips and the backups
 
   `MISTRAL_API_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`, `MUFRADAT_ANKI_COLLECTION` and `MUFRADAT_WORKSPACE` override the file.
   Settings, in the menu, shows every one of these keys and changes the file: it keeps the comments and the keys it does not know, keeps the file readable only by you, takes a key out when its field is emptied so that its default applies, never shows the Mistral API key again once it is set, and shows a value that an environment variable decides without letting you change it. A change is in use from the next request, also a change of the workspace folder, which opens the folder named, with the cards that are in it, or none. The deck description is written into the package of an export, and importing the package sets it on the deck in Anki, replacing the one there.

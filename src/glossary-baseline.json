@@ -8,8 +8,6 @@
  "card that is not an Anki card | src/components/ExportButton.tsx | Export approved cards",
  "card that is not an Anki card | src/components/FormsDialog.tsx | Each form appears on the card with its own audio. Changes save when you leave a field.",
  "card that is not an Anki card | src/components/ResetDialog.tsx | The card is deleted with its example, forms, tags and audio clips.",
- "card that is not an Anki card | src/components/Settings.tsx | The folder with the cards, the audio and the backups. Mufradat opens the folder you name, with the cards that are in it, or none.",
- "card that is not an Anki card | src/components/Settings.tsx | The one Anki deck: an export puts cards in it or in a subdeck of it, and Sync with Anki reads it and its subdecks.",
  "card that is not an Anki card | src/components/UnusedAudio.tsx | Cards keep every clip they use.",
  "card that is not an Anki card | src/components/anki-sentences.ts | . Anki keeps a card it already has where it is, and an empty deck may appear.",
  "card that is not an Anki card | src/components/anki-sentences.ts | An import never moves a card Anki has. To move cards into a subdeck, select them in Anki's browser and use Change Deck.",
@@ -31,8 +29,6 @@
  "card that is not an Anki card | src/lib/types.ts | a similar card exists and the hint (disambiguation note) is missing",
  "entry | src/app/open/route.ts | Wiktionary has no such entry.",
  "entry | src/app/page.tsx | entry",
- "note that is not an Anki note | src/components/Settings.tsx | Anki's id for the note type. A note Anki already has keeps the note type it was exported with: use the id it was first exported with.",
  "note that is not an Anki note | src/lib/types.ts | a similar card exists and the hint (disambiguation note) is missing",
- "the deck that is not an Anki deck | src/components/ExportButton.tsx | Preparing the deck…",
- "the deck that is not an Anki deck | src/components/Settings.tsx | What Anki shows for the deck. An export writes it into the package, and importing the package sets it on the deck, replacing the one there."
+ "the deck that is not an Anki deck | src/components/ExportButton.tsx | Preparing the deck…"
 ]

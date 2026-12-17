@@ -1,39 +1,6 @@
 import path from "node:path";
-import { defaults, readConfigValues, type Config } from "./config";
+import { readConfigValues, SETTINGS, type SettingDef, type SettingGroup, type SettingKind } from "./config";
 import { deckPath } from "./subdeck";
-
-export type SettingKind = "text" | "path" | "secret" | "integer" | "number";
-export type SettingGroup = "anki" | "workspace" | "audio" | "examples";
-
-interface SettingDef {
-  /** The key in config.toml. */
-  key: string;
-  field: keyof Config;
-  group: SettingGroup;
-  /** What the setting is called inside a sentence: The deck name … */
-  noun: string;
-  kind: SettingKind;
-  /** The environment variable that wins over the file. */
-  env?: string;
-  /** What a text may hold at most. */
-  max?: number;
-  min?: number;
-  top?: number;
-}
-
-const SETTINGS: readonly SettingDef[] = [
-  { key: "deck_name", field: "deckName", group: "anki", noun: "Anki deck name", kind: "text", max: 200 },
-  { key: "deck_description", field: "deckDescription", group: "anki", noun: "Anki deck description", kind: "text", max: 1000 },
-  { key: "anki_collection", field: "ankiCollection", group: "anki", noun: "Anki collection file", kind: "path", env: "MUFRADAT_ANKI_COLLECTION" },
-  { key: "model_id", field: "modelId", group: "anki", noun: "note type id", kind: "integer", min: 1 },
-  { key: "workspace", field: "workspace", group: "workspace", noun: "workspace folder", kind: "path", env: "MUFRADAT_WORKSPACE" },
-  { key: "google_credentials_file", field: "googleCredentials", group: "audio", noun: "Google credentials file", kind: "path", env: "GOOGLE_APPLICATION_CREDENTIALS" },
-  { key: "tts_voice", field: "ttsVoice", group: "audio", noun: "voice", kind: "text", max: 100 },
-  { key: "audio_rate", field: "audioRate", group: "audio", noun: "speaking rate", kind: "number", min: 0.25, top: 4 },
-  { key: "mistral_api_key", field: "mistralApiKey", group: "examples", noun: "Mistral API key", kind: "secret", env: "MISTRAL_API_KEY" },
-  { key: "mistral_agent_id", field: "mistralAgentId", group: "examples", noun: "Mistral agent id", kind: "text", max: 100 },
-  { key: "mistral_agent_version", field: "mistralAgentVersion", group: "examples", noun: "Mistral agent version", kind: "integer", min: 0 },
-];
 
 export interface SettingView {
   key: string;
@@ -44,6 +11,7 @@ export interface SettingView {
   value: string;
   /** What applies when nothing says otherwise, as text. */
   fallback: string;
+  help: string;
   /** For a secret: whether one is set, in the file or in the environment. */
   set: boolean;
   /** The environment variable that decides the setting, when it is set. */
@@ -55,7 +23,6 @@ const capital = (noun: string) => `${noun[0].toUpperCase()}${noun.slice(1)}`;
 /** Every setting of the config file as the web page shows it. */
 export function readSettings(environment: NodeJS.ProcessEnv = process.env): SettingView[] {
   const file = readConfigValues();
-  const fallback = defaults();
   return SETTINGS.map((s) => {
     const env = s.env && environment[s.env] ? s.env : null;
     const inFile = file[s.key];
@@ -66,7 +33,8 @@ export function readSettings(environment: NodeJS.ProcessEnv = process.env): Sett
       label: capital(s.noun),
       kind: s.kind,
       value: secret ? "" : env ? (environment[s.env!] as string) : inFile === undefined ? "" : String(inFile),
-      fallback: String(fallback[s.field] ?? ""),
+      fallback: String(s.fallback() ?? ""),
+      help: s.help ?? "",
       set: secret && (env !== null || (typeof inFile === "string" && inFile !== "")),
       env,
     };

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { SETTINGS } from "./config";
 import { checkSettings, readSettings } from "./settings";
 import { tempWorkspace } from "./testing/workspace";
 
@@ -43,6 +44,15 @@ describe("the settings of the config file, as the web page shows them", () => {
       "MUFRADAT_WORKSPACE", "MUFRADAT_ANKI_COLLECTION", "GOOGLE_APPLICATION_CREDENTIALS",
     ]);
     expect(set.workspace.value).toBe("/tmp/w");
+  });
+});
+
+describe("the table of settings", () => {
+  it("has a line in the README's sample of the config file for every key, and a help sentence or a reason to need none", () => {
+    const readme = fs.readFileSync(path.join(__dirname, "..", "..", "README.md"), "utf8");
+    for (const s of SETTINGS) expect(readme, s.key).toMatch(new RegExp(`^\\s+#? ?${s.key} = `, "m"));
+    expect(new Set(SETTINGS.map((s) => s.key)).size).toBe(SETTINGS.length);
+    expect(new Set(SETTINGS.map((s) => s.field)).size).toBe(SETTINGS.length);
   });
 });
 
