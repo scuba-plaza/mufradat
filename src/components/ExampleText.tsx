@@ -30,7 +30,7 @@ export default function ExampleText(props: { value: string; words: string[]; onS
 
   const unmarked = props.value !== "" && !splitExample(props.value);
   const warning = unmarked && (
-    <p className="mt-1 text-sm text-warn">It is not clear which word to highlight. Click the sentence and select the letters you are teaching.</p>
+    <p className="mt-1 text-sm text-warn">It is not clear which word is the target. Click the sentence and select the letters you are teaching.</p>
   );
 
   if (!editing) {

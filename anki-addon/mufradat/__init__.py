@@ -36,8 +36,8 @@ def _apply(quiet: bool) -> None:
             showInfo("Mufradat changes: " + " ".join(report.problems))
         elif report.applied or not quiet:
             message = f"Mufradat: applied {len(report.applied)} of your changes."
-            if report.waiting:
-                message += f" Waiting for a card that Anki does not have yet: {len(report.waiting)}."
+            if report.blocked:
+                message += f" Changes that need an Anki card that is not there yet: {len(report.blocked)}."
             tooltip(message)
 
     CollectionOp(mw, op).success(done).run_in_background(initiator=_ours)
@@ -50,7 +50,7 @@ def _apply_if_anything_to_do() -> None:
 
 
 def _after_operation(changes, initiator) -> None:
-    # An import, or any edit of a note, is when cards a change was waiting for may have appeared.
+    # An import, or any edit of a note, is when the Anki cards a change needs may have appeared.
     if initiator is not _ours and changes.note:
         _apply_if_anything_to_do()
 

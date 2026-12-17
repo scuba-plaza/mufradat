@@ -28,7 +28,7 @@ class Change:
 @dataclass
 class Report:
     applied: list[str] = field(default_factory=list)
-    waiting: list[str] = field(default_factory=list)
+    blocked: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
 
 
@@ -96,14 +96,14 @@ def has_work(col, changes: Iterable[Change], already_applied: set[str]) -> bool:
 
 
 def apply_changes(col, changes: Iterable[Change], already_applied: set[str]) -> Report:
-    """Applies each change that has not been applied before. One whose note or card is not in the collection yet waits for the next time."""
+    """Applies each change that has not been applied before. One whose Anki note or Anki card is not in the collection yet is blocked until the next time."""
     report = Report()
     for change in changes:
         if change.id in already_applied:
             continue
         target = _target(col, change)
         if target is None:
-            report.waiting.append(change.id)
+            report.blocked.append(change.id)
             continue
         note, card = target
         if card is None:

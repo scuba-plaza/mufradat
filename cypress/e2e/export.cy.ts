@@ -221,7 +221,7 @@ describe("the export icon", () => {
         cy.get('[role="alert"]').should("contain", "A subdeck name cannot have an empty part between ::.");
         cy.contains("button", exportNow).should("be.disabled");
         cy.get("input").clear().type(`${ROOT}::Lec 3`);
-        cy.get('[role="alert"]').should("contain", `Leave “${ROOT}” out of the subdeck name: it is added for you.`);
+        cy.get('[role="alert"]').should("contain", `Leave the Anki deck “${ROOT}” out of the subdeck name: it is added for you.`);
         cy.get("input").clear().type("Lec 3");
       });
       cy.axe(dialog);

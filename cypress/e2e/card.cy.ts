@@ -117,17 +117,17 @@ describe("a word", () => {
     cy.get(`${by("Example")} mark`).should("have.text", "حَقِيب");
   });
 
-  it("says when it is not clear which word of the example to highlight, until you mark it", () => {
+  it("says when it is not clear which word of the example is the target, until you mark it", () => {
     cy.openWord(23);
     cy.get(by("Example")).click();
     cy.get(`textarea${by("Example")}`).type("الْكِتَابُ فِي الْحَقِيبَةِ").blur();
-    cy.contains("It is not clear which word to highlight");
+    cy.contains("It is not clear which word is the target");
     cy.get(bar).should("contain", "the target word marked in the example");
     cy.get(by("Example")).click();
     selectInExample("فِي");
     cy.get(`textarea${by("Example")}`).blur();
     cy.get(`${by("Example")} mark`).should("have.text", "فِي");
-    cy.contains("It is not clear which word to highlight").should("not.exist");
+    cy.contains("It is not clear which word is the target").should("not.exist");
     cy.get(bar).should("not.contain", "the target word marked in the example");
   });
 

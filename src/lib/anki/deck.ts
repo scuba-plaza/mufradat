@@ -30,7 +30,7 @@ export function parseSubdeck(raw: string, root: string): Subdeck {
   if (/\p{Cc}/u.test(sub)) return { error: "A subdeck name cannot hold control characters." };
   if ([...sub].length > MAX_LENGTH) return { error: `A subdeck name is at most ${MAX_LENGTH} characters.` };
   if (deckKey(sub) === deckKey(root) || deckKey(sub).startsWith(`${deckKey(root)}::`)) {
-    return { error: `Leave “${root}” out of the subdeck name: it is added for you.` };
+    return { error: `Leave ${ankiDeck(root)} out of the subdeck name: it is added for you.` };
   }
   return { sub };
 }

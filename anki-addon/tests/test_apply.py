@@ -83,7 +83,7 @@ class FlagsAndSuspension(CollectionTest):
         self.add_note("b")
         report = self.apply([change("1", "a", "flag", 3, ord=1)])
         self.assertEqual([self.flag("a", 0), self.flag("a", 1), self.flag("b", 0), self.flag("b", 1)], [0, 3, 0, 0])
-        self.assertEqual((report.applied, report.waiting), (["1"], []))
+        self.assertEqual((report.applied, report.blocked), (["1"], []))
 
     def test_a_flag_clears_with_zero(self):
         self.add_note("a")
@@ -157,12 +157,12 @@ class LearningIsNeverLost(CollectionTest):
 class Waiting(CollectionTest):
     def test_a_change_for_a_note_or_card_not_in_anki_yet_waits_and_applies_once_it_is(self):
         self.add_note("one-card", cards=1)
-        waiting = [change("1", "later", "flag", 3), change("2", "one-card", "flag", 3, ord=1), change("3", "later", "leech", 1)]
-        report = self.apply(waiting)
-        self.assertEqual((report.applied, sorted(report.waiting)), ([], ["1", "2", "3"]))
+        blocked = [change("1", "later", "flag", 3), change("2", "one-card", "flag", 3, ord=1), change("3", "later", "leech", 1)]
+        report = self.apply(blocked)
+        self.assertEqual((report.applied, sorted(report.blocked)), ([], ["1", "2", "3"]))
         self.add_note("later")
-        report = self.apply(waiting)
-        self.assertEqual((sorted(report.applied), report.waiting), (["1", "3"], ["2"]))
+        report = self.apply(blocked)
+        self.assertEqual((sorted(report.applied), report.blocked), (["1", "3"], ["2"]))
         self.assertEqual(self.flag("later"), 3)
         self.assertIn("leech", self.tags("later"))
 

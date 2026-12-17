@@ -208,7 +208,7 @@ describe("exporting through the API", () => {
       expect(await refused("Lec 3::")).toBe("A subdeck name cannot have an empty part between ::.");
       expect(await refused("Lec\u001f3")).toBe("A subdeck name cannot hold control characters.");
       expect(await refused("a".repeat(201))).toBe("A subdeck name is at most 200 characters.");
-      expect(await refused(`${ROOT}::Lec 3`)).toBe(`Leave “${ROOT}” out of the subdeck name: it is added for you.`);
+      expect(await refused(`${ROOT}::Lec 3`)).toBe(`Leave the Anki deck “${ROOT}” out of the subdeck name: it is added for you.`);
     });
 
     it("reads the subdeck before it looks for cards, so a bad name is named even when nothing is approved", async () => {
