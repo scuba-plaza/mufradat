@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { Clip as ClipInfo, Note } from "@/lib/types";
+import type { Clip as ClipInfo, Word } from "@/lib/types";
 import { player } from "@/lib/player";
 import { api, post } from "./api";
 import Spinner from "./Spinner";
@@ -45,11 +45,11 @@ function capsuleTone(clip: ClipInfo | undefined, message: string): string {
 }
 
 export default function Clip(props: {
-  note: Note;
+  note: Word;
   slot: string;
   name: string;
   text: string;
-  onNote: (n: Note) => void;
+  onWord: (n: Word) => void;
   readOnly?: boolean;
   extra?: { label: string; icon?: keyof typeof ICONS; busy?: boolean; onSelect: () => void };
   problem?: string;
@@ -74,12 +74,12 @@ export default function Clip(props: {
     player.enqueue({ id, url: `/api/audio/${note.id}/${slot}?k=${key}`, onError });
   }
 
-  async function run(work: () => Promise<{ note: Note }>, autoplay = false) {
+  async function run(work: () => Promise<{ note: Word }>, autoplay = false) {
     setBusy(true);
     setProblem("");
     try {
       const done = (await work()).note;
-      props.onNote(done);
+      props.onWord(done);
       const key = done.audio[slot]?.key;
       if (autoplay && key) enqueue(key, () => undefined);
     } catch (e) {

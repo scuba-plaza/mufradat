@@ -1,23 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { approvedIds, approvedInAnki, continueFrom, continueTarget, defaultOrder, cardPath, neighbour, nextCardPath, openCard, rowHref, view, wordRows } from "./words";
+import { approvedIds, approvedInAnki, continueFrom, continueTarget, defaultOrder, wordPath, neighbour, nextWordPath, openWord, rowHref, view, wordRows } from "./words";
 import { openStore, type Store } from "./store";
 import type { WordRow } from "./types";
 
 const mp3 = Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]);
 
 function finish(s: Store, id: string) {
-  const { lemma } = s.getNote(id)!;
-  s.updateNote(id, { example: `هٰذَا [${lemma}] جَيِّدٌ`, exampleEn: "This is good." });
+  const { headword } = s.getWord(id)!;
+  s.updateWord(id, { example: `هٰذَا [${headword}] جَيِّدٌ`, exampleEn: "This is good." });
   s.setAudio(id, "word", mp3);
   s.setAudio(id, "example", mp3);
 }
 
 const blank: WordRow = {
-  id: null, rank: null, lemma: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], anki: null, pending: false,
+  id: null, rank: null, headword: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], anki: null, pending: false,
 };
 
-const row = (rank: number | null, status: WordRow["status"], edited: string | null, lemma = String(rank)): WordRow => ({
-  ...blank, id: edited ? `card-${lemma}` : null, rank, lemma, status, edited,
+const row = (rank: number | null, status: WordRow["status"], edited: string | null, headword = String(rank)): WordRow => ({
+  ...blank, id: edited ? `card-${headword}` : null, rank, headword, status, edited,
 });
 
 afterEach(() => vi.useRealTimers());
@@ -26,23 +26,23 @@ describe("the list of words", () => {
   it("has all 5000 frequency words in rank order, each one still to do without a card", () => {
     const rows = wordRows(openStore(":memory:"));
     expect(rows).toHaveLength(5000);
-    expect(rows[0]).toEqual({ ...blank, rank: 1, lemma: "فِي", english: "in, within", pos: "prep" });
+    expect(rows[0]).toEqual({ ...blank, rank: 1, headword: "فِي", english: "in, within", pos: "prep" });
     expect(rows.map((w) => w.rank)).toEqual(rows.map((_, i) => i + 1));
   });
 
   it("shows what you wrote on a card instead of the Wiktionary text", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { rank: 1 })!;
-    s.updateNote(id, { english: "in (a place)" });
+    const id = openWord(s, { rank: 1 })!;
+    s.updateWord(id, { english: "in (a place)" });
     expect(wordRows(s)[0]).toMatchObject({ id, english: "in (a place)" });
     expect(wordRows(s)[1].english).toBe("having partitive effect: of, some of, parts of, one of");
   });
 
   it("calls a card progress while it lacks something, ready once it lacks nothing, and approved once approved", () => {
     const s = openStore(":memory:");
-    openCard(s, { rank: 1 });
-    finish(s, openCard(s, { rank: 2 })!);
-    const approved = openCard(s, { rank: 3 })!;
+    openWord(s, { rank: 1 });
+    finish(s, openWord(s, { rank: 2 })!);
+    const approved = openWord(s, { rank: 3 })!;
     finish(s, approved);
     expect(s.approve(approved).ok).toBe(true);
     expect(wordRows(s).slice(0, 4).map((w) => w.status)).toEqual(["progress", "ready", "approved", "todo"]);
@@ -50,40 +50,40 @@ describe("the list of words", () => {
 
   it("takes a card that lost its approval back to ready or progress", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { rank: 1 })!;
+    const id = openWord(s, { rank: 1 })!;
     finish(s, id);
     s.approve(id);
-    s.updateNote(id, { hint: "a hint" });
+    s.updateWord(id, { hintEn: "a hint" });
     expect(wordRows(s)[0].status).toBe("ready");
-    s.updateNote(id, { example: "" });
+    s.updateWord(id, { example: "" });
     expect(wordRows(s)[0].status).toBe("progress");
   });
 
   it("lists the cards you made yourself after the frequency words, without a rank", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { lemma: "عَلَى", pos: "verb" })!;
+    const id = openWord(s, { headword: "عَلَى", pos: "verb" })!;
     const rows = wordRows(s);
     expect(rows).toHaveLength(5001);
-    expect(rows[5000]).toMatchObject({ id, rank: null, lemma: "عَلَى", status: "progress" });
+    expect(rows[5000]).toMatchObject({ id, rank: null, headword: "عَلَى", status: "progress" });
   });
 });
 
 describe("a word whose card was deleted", () => {
   it("is not started again, as if its card had never been made", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { rank: 1 })!;
+    const id = openWord(s, { rank: 1 })!;
     finish(s, id);
     expect(wordRows(s)[0].status).toBe("ready");
-    s.deleteNote(id);
-    expect(wordRows(s)[0]).toEqual({ ...blank, rank: 1, lemma: "فِي", english: "in, within", pos: "prep" });
+    s.deleteWord(id);
+    expect(wordRows(s)[0]).toEqual({ ...blank, rank: 1, headword: "فِي", english: "in, within", pos: "prep" });
     expect(continueTarget(s)).toMatchObject({ id: null, rank: 1 });
   });
 
   it("leaves your list when it was added from outside the frequency list", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { lemma: "عَلَى", pos: "verb" })!;
+    const id = openWord(s, { headword: "عَلَى", pos: "verb" })!;
     expect(wordRows(s)).toHaveLength(5001);
-    s.deleteNote(id);
+    s.deleteWord(id);
     expect(wordRows(s)).toHaveLength(5000);
     expect(view(s, "على rank:none", new Date()).rows.some((r) => r.english === "to climb" && r.id === null)).toBe(true);
   });
@@ -92,16 +92,16 @@ describe("a word whose card was deleted", () => {
 describe("what a row says about a word", () => {
   it("tells a frequency word that has no card by the part of speech its card will have, root and verb form, and says it still lacks everything", () => {
     const rows = wordRows(openStore(":memory:"));
-    expect(rows[5]).toEqual({ ...blank, rank: 6, lemma: "كَانَ", english: "to be", pos: "verb", verbForm: "I" });
+    expect(rows[5]).toEqual({ ...blank, rank: 6, headword: "كَانَ", english: "to be", pos: "verb", verbForm: "I" });
     expect(rows[67]).toMatchObject({ pos: "noun", gender: "m", root: "ء ح د" });
   });
 
   it("tells a card by what it has and what it lacks", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { rank: 6 })!;
+    const id = openWord(s, { rank: 6 })!;
     s.setAudio(id, "word", mp3);
     expect(wordRows(s)[5]).toEqual({
-      ...blank, id, rank: 6, lemma: "كَانَ", english: "to be", pos: "verb", verbForm: "I", status: "progress", edited: s.getNote(id)!.updatedAt,
+      ...blank, id, rank: 6, headword: "كَانَ", english: "to be", pos: "verb", verbForm: "I", status: "progress", edited: s.getWord(id)!.editedAt,
     });
   });
 });
@@ -118,13 +118,13 @@ describe("the order of the list when nothing is asked for", () => {
       row(6, "approved", "2026-01-05T00:00:00Z"),
       row(null, "progress", "2026-01-04T00:00:00Z", "added"),
     ];
-    expect(defaultOrder(rows).map((r) => r.lemma)).toEqual(["added", "4", "3", "2", "5", "1", "6", "added approved"]);
+    expect(defaultOrder(rows).map((r) => r.headword)).toEqual(["added", "4", "3", "2", "5", "1", "6", "added approved"]);
   });
 
   it("leaves the rows it was given as they were", () => {
     const rows = [row(2, "todo", null), row(1, "progress", "2026-01-01T00:00:00Z")];
     defaultOrder(rows);
-    expect(rows.map((r) => r.lemma)).toEqual(["2", "1"]);
+    expect(rows.map((r) => r.headword)).toEqual(["2", "1"]);
   });
 });
 
@@ -144,25 +144,25 @@ describe("what Continue opens", () => {
   });
 
   it("starts with the first word in a fresh workspace", () => {
-    expect(continueTarget(openStore(":memory:"))).toMatchObject({ id: null, rank: 1, lemma: "فِي" });
+    expect(continueTarget(openStore(":memory:"))).toMatchObject({ id: null, rank: 1, headword: "فِي" });
   });
 
   it("follows the card you edited last, also one you made yourself", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const s = openStore(":memory:");
     vi.setSystemTime(new Date("2026-11-01T10:00:00Z"));
-    const first = openCard(s, { rank: 1 })!;
+    const first = openWord(s, { rank: 1 })!;
     vi.setSystemTime(new Date("2026-11-01T10:01:00Z"));
-    const added = openCard(s, { lemma: "عَلَى", pos: "verb" })!;
+    const added = openWord(s, { headword: "عَلَى", pos: "verb" })!;
     expect(continueTarget(s)).toMatchObject({ id: added, rank: null });
     vi.setSystemTime(new Date("2026-11-01T10:02:00Z"));
-    s.updateNote(first, { hint: "a hint" });
+    s.updateWord(first, { hintEn: "a hint" });
     expect(continueTarget(s)).toMatchObject({ id: first, rank: 1 });
   });
 
   it("moves on to the next word once the card is approved", () => {
     const s = openStore(":memory:");
-    const first = openCard(s, { rank: 1 })!;
+    const first = openWord(s, { rank: 1 })!;
     finish(s, first);
     expect(s.approve(first).ok).toBe(true);
     expect(continueTarget(s)).toMatchObject({ id: null, rank: 2 });
@@ -170,55 +170,55 @@ describe("what Continue opens", () => {
 
   it("leads to the card, creating the first word's card in a fresh workspace and finding it afterwards", () => {
     const s = openStore(":memory:");
-    const path = nextCardPath(s);
-    expect(path).toBe(`/cards/${s.findNote("فِي", "prep")}`);
-    expect(nextCardPath(s)).toBe(path);
+    const path = nextWordPath(s);
+    expect(path).toBe(`/words/${s.findWord("فِي", "prep")}`);
+    expect(nextWordPath(s)).toBe(path);
   });
 });
 
 describe("opening a word", () => {
   it("creates the card the first time and finds it afterwards", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { rank: 3 })!;
-    expect(s.getNote(id)).toMatchObject({ lemma: "عَلَى", pos: "prep", rank: 3 });
-    expect(openCard(s, { rank: 3 })).toBe(id);
-    expect(s.allNotes()).toHaveLength(1);
+    const id = openWord(s, { rank: 3 })!;
+    expect(s.getWord(id)).toMatchObject({ headword: "عَلَى", pos: "prep", rank: 3 });
+    expect(openWord(s, { rank: 3 })).toBe(id);
+    expect(s.allWords()).toHaveLength(1);
   });
 
   it("opens a Wiktionary entry that is not in the list as an unranked card", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { lemma: "عَلَى", pos: "verb" })!;
-    expect(s.getNote(id)).toMatchObject({ pos: "verb", rank: 0 });
+    const id = openWord(s, { headword: "عَلَى", pos: "verb" })!;
+    expect(s.getWord(id)).toMatchObject({ pos: "verb", rank: 0 });
   });
 
   it("opens the entry that was chosen when other entries share its letters and part of speech", () => {
     const s = openStore(":memory:");
     const chosen = [
-      { lemma: "إِن", pos: "conj" },
-      { lemma: "أَنْ", pos: "conj" },
-      { lemma: "آنَ", pos: "verb" },
+      { headword: "إِن", pos: "conj" },
+      { headword: "أَنْ", pos: "conj" },
+      { headword: "آنَ", pos: "verb" },
     ];
-    const ids = chosen.map((target) => openCard(s, target)!);
-    expect(ids.map((id) => s.getNote(id)!.lemma)).toEqual(chosen.map((target) => target.lemma));
+    const ids = chosen.map((target) => openWord(s, target)!);
+    expect(ids.map((id) => s.getWord(id)!.headword)).toEqual(chosen.map((target) => target.headword));
     expect(new Set(ids).size).toBe(chosen.length);
   });
 
   it("says so when there is no such word", () => {
     const s = openStore(":memory:");
-    expect(openCard(s, { rank: 5001 })).toBeNull();
-    expect(openCard(s, { lemma: "zzz", pos: "noun" })).toBeNull();
-    expect(openCard(s, { lemma: "على", pos: "nonsense" })).toBeNull();
-    expect(s.allNotes()).toHaveLength(0);
+    expect(openWord(s, { rank: 5001 })).toBeNull();
+    expect(openWord(s, { headword: "zzz", pos: "noun" })).toBeNull();
+    expect(openWord(s, { headword: "على", pos: "nonsense" })).toBeNull();
+    expect(s.allWords()).toHaveLength(0);
   });
 });
 
 describe("the words a query asks for", () => {
   const now = new Date("2026-11-06T12:00:00Z");
-  const lemmas = (text: string, s: Store = openStore(":memory:")) => view(s, text, now).rows.map((r) => r.lemma);
+  const lemmas = (text: string, s: Store = openStore(":memory:")) => view(s, text, now).rows.map((r) => r.headword);
 
   it("is every word in the default order for an empty query, and has no error", () => {
     const s = openStore(":memory:");
-    openCard(s, { rank: 3 });
+    openWord(s, { rank: 3 });
     const { rows, error } = view(s, "", now);
     expect(error).toBeNull();
     expect(rows).toHaveLength(5000);
@@ -228,8 +228,8 @@ describe("the words a query asks for", () => {
 
   it("filters the frequency words and the cards alike", () => {
     const s = openStore(":memory:");
-    finish(s, openCard(s, { rank: 1 })!);
-    openCard(s, { rank: 2 });
+    finish(s, openWord(s, { rank: 1 })!);
+    openWord(s, { rank: 2 });
     expect(lemmas("status:ready", s)).toEqual(["فِي"]);
     expect(view(s, "status:progress", now).rows.map((r) => r.rank)).toEqual([2]);
     expect(view(s, "status:todo rank:1-4", now).rows.map((r) => r.rank)).toEqual([3, 4]);
@@ -238,7 +238,7 @@ describe("the words a query asks for", () => {
 
   it("lists the words of a query in the order of the frequency list, whatever you worked on last", () => {
     const s = openStore(":memory:");
-    openCard(s, { rank: 9 });
+    openWord(s, { rank: 9 });
     expect(view(s, "", now).rows[0]).toMatchObject({ rank: 9 });
     expect(view(s, "pos:prep rank:1-11", now).rows.map((r) => r.rank)).toEqual([1, 2, 3, 9]);
     expect(view(s, "status:progress", now).rows.map((r) => r.rank)).toEqual([9]);
@@ -260,10 +260,10 @@ describe("the words a query asks for", () => {
   });
 
   it.each(["على", "re:^على$"])("finds a word in Wiktionary that is not in the list for %s, once", (query) => {
-    const found = view(openStore(":memory:"), query, now).rows.filter((r) => r.lemma === "عَلَى");
+    const found = view(openStore(":memory:"), query, now).rows.filter((r) => r.headword === "عَلَى");
     expect(found).toEqual([
-      { ...blank, rank: 3, lemma: "عَلَى", english: "on, over", pos: "prep" },
-      { ...blank, lemma: "عَلَى", english: "to climb", pos: "verb", verbForm: "I" },
+      { ...blank, rank: 3, headword: "عَلَى", english: "on, over", pos: "prep" },
+      { ...blank, headword: "عَلَى", english: "to climb", pos: "verb", verbForm: "I" },
     ]);
   });
 
@@ -273,8 +273,8 @@ describe("the words a query asks for", () => {
 
   it("shows the card instead of the Wiktionary entry once it was opened", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { lemma: "عَلَى", pos: "verb" })!;
-    const found = view(s, "على", now).rows.filter((r) => r.lemma === "عَلَى");
+    const id = openWord(s, { headword: "عَلَى", pos: "verb" })!;
+    const found = view(s, "على", now).rows.filter((r) => r.headword === "عَلَى");
     expect(found).toHaveLength(2);
     expect(found.find((r) => r.rank === null)).toMatchObject({ id, pos: "verb", status: "progress" });
   });
@@ -297,7 +297,7 @@ describe("a suspended word", () => {
 
   it("stays in the list and in every search, marked suspended and last in the default list, and status:suspended finds it", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { rank: 1 })!;
+    const id = openWord(s, { rank: 1 })!;
     s.suspend(id);
     expect(wordRows(s).find((r) => r.rank === 1)).toMatchObject({ id, status: "suspended" });
     const listed = view(s, "", now).rows;
@@ -311,7 +311,7 @@ describe("a suspended word", () => {
 
   it("is found as suspended, and status:suspended combines with other terms", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { rank: 1 })!;
+    const id = openWord(s, { rank: 1 })!;
     s.suspend(id);
     const found = view(s, "status:suspended", now).rows;
     expect(found[0]).toMatchObject({ id, status: "suspended" });
@@ -321,23 +321,23 @@ describe("a suspended word", () => {
 
   it("is one row for a card you added yourself, and its Wiktionary entry does not return beside it", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { lemma: "\u0639\u064e\u0644\u064e\u0649", pos: "verb" })!;
+    const id = openWord(s, { headword: "\u0639\u064e\u0644\u064e\u0649", pos: "verb" })!;
     s.suspend(id);
-    const rows = view(s, "\u0639\u0644\u0649", now).rows.filter((r) => r.pos === "verb" && r.lemma === "\u0639\u064e\u0644\u064e\u0649");
+    const rows = view(s, "\u0639\u0644\u0649", now).rows.filter((r) => r.pos === "verb" && r.headword === "\u0639\u064e\u0644\u064e\u0649");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id, status: "suspended" });
   });
 
   it("is not what Continue opens", () => {
     const s = openStore(":memory:");
-    s.suspend(openCard(s, { rank: 1 })!);
-    const next = openCard(s, { rank: 2 })!;
+    s.suspend(openWord(s, { rank: 1 })!);
+    const next = openWord(s, { rank: 2 })!;
     expect(continueTarget(s)).toMatchObject({ id: next });
   });
 
   it("is found by what Anki shows of it, since a leech is suspended by definition", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { rank: 1 })!;
+    const id = openWord(s, { rank: 1 })!;
     s.replaceAnkiSync("Arabic MSA Core", {
       cards: [0, 1].map((ord) => ({ guid: id, ord, flag: 7, suspended: true, deck: "Arabic MSA Core", modified: 0, leech: true, marked: false })),
       outside: [],
@@ -347,7 +347,7 @@ describe("a suspended word", () => {
 
   it("is back to the status it had once it is unsuspended", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { rank: 1 })!;
+    const id = openWord(s, { rank: 1 })!;
     s.suspend(id);
     s.unsuspend(id);
     expect(view(s, "", now).rows[0]).toMatchObject({ id, status: "progress" });
@@ -358,7 +358,7 @@ describe("a suspended word", () => {
 describe("finding words by tag", () => {
   const tagged = () => {
     const s = openStore(":memory:");
-    const tag = (rank: number, tags: string[]) => s.setTags(openCard(s, { rank })!, tags);
+    const tag = (rank: number, tags: string[]) => s.setTags(openWord(s, { rank })!, tags);
     tag(1, ["lesson_1"]);
     tag(2, ["grammar", "lesson_2"]);
     tag(3, ["lesson_10"]);
@@ -382,7 +382,7 @@ describe("finding words by tag", () => {
 
   it("takes every character as typed, * and . included", () => {
     const s = openStore(":memory:");
-    s.setTags(openCard(s, { rank: 1 })!, ["abc", "a*c"]);
+    s.setTags(openWord(s, { rank: 1 })!, ["abc", "a*c"]);
     expect(ranks(s, "tag:a.c")).toEqual([]);
     expect(ranks(s, "tag:a*c")).toEqual([1]);
   });
@@ -390,36 +390,36 @@ describe("finding words by tag", () => {
 
 describe("where a row leads", () => {
   it("opens the card of a word that has one", () => {
-    expect(rowHref({ ...blank, id: "abc", rank: 7 })).toBe("/cards/abc");
+    expect(rowHref({ ...blank, id: "abc", rank: 7 })).toBe("/words/abc");
   });
 
   it("opens a frequency word by its rank, creating the card", () => {
     expect(rowHref({ ...blank, rank: 7 })).toBe("/open?rank=7");
   });
 
-  it("opens a Wiktionary entry by its lemma and part of speech, written so that they read back unchanged", () => {
-    const href = rowHref({ ...blank, lemma: "عَلَى", pos: "verb" });
+  it("opens a Wiktionary entry by its headword and part of speech, written so that they read back unchanged", () => {
+    const href = rowHref({ ...blank, headword: "عَلَى", pos: "verb" });
     const url = new URL(href, "http://localhost");
     expect(url.pathname).toBe("/open");
-    expect(url.searchParams.get("lemma")).toBe("عَلَى");
+    expect(url.searchParams.get("headword")).toBe("عَلَى");
     expect(url.searchParams.get("pos")).toBe("verb");
   });
 });
 
 describe("where a row leads when the list came from a query", () => {
   it("puts the query on the address of a card, so that the card knows the list it was opened from", () => {
-    expect(cardPath("abc")).toBe("/cards/abc");
-    expect(cardPath("abc", "")).toBe("/cards/abc");
-    expect(cardPath("abc", "pos:noun")).toBe("/cards/abc?q=pos%3Anoun");
-    expect(rowHref({ ...blank, id: "abc" }, "pos:noun")).toBe("/cards/abc?q=pos%3Anoun");
+    expect(wordPath("abc")).toBe("/words/abc");
+    expect(wordPath("abc", "")).toBe("/words/abc");
+    expect(wordPath("abc", "pos:noun")).toBe("/words/abc?q=pos%3Anoun");
+    expect(rowHref({ ...blank, id: "abc" }, "pos:noun")).toBe("/words/abc?q=pos%3Anoun");
   });
 
   it("hands the query on through the page that creates the card", () => {
     const query = '"to write" sort:-rank';
     const byRank = new URL(rowHref({ ...blank, rank: 7 }, query), "http://localhost");
     expect([byRank.pathname, byRank.searchParams.get("rank"), byRank.searchParams.get("q")]).toEqual(["/open", "7", query]);
-    const byLemma = new URL(rowHref({ ...blank, lemma: "عَلَى", pos: "verb" }, query), "http://localhost");
-    expect([byLemma.searchParams.get("lemma"), byLemma.searchParams.get("pos"), byLemma.searchParams.get("q")]).toEqual(["عَلَى", "verb", query]);
+    const byLemma = new URL(rowHref({ ...blank, headword: "عَلَى", pos: "verb" }, query), "http://localhost");
+    expect([byLemma.searchParams.get("headword"), byLemma.searchParams.get("pos"), byLemma.searchParams.get("q")]).toEqual(["عَلَى", "verb", query]);
   });
 });
 
@@ -428,35 +428,35 @@ describe("the word an arrow leads to", () => {
 
   it("is the next or the previous word of the frequency list when the card came from no query", () => {
     const s = openStore(":memory:");
-    const [a, b, c] = [3, 4, 5].map((rank) => openCard(s, { rank })!);
+    const [a, b, c] = [3, 4, 5].map((rank) => openWord(s, { rank })!);
     expect(neighbour(s, b, "", "next", now)).toMatchObject({ id: c, rank: 5 });
     expect(neighbour(s, b, "", "previous", now)).toMatchObject({ id: a, rank: 3 });
   });
 
   it("is a word without a card when its neighbour has none", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { rank: 10 })!;
+    const id = openWord(s, { rank: 10 })!;
     expect(neighbour(s, id, "", "next", now)).toMatchObject({ id: null, rank: 11 });
     expect(neighbour(s, id, "", "previous", now)).toMatchObject({ id: null, rank: 9 });
   });
 
   it("is nothing past the ends of the list", () => {
     const s = openStore(":memory:");
-    const [first, last] = [1, 5000].map((rank) => openCard(s, { rank })!);
+    const [first, last] = [1, 5000].map((rank) => openWord(s, { rank })!);
     expect(neighbour(s, first, "", "previous", now)).toBeNull();
     expect(neighbour(s, last, "", "next", now)).toBeNull();
   });
 
   it("is nothing for a card made outside the list when there is no query", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { lemma: "عَلَى", pos: "verb" })!;
+    const id = openWord(s, { headword: "عَلَى", pos: "verb" })!;
     expect(neighbour(s, id, "", "next", now)).toBeNull();
     expect(neighbour(s, id, "", "previous", now)).toBeNull();
   });
 
   it("follows the list of the query the card was opened from", () => {
     const s = openStore(":memory:");
-    const [a, b, c] = [1, 2, 3].map((rank) => openCard(s, { rank })!);
+    const [a, b, c] = [1, 2, 3].map((rank) => openWord(s, { rank })!);
     expect(neighbour(s, b, "pos:prep rank:1-11", "next", now)).toMatchObject({ id: c, rank: 3 });
     expect(neighbour(s, b, "pos:prep rank:1-11", "previous", now)).toMatchObject({ id: a, rank: 1 });
   });
@@ -464,12 +464,12 @@ describe("the word an arrow leads to", () => {
   it("keeps moving forward through a list when every step creates a card", () => {
     const s = openStore(":memory:");
     const query = "pos:noun rank:1-59";
-    let at = openCard(s, { rank: 36 })!;
+    let at = openWord(s, { rank: 36 })!;
     const seen = [36];
     for (let step = 0; step < 5; step++) {
       const next = neighbour(s, at, query, "next", now)!;
       seen.push(next.rank!);
-      at = next.id ?? openCard(s, { rank: next.rank! })!;
+      at = next.id ?? openWord(s, { rank: next.rank! })!;
     }
     expect(seen).toEqual([...seen].sort((x, y) => x - y));
     expect(new Set(seen).size).toBe(seen.length);
@@ -479,11 +479,11 @@ describe("the word an arrow leads to", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const s = openStore(":memory:");
     vi.setSystemTime(new Date("2026-11-01T10:00:00Z"));
-    openCard(s, { rank: 1 });
+    openWord(s, { rank: 1 });
     vi.setSystemTime(new Date("2026-11-01T10:01:00Z"));
-    const second = openCard(s, { rank: 2 })!;
+    const second = openWord(s, { rank: 2 })!;
     vi.setSystemTime(new Date("2026-11-01T10:02:00Z"));
-    const done = openCard(s, { rank: 3 })!;
+    const done = openWord(s, { rank: 3 })!;
     finish(s, done);
     const query = "status:progress sort:-edited";
     expect(neighbour(s, done, query, "next", now)).toMatchObject({ id: second });
@@ -492,13 +492,13 @@ describe("the word an arrow leads to", () => {
 
   it("is nothing for a query it cannot read", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { rank: 3 })!;
+    const id = openWord(s, { rank: 3 })!;
     expect(neighbour(s, id, "pos:animal", "next", now)).toBeNull();
   });
 
   it("resumes at the place of a word that has just been opened from a list of the words not started", () => {
     const s = openStore(":memory:");
-    const id = openCard(s, { rank: 5 })!;
+    const id = openWord(s, { rank: 5 })!;
     expect(neighbour(s, id, "status:todo", "next", now)).toMatchObject({ rank: 6 });
     expect(neighbour(s, id, "status:todo", "previous", now)).toMatchObject({ rank: 4 });
   });
@@ -506,14 +506,14 @@ describe("the word an arrow leads to", () => {
   it("keeps a Wiktionary entry in its place in the list once it was opened, so that its neighbours stay its neighbours", () => {
     const s = openStore(":memory:");
     const query = "على rank:none";
-    const lemmas = () => view(s, query, now).rows.map((r) => r.lemma);
+    const lemmas = () => view(s, query, now).rows.map((r) => r.headword);
     const before = lemmas();
     expect(before.length).toBeGreaterThan(3);
     const third = view(s, query, now).rows[2];
-    const id = openCard(s, { lemma: third.lemma, pos: third.pos })!;
+    const id = openWord(s, { headword: third.headword, pos: third.pos })!;
     expect(lemmas()).toEqual(before);
-    expect(neighbour(s, id, query, "previous", now)).toMatchObject({ lemma: before[1] });
-    expect(neighbour(s, id, query, "next", now)).toMatchObject({ lemma: before[3] });
+    expect(neighbour(s, id, query, "previous", now)).toMatchObject({ headword: before[1] });
+    expect(neighbour(s, id, query, "next", now)).toMatchObject({ headword: before[3] });
   });
 });
 
@@ -526,7 +526,7 @@ describe("the list after a sync with Anki", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-10T10:00:00Z"));
     const s = openStore(":memory:");
-    const [flagged, older, absent] = [1, 2, 3].map((rank) => s.createNote({ lemma: String(rank), english: "x", pos: "noun", rank }).id);
+    const [flagged, older, absent] = [1, 2, 3].map((rank) => s.createWord({ headword: String(rank), english: "x", pos: "noun", rank }).id);
     const same = Date.parse("2026-11-10T10:00:00Z") / 1000;
     s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(flagged, { flag: 7, modified: same }), seen(older, { modified: same - 60, leech: true })], outside: [] });
     expect(found(s, "flag:purple")).toEqual([flagged]);
@@ -540,7 +540,7 @@ describe("the list after a sync with Anki", () => {
 
   it("shows nothing of Anki before a sync, on a card or on a word without one", () => {
     const s = openStore(":memory:");
-    s.createNote({ lemma: "1", english: "x", pos: "noun", rank: 1 });
+    s.createWord({ headword: "1", english: "x", pos: "noun", rank: 1 });
     expect(wordRows(s).every((r) => r.anki === null)).toBe(true);
     expect(found(s, "anki:missing")).toEqual([]);
   });
@@ -553,7 +553,7 @@ describe("the list once the words have been changed in Mufradat for Anki", () =>
 
   it("finds a card by what it will have in Anki, not by what Anki showed, and says what is still waiting", () => {
     const s = openStore(":memory:");
-    const [a, b, c] = [1, 2, 3].map((rank) => s.createNote({ lemma: String(rank), english: "x", pos: "noun", rank }).id);
+    const [a, b, c] = [1, 2, 3].map((rank) => s.createWord({ headword: String(rank), english: "x", pos: "noun", rank }).id);
     s.replaceAnkiSync("Arabic MSA Core", {
       cards: [seen(a, 0, { flag: 7 }), seen(a, 1), seen(b, 0, { suspended: true }), seen(b, 1, { suspended: true }), seen(c, 0, { leech: true }), seen(c, 1, { leech: true })],
       outside: [],
@@ -577,7 +577,7 @@ describe("the list once the words have been changed in Mufradat for Anki", () =>
 
   it("finds a card that has an edit but is not in Anki yet only as pending", () => {
     const s = openStore(":memory:");
-    const a = s.createNote({ lemma: "1", english: "x", pos: "noun", rank: 1 }).id;
+    const a = s.createWord({ headword: "1", english: "x", pos: "noun", rank: 1 }).id;
     s.setAnkiEdit(a, 0, "flag", 7);
     expect([found(s, "anki:pending"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], []]);
     s.replaceAnkiSync("Arabic MSA Core", { cards: [], outside: [] });
@@ -591,13 +591,13 @@ describe("the approved cards Anki already has", () => {
   it("are counted from the last sync, among the approved cards of a search, and are none before the first sync", () => {
     const s = openStore(":memory:");
     const approve = (rank: number) => {
-      const id = s.createNote({ lemma: ["", "جَ", "دَ", "هَ"][rank], english: "x", pos: "noun", rank }).id;
+      const id = s.createWord({ headword: ["", "جَ", "دَ", "هَ"][rank], english: "x", pos: "noun", rank }).id;
       finish(s, id);
       expect(s.approve(id).ok).toBe(true);
       return id;
     };
     const [inDeck, elsewhere, absent] = [approve(1), approve(2), approve(3)];
-    const draft = s.createNote({ lemma: "وَ", english: "x", pos: "noun", rank: 4 }).id;
+    const draft = s.createWord({ headword: "وَ", english: "x", pos: "noun", rank: 4 }).id;
     const counted = () => {
       const { rows } = view(s, "");
       return [approvedIds(rows).length, approvedInAnki(rows)];

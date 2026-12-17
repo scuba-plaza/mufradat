@@ -11,7 +11,7 @@ export const GET = (_req: Request, { params }: Ctx) =>
   handle(async () => {
     const { id, slot } = await params;
     const { store } = context();
-    const key = store.needNote(id).audio[slot]?.key;
+    const key = store.needWord(id).audio[slot]?.key;
     if (!key) throw new NotFound("There is no audio for that field.");
     return new Response(fs.readFileSync(audioPath(store.root, key)), { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
   });

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cardForRank } from "@/lib/lexicon";
+import { wordForRank } from "@/lib/lexicon";
 import { context } from "@/lib/server";
 import { tempWorkspace } from "@/lib/testing/workspace";
 import { POST } from "./route";
@@ -41,7 +41,7 @@ describe("asking Mistral for an example", () => {
   });
 
   it("sends the card as a JSON object of its fields", async () => {
-    const note = context().store.createNote(cardForRank(2000)!);
+    const note = context().store.createWord(wordForRank(2000)!);
     await askFor(note.id);
     expect(JSON.parse(requests[0].inputs)).toEqual({
       headword: "اِحْتَفَلَ",
@@ -57,11 +57,11 @@ describe("asking Mistral for an example", () => {
 
   it("leaves out what the card does not have, and trims what it has", async () => {
     const store = context().store;
-    const note = store.createNote(cardForRank(2000)!);
-    store.updateNote(note.id, {
+    const note = store.createWord(wordForRank(2000)!);
+    store.updateWord(note.id, {
       pos: "adj",
       gender: "m+f",
-      hint: "  ",
+      hintEn: "  ",
       forms: [{ label: " ", arabic: " يَحْتَفِلُ " }, { label: "masdar", arabic: "  " }],
     });
     await askFor(note.id);
@@ -73,29 +73,29 @@ describe("asking Mistral for an example", () => {
       verb_form: "VIII",
       forms: [{ arabic: "يَحْتَفِلُ" }],
     });
-    store.updateNote(note.id, { forms: [] });
+    store.updateWord(note.id, { forms: [] });
     await askFor(note.id);
     expect(JSON.parse(requests[1].inputs)).not.toHaveProperty("forms");
   });
 
   it("sends the example the card has now, without its brackets", async () => {
     const store = context().store;
-    const note = store.createNote(cardForRank(2)!);
-    store.updateNote(note.id, { example: "شَرِبَ الْوَلَدُ [مِنْ] مَاءِ النَّهْرِ" });
+    const note = store.createWord(wordForRank(2)!);
+    store.updateWord(note.id, { example: "شَرِبَ الْوَلَدُ [مِنْ] مَاءِ النَّهْرِ" });
     await askFor(note.id);
     expect(JSON.parse(requests[0].inputs).current_example).toBe("شَرِبَ الْوَلَدُ مِنْ مَاءِ النَّهْرِ");
   });
 
   it("sends no current example for a card without one", async () => {
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     await askFor(note.id);
     expect(JSON.parse(requests[0].inputs)).not.toHaveProperty("current_example");
   });
 
   it("does not ask Mistral for a card with no English meaning", async () => {
     const store = context().store;
-    const note = store.createNote(cardForRank(2)!);
-    store.updateNote(note.id, { english: "  " });
+    const note = store.createWord(wordForRank(2)!);
+    store.updateWord(note.id, { english: "  " });
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.exampleError).toMatch(/no English meaning/);
     expect(requests).toHaveLength(0);
@@ -103,8 +103,8 @@ describe("asking Mistral for an example", () => {
 
   it("sends the gender, the root and the hints of the card when it has them", async () => {
     const store = context().store;
-    const note = store.createNote(cardForRank(115)!);
-    store.updateNote(note.id, { hint: "the parent, not the title", hintAr: "وليس عمّ" });
+    const note = store.createWord(wordForRank(115)!);
+    store.updateWord(note.id, { hintEn: "the parent, not the title", hintAr: "وليس عمّ" });
     await askFor(note.id);
     expect(JSON.parse(requests[0].inputs)).toEqual({
       headword: "أَب",
@@ -119,7 +119,7 @@ describe("asking Mistral for an example", () => {
   });
 
   it("asks the agent, in its version, for the example", async () => {
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     await askFor(note.id);
     expect(requests[0]).toMatchObject({ agent_id: "ag_test", agent_version: 3, store: false });
     for (const key of ["model", "messages", "temperature", "max_tokens", "top_p", "reasoning_effort", "response_format"]) {
@@ -129,7 +129,7 @@ describe("asking Mistral for an example", () => {
 
   it("asks the agent and the version set in the config", async () => {
     writeConfig('mistral_agent_id = "ag_other"\nmistral_agent_version = 9\n');
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     await askFor(note.id);
     expect(requests[0]).toMatchObject({ agent_id: "ag_other", agent_version: 9 });
   });
@@ -139,7 +139,7 @@ describe("asking Mistral for an example", () => {
     { what: "no agent version", config: 'mistral_agent_id = "ag_test"\n', problem: /no Mistral agent version/ },
   ])("does not call Mistral with $what in the config", async ({ config, problem }) => {
     writeConfig(config);
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.exampleError).toMatch(problem);
     expect(requests).toHaveLength(0);
@@ -152,7 +152,7 @@ describe("asking Mistral for an example", () => {
     { status: 503, problem: /server error/ },
   ])("keeps the failure for a $status on the card", async ({ status, problem }) => {
     vi.stubGlobal("fetch", async () => new Response("{}", { status }));
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.example).toBe("");
     expect(saved.exampleError).toMatch(problem);
@@ -164,7 +164,7 @@ describe("asking Mistral for an example", () => {
     { what: "an answer that is not JSON", outputs: [{ type: "message.output", content: "Here is a sentence." }], problem: /not the expected JSON/ },
   ])("keeps the failure for $what", async ({ outputs, problem }) => {
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ outputs })));
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.exampleError).toMatch(problem);
   });
@@ -172,13 +172,13 @@ describe("asking Mistral for an example", () => {
   it("reads an answer that comes as chunks of text", async () => {
     vi.stubGlobal("fetch", async () =>
       new Response(JSON.stringify({ outputs: [{ type: "message.output", content: [{ type: "text", text: JSON.stringify(river).slice(0, 20) }, { type: "reference", text: "ignored" }, { type: "text", text: JSON.stringify(river).slice(20) }] }] })));
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.exampleEn).toBe(river.translation);
   });
 
   it("saves the sentence with the card's word marked, and the translation", async () => {
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.example).toBe("شَرِبَ الْوَلَدُ [مِنْ] مَاءِ النَّهْرِ الْبَارِدِ");
     expect(saved.exampleEn).toBe(river.translation);
@@ -187,7 +187,7 @@ describe("asking Mistral for an example", () => {
 
   it("marks a form of the card's word when the headword is not in the sentence", async () => {
     answer = { ...river, sentence: "ذَكَرَ الْمُؤَرِّخُ آبَاءَ الثَّوْرَةِ فِي كِتَابِهِ" };
-    const note = context().store.createNote(cardForRank(115)!);
+    const note = context().store.createWord(wordForRank(115)!);
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.example).toBe("ذَكَرَ الْمُؤَرِّخُ [آبَاءَ] الثَّوْرَةِ فِي كِتَابِهِ");
   });
@@ -198,14 +198,14 @@ describe("asking Mistral for an example", () => {
         { type: "thinking", thinking: [{ type: "text", text: "hmm" }] },
         { type: "text", text: JSON.stringify(river) },
       ] }] })));
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.exampleEn).toBe(river.translation);
   });
 
   it("keeps the sentence unmarked when the card's word is not in it", async () => {
     answer = { ...river, sentence: "ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ الْقَرِيبَةِ صَبَاحًا" };
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.example).toBe((answer as { sentence: string }).sentence);
     expect(saved.exampleError).toBeNull();
@@ -213,7 +213,7 @@ describe("asking Mistral for an example", () => {
 
   it("keeps the sentence unmarked when the card's word stands twice in it", async () => {
     answer = { ...river, sentence: "أَخَذَ الْوَلَدُ مِنْ الْبَيْتِ ثُمَّ مِنْ الْمَدْرَسَةِ" };
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.example).toBe((answer as { sentence: string }).sentence);
   });
@@ -231,7 +231,7 @@ describe("asking Mistral for an example", () => {
     { what: "no sentence", sentence: "  ", problem: /no sentence/ },
   ])("does not save a sentence with $what", async ({ sentence, problem }) => {
     answer = { ...river, sentence };
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.example).toBe("");
     expect(saved.exampleError).toMatch(problem);
@@ -242,7 +242,7 @@ describe("asking Mistral for an example", () => {
     { what: "a translation in Arabic", translation: "شَرِبَ الْوَلَدُ", problem: /translation contains Arabic/ },
   ])("does not save $what", async ({ translation, problem }) => {
     answer = { ...river, translation };
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.exampleEn).toBe("");
     expect(saved.exampleError).toMatch(problem);
@@ -251,7 +251,7 @@ describe("asking Mistral for an example", () => {
   it("says so when the agent only thought and gave no text", async () => {
     vi.stubGlobal("fetch", async () =>
       new Response(JSON.stringify({ outputs: [{ type: "message.output", content: [{ type: "thinking", thinking: [{ type: "text", text: "hmm" }] }] }] })));
-    const note = context().store.createNote(cardForRank(2)!);
+    const note = context().store.createWord(wordForRank(2)!);
     const saved = (await (await askFor(note.id)).json()).note;
     expect(saved.exampleError).toMatch(/gave no answer/);
   });

@@ -113,7 +113,7 @@ function fieldTests(key: string, def: Field, value: string): Test[] | string {
 
 const isPattern = (text: string) => text.slice(0, RE.length).toLowerCase() === RE;
 
-const freeText = (pattern: Matcher): Test => (row) => pattern.test(fold(row.lemma)) || pattern.test(fold(row.english));
+const freeText = (pattern: Matcher): Test => (row) => pattern.test(fold(row.headword)) || pattern.test(fold(row.english));
 
 const MAX_CODE_POINT = 0x10ffff;
 const PIECES = /\\(?:x\{[^}]*\}?|x[^]{0,2}|u[^]{0,4}|[pP](?:\{[^}]*\}?|[^])?|[^])|[^\\]+/gu;

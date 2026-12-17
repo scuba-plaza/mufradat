@@ -47,7 +47,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
       <section aria-label="Next word" className="panel mt-6 px-6 py-10 text-center">
         {next ? (
           <>
-            <p className="ar text-ar-md" lang="ar" dir="rtl">{next.lemma}</p>
+            <p className="ar text-ar-md" lang="ar" dir="rtl">{next.headword}</p>
             <p className="text-lg">{next.english}</p>
             <a className="action-main mt-6" href="/next">Continue</a>
           </>
@@ -101,7 +101,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
                 <li key={rowHref(w)}>
                   <a href={rowHref(w, q)} className={`entry ${GRID}`}>
                     <span className="num text-right text-xs text-quiet">{w.rank ?? "—"}</span>
-                    <span className="ar justify-self-end text-ar-sm" lang="ar" dir="rtl">{w.lemma}</span>
+                    <span className="ar justify-self-end text-ar-sm" lang="ar" dir="rtl">{w.headword}</span>
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate">{w.english}</span>
                       <AnkiMarks anki={w.anki} />

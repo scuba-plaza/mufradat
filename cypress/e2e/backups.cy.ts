@@ -32,19 +32,19 @@ describe("backups", () => {
       const id = path.split("/").pop()!;
       openDialog();
       backUp();
-      cy.request("DELETE", `/api/notes/${id}`);
+      cy.request("DELETE", `/api/words/${id}`);
       openDialog();
       cy.contains(rows, "Backed up by you").contains("button", "Restore…").click();
       cy.focused().should("contain.text", "Cancel");
       cy.get(dialog).should("contain", "This cannot be undone").and("not.contain", "saved first");
-      cy.get(dialog).invoke("text").should("match", /It has \d+ cards? \(\d+ approved\); the workspace has \d+ \(\d+ approved\) now/);
+      cy.get(dialog).invoke("text").should("match", /It has \d+ words? \(\d+ approved\); the workspace has \d+ \(\d+ approved\) now/);
       cy.contains(`${dialog} button`, "Restore").should("have.css", "background-color", "rgb(193, 63, 58)");
       cy.contains(`${dialog} button`, "Cancel").click();
-      cy.request({ url: `/cards/${id}`, failOnStatusCode: false }).its("status").should("eq", 404);
+      cy.request({ url: `/words/${id}`, failOnStatusCode: false }).its("status").should("eq", 404);
       cy.contains(rows, "Backed up by you").contains("button", "Restore…").click();
       cy.contains(`${dialog} button`, "Restore").click();
       cy.get(dialog).should("not.exist");
-      cy.request(`/cards/${id}`).its("status").should("eq", 200);
+      cy.request(`/words/${id}`).its("status").should("eq", 200);
     });
   });
 
@@ -52,7 +52,7 @@ describe("backups", () => {
     openDialog();
     backUp();
     cy.visit("/open?rank=413");
-    cy.location("pathname").should("match", /^\/cards\//);
+    cy.location("pathname").should("match", /^\/words\//);
     cy.menuItem("Backups");
     cy.contains(rows, "Backed up by you").contains("button", "Restore…").click();
     cy.contains(`${dialog} button`, "Restore").click();
@@ -183,10 +183,10 @@ describe("backups", () => {
         })
         .then((key) => cy.task("removeAudio", key));
       openDialog();
-      cy.get(dialog).find(`a[href="/cards/${id}"]`).should("exist");
+      cy.get(dialog).find(`a[href="/words/${id}"]`).should("exist");
       cy.request("DELETE", `/api/audio/${id}/word`);
       openDialog();
-      cy.get(dialog).find(`a[href="/cards/${id}"]`).should("not.exist");
+      cy.get(dialog).find(`a[href="/words/${id}"]`).should("not.exist");
     });
   });
 });

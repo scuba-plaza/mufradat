@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { HISTORY, TEXT_RULES } from "./glossary";
+import { ANKI_NAME, HISTORY, TEXT_RULES, WORD_NAME } from "./glossary";
 
 const root = path.resolve(__dirname, "..");
 const BASELINE = path.join(__dirname, "glossary-baseline.json");
@@ -20,30 +20,57 @@ function filesUnder(dir: string, keep: (file: string) => boolean): string[] {
 
 const SQL = /\b(?:SELECT|INSERT INTO|CREATE TABLE|CREATE INDEX|DELETE FROM|UPDATE \w+ SET|ALTER TABLE|PRAGMA)\b/;
 
-/** The strings a person can read in the app: those of more than one word, outside imports, class names and SQL. */
+const inside = (node: ts.Node, test: (n: ts.Node) => boolean): boolean => {
+  for (let n: ts.Node | undefined = node.parent; n; n = n.parent) if (test(n)) return true;
+  return false;
+};
+
+/**
+ * The strings a person can read in the app: those of more than one word, and a bare "card" or "note", outside imports, class names
+ * and SQL. A template is read whole, with `...` for what it fills in, except the name of an Anki card.
+ */
 function sentences(file: string): string[] {
   const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const found: string[] = [];
   const add = (value: string) => {
-    if (/\s/.test(value) && /[A-Za-z]{3}/.test(value) && !SQL.test(value)) found.push(value.replace(/\s+/g, " ").trim());
+    const text = value.replace(/\s+/g, " ").trim();
+    if ((/\s/.test(value) && /[A-Za-z]{3}/.test(value) && !SQL.test(value)) || /^(?:cards?|notes?)$/i.test(text)) found.push(text);
   };
   (function visit(node: ts.Node) {
     const parent = node.parent;
     const skip =
       (parent && (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent))) ||
-      (parent && ts.isJsxAttribute(parent) && ["className", "viewBox", "d", "style"].includes(parent.name.getText()));
+      (parent && ts.isCallExpression(parent) && parent.expression.getText() === "stableId") ||
+      inside(node, (n) => ts.isJsxAttribute(n) && ["className", "viewBox", "d", "style"].includes(n.name.getText()));
     if (!skip) {
       if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) add(node.text);
-      else if (ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) add(node.text);
-      else if (ts.isJsxText(node)) add(node.text);
+      else if (ts.isTemplateExpression(node)) {
+        add(node.head.text + node.templateSpans.map((s) => (/cardName/.test(s.expression.getText()) ? "${cardName}" : "…") + s.literal.text).join(""));
+      } else if (ts.isJsxText(node)) add(node.text);
     }
     ts.forEachChild(node, visit);
   })(source);
   return found;
 }
 
+/** The identifiers of a file, each once. */
+function identifiers(file: string): string[] {
+  const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const names = new Set<string>();
+  (function visit(node: ts.Node) {
+    if (ts.isIdentifier(node)) names.add(node.text);
+    ts.forEachChild(node, visit);
+  })(source);
+  return [...names];
+}
+
 function violations(): string[] {
   const found: string[] = [];
+  for (const file of [...filesUnder(path.join(root, "src"), (f) => /\.tsx?$/.test(f) && !f.includes("glossary")), ...filesUnder(path.join(root, "cypress"), (f) => f.endsWith(".ts"))]) {
+    for (const name of identifiers(file)) {
+      if (WORD_NAME.test(name) && !ANKI_NAME.test(name)) found.push(`a word called a note or a card | ${path.relative(root, file)} | ${name}`);
+    }
+  }
   const app = filesUnder(path.join(root, "src"), (f) => /\.tsx?$/.test(f) && !/\.test\.ts$/.test(f) && !f.includes(`${path.sep}testing${path.sep}`) && !f.endsWith("glossary.ts"));
   for (const file of app) {
     for (const text of sentences(file)) {

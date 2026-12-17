@@ -10,13 +10,13 @@ import type { TreeCard } from "./anki-collection";
 
 const mp3 = Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]);
 const kitab = {
-  lemma: "كِتَاب", english: "book", pos: "noun" as const, gender: "m", rank: 120,
+  headword: "كِتَاب", english: "book", pos: "noun" as const, gender: "m", rank: 120,
   forms: [{ label: "pl.", arabic: "كُتُب" }],
 };
 
 const withExample = (s: Store) => {
-  const n = s.createNote(kitab);
-  return s.updateNote(n.id, { example: "هٰذَا [كِتَابٌ] جَمِيلٌ", exampleEn: "this is a nice book" });
+  const n = s.createWord(kitab);
+  return s.updateWord(n.id, { example: "هٰذَا [كِتَابٌ] جَمِيلٌ", exampleEn: "this is a nice book" });
 };
 
 function inTempDir(run: (dir: string) => void) {
@@ -31,53 +31,53 @@ function inTempDir(run: (dir: string) => void) {
 describe("creating a bare card", () => {
   it("stores the Wiktionary data as a draft with its forms", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     expect(n.status).toBe("draft");
-    expect(n.hint).toBe("");
+    expect(n.hintEn).toBe("");
     expect(n.hintAr).toBe("");
     expect(n.forms.map((f) => [f.label, f.arabic])).toEqual([["pl.", "كُتُب"]]);
-    expect(s.getNote(n.id)).toEqual(n);
+    expect(s.getWord(n.id)).toEqual(n);
   });
 
-  it("refuses a second card for the same lemma and part of speech", () => {
+  it("refuses a second card for the same headword and part of speech", () => {
     const s = openStore(":memory:");
-    s.createNote(kitab);
-    expect(() => s.createNote(kitab)).toThrow(/already/);
+    s.createWord(kitab);
+    expect(() => s.createWord(kitab)).toThrow(/already/);
   });
 
-  it("allows the same lemma as another part of speech", () => {
+  it("allows the same headword as another part of speech", () => {
     const s = openStore(":memory:");
-    s.createNote(kitab);
-    expect(() => s.createNote({ ...kitab, pos: "verb" })).not.toThrow();
+    s.createWord(kitab);
+    expect(() => s.createWord({ ...kitab, pos: "verb" })).not.toThrow();
   });
 });
 
 describe("listing every card", () => {
   it("gives each card whole, with its forms and clips", () => {
     const s = openStore(":memory:");
-    const book = s.createNote(kitab);
-    const pen = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen", forms: [] });
+    const book = s.createWord(kitab);
+    const pen = s.createWord({ ...kitab, headword: "قَلَم", english: "pen", forms: [] });
     s.setAudio(book.id, book.forms[0].id, mp3);
     s.setAudioError(pen.id, "word", "Google rejected the credentials (401).");
-    const all = s.allNotes();
-    expect(all.map((n) => n.lemma).sort()).toEqual(["قَلَم", "كِتَاب"].sort());
+    const all = s.allWords();
+    expect(all.map((n) => n.headword).sort()).toEqual(["قَلَم", "كِتَاب"].sort());
     expect(all.find((n) => n.id === book.id)!.audio[book.forms[0].id].key).not.toBeNull();
     expect(all.find((n) => n.id === pen.id)!.audio.word.error).toMatch(/401/);
-    expect(all).toContainEqual(s.getNote(book.id));
-    expect(all).toContainEqual(s.getNote(pen.id));
+    expect(all).toContainEqual(s.getWord(book.id));
+    expect(all).toContainEqual(s.getWord(pen.id));
   });
 
   it("is empty while there is no card", () => {
-    expect(openStore(":memory:").allNotes()).toEqual([]);
+    expect(openStore(":memory:").allWords()).toEqual([]);
   });
 });
 
 describe("editing a card", () => {
   it("keeps the ids of forms that are still listed and drops the rest", () => {
     const s = openStore(":memory:");
-    const n = s.createNote({ ...kitab, forms: [{ label: "pl.", arabic: "كُتُب" }, { label: "dual", arabic: "كِتَابَانِ" }] });
+    const n = s.createWord({ ...kitab, forms: [{ label: "pl.", arabic: "كُتُب" }, { label: "dual", arabic: "كِتَابَانِ" }] });
     const [pl, dual] = n.forms;
-    const edited = s.updateNote(n.id, {
+    const edited = s.updateWord(n.id, {
       forms: [{ id: dual.id, label: "dual", arabic: "كِتَابَيْنِ" }, { label: "x", arabic: "كُتْب" }],
     });
     expect(edited.forms.map((f) => f.arabic)).toEqual(["كِتَابَيْنِ", "كُتْب"]);
@@ -87,17 +87,17 @@ describe("editing a card", () => {
 
   it("stamps the time of an edit", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
-    const e = s.updateNote(n.id, { lemma: "الكِتَاب", example: "هٰذَا [كِتَابٌ]", exampleEn: "this is a book" });
-    expect(e.updatedAt >= n.updatedAt).toBe(true);
+    const n = s.createWord(kitab);
+    const e = s.updateWord(n.id, { headword: "الكِتَاب", example: "هٰذَا [كِتَابٌ]", exampleEn: "this is a book" });
+    expect(e.editedAt >= n.editedAt).toBe(true);
   });
 
   it("keeps a card that is not approved a draft, whatever it still lacks", () => {
     const s = openStore(":memory:");
-    const n = s.createNote({ ...kitab, forms: [] });
-    expect(s.updateNote(n.id, { hint: "paper", hintAr: "ليس كَتَب" }).status).toBe("draft");
-    expect(s.getNote(n.id)!.hintAr).toBe("ليس كَتَب");
-    s.updateNote(n.id, { example: "هٰذَا [كِتَابٌ]", exampleEn: "this is a book" });
+    const n = s.createWord({ ...kitab, forms: [] });
+    expect(s.updateWord(n.id, { hintEn: "paper", hintAr: "ليس كَتَب" }).status).toBe("draft");
+    expect(s.getWord(n.id)!.hintAr).toBe("ليس كَتَب");
+    s.updateWord(n.id, { example: "هٰذَا [كِتَابٌ]", exampleEn: "this is a book" });
     s.setAudio(n.id, "word", mp3);
     expect(s.setAudio(n.id, "example", mp3).status).toBe("draft");
   });
@@ -109,22 +109,22 @@ describe("approving a card", () => {
     const n = withExample(s);
     const r = s.approve(n.id);
     expect(r).toMatchObject({ ok: true });
-    expect(s.getNote(n.id)!.status).toBe("approved");
+    expect(s.getWord(n.id)!.status).toBe("approved");
   });
 
   it("does not approve a card with a broken example and says why", () => {
     const s = openStore(":memory:");
     const n = withExample(s);
-    s.updateNote(n.id, { example: "هٰذَا [كِتَابٌ] [جَمِيلٌ]" });
+    s.updateWord(n.id, { example: "هٰذَا [كِتَابٌ] [جَمِيلٌ]" });
     const r = s.approve(n.id);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.errors.join(" ")).toMatch(/exactly one pair/);
-    expect(s.getNote(n.id)!.status).not.toBe("approved");
+    expect(s.getWord(n.id)!.status).not.toBe("approved");
   });
 
   it("does not approve a card with no meaning or a non-Arabic headword", () => {
     const s = openStore(":memory:");
-    const n = s.createNote({ ...kitab, english: "", lemma: "book" });
+    const n = s.createWord({ ...kitab, english: "", headword: "book" });
     const r = s.approve(n.id);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.errors).toHaveLength(2);
@@ -134,18 +134,18 @@ describe("approving a card", () => {
     const s = openStore(":memory:");
     const n = withExample(s);
     s.approve(n.id);
-    expect(s.updateNote(n.id, { english: "a book" }).status).not.toBe("approved");
+    expect(s.updateWord(n.id, { english: "a book" }).status).not.toBe("approved");
   });
 });
 
 describe("tagging a card", () => {
   it("keeps a card's tags, ascending, with the card", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     expect(n.tags).toEqual([]);
     expect(s.setTags(n.id, ["b", "a"]).tags).toEqual(["a", "b"]);
-    expect(s.getNote(n.id)!.tags).toEqual(["a", "b"]);
-    expect(s.allNotes()[0].tags).toEqual(["a", "b"]);
+    expect(s.getWord(n.id)!.tags).toEqual(["a", "b"]);
+    expect(s.allWords()[0].tags).toEqual(["a", "b"]);
   });
 
   describe("the time the tags last changed", () => {
@@ -155,23 +155,23 @@ describe("tagging a card", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-11-01T10:00:00.000Z"));
       const s = openStore(":memory:");
-      const n = s.createNote(kitab);
+      const n = s.createWord(kitab);
       expect(n.tagsEditedAt).toBeNull();
       vi.setSystemTime(new Date("2026-11-02T10:00:00.000Z"));
       expect(s.setTags(n.id, ["b", "a"]).tagsEditedAt).toBe("2026-11-02T10:00:00.000Z");
       vi.setSystemTime(new Date("2026-11-03T10:00:00.000Z"));
       expect(s.setTags(n.id, ["a", "b"]).tagsEditedAt).toBe("2026-11-02T10:00:00.000Z");
       expect(s.setTags(n.id, ["a"]).tagsEditedAt).toBe("2026-11-03T10:00:00.000Z");
-      expect(s.getNote(n.id)!.tagsEditedAt).toBe("2026-11-03T10:00:00.000Z");
-      expect(s.allNotes()[0].tagsEditedAt).toBe("2026-11-03T10:00:00.000Z");
+      expect(s.getWord(n.id)!.tagsEditedAt).toBe("2026-11-03T10:00:00.000Z");
+      expect(s.allWords()[0].tagsEditedAt).toBe("2026-11-03T10:00:00.000Z");
     });
 
     it("does not change when the card was edited", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-11-01T10:00:00.000Z"));
       const s = openStore(":memory:");
-      const n = s.createNote(kitab);
-      expect(s.setTags(n.id, ["a"]).updatedAt).toBe("2026-11-01T10:00:00.000Z");
+      const n = s.createWord(kitab);
+      expect(s.setTags(n.id, ["a"]).editedAt).toBe("2026-11-01T10:00:00.000Z");
     });
   });
 
@@ -187,12 +187,12 @@ describe("tagging a card", () => {
       vi.setSystemTime(new Date("2026-11-02T10:00:00.000Z"));
       const tagged = s.setTags(n.id, ["lesson_1"]);
       expect(tagged.status).toBe("approved");
-      expect(tagged.updatedAt).toBe("2026-11-01T10:00:00.000Z");
+      expect(tagged.editedAt).toBe("2026-11-01T10:00:00.000Z");
     });
   });
 
   it("refuses an unknown card", () => {
-    expect(() => openStore(":memory:").setTags("no-such-card", ["a"])).toThrow("There is no such card.");
+    expect(() => openStore(":memory:").setTags("no-such-card", ["a"])).toThrow("There is no such word.");
   });
 });
 
@@ -201,18 +201,18 @@ describe("audio", () => {
 
   it("keys a clip by its content and flags it outdated when the Arabic changes", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     const a = s.setAudio(n.id, "word", mp3);
     expect(a.audio.word.key).toMatch(/^[0-9a-f]{16}$/);
     expect(a.audio.word.outdated).toBe(false);
-    const b = s.updateNote(n.id, { lemma: "الكِتَاب" });
+    const b = s.updateWord(n.id, { headword: "الكِتَاب" });
     expect(b.audio.word.outdated).toBe(true);
     expect(b.audio.word.key).toBe(a.audio.word.key);
   });
 
   it("replaces a clip with another", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     const a = s.setAudio(n.id, "word", mp3);
     const b = s.setAudio(n.id, "word", other);
     expect(b.audio.word.key).not.toBe(a.audio.word.key);
@@ -220,16 +220,16 @@ describe("audio", () => {
 
   it("rejects bytes that are not MP3 and keeps the clip it had", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     const a = s.setAudio(n.id, "word", mp3);
     expect(() => s.setAudio(n.id, "word", Buffer.from("hello"))).toThrow(/not an MP3/);
     expect(() => s.setAudio(n.id, "word", Buffer.alloc(0))).toThrow(/empty/);
-    expect(s.getNote(n.id)!.audio.word.key).toBe(a.audio.word.key);
+    expect(s.getWord(n.id)!.audio.word.key).toBe(a.audio.word.key);
   });
 
   it("keeps a failure message with the card and the old clip beside it", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     const a = s.setAudio(n.id, "word", mp3);
     const failed = s.setAudioError(n.id, "word", "Google rejected the credentials (401).");
     expect(failed.audio.word.error).toMatch(/401/);
@@ -239,18 +239,18 @@ describe("audio", () => {
 
   it("gives every form its own clip and refuses slots from other cards", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
-    const m = s.createNote({ ...kitab, lemma: "قَلَم" });
+    const n = s.createWord(kitab);
+    const m = s.createWord({ ...kitab, headword: "قَلَم" });
     const withForm = s.setAudio(n.id, n.forms[0].id, mp3);
     expect(withForm.audio[n.forms[0].id].key).not.toBeNull();
-    expect(() => s.setAudio(m.id, n.forms[0].id, mp3)).toThrow(/slot/);
+    expect(() => s.setAudio(m.id, n.forms[0].id, mp3)).toThrow(/clip/);
   });
 
   describe("removing a clip", () => {
     const approvedWithClips = () => {
       const s = openStore(":memory:");
-      const n = s.createNote({ ...kitab, forms: [] });
-      s.updateNote(n.id, { example: "هٰذَا [كِتَابٌ] جَمِيلٌ", exampleEn: "this is a nice book" });
+      const n = s.createWord({ ...kitab, forms: [] });
+      s.updateWord(n.id, { example: "هٰذَا [كِتَابٌ] جَمِيلٌ", exampleEn: "this is a nice book" });
       s.setAudio(n.id, "word", mp3);
       s.setAudio(n.id, "example", other);
       s.approve(n.id);
@@ -268,11 +268,11 @@ describe("audio", () => {
 
     it("keeps the audio file, which another card may share", () => {
       const { s, id } = approvedWithClips();
-      const sibling = s.createNote({ ...kitab, lemma: "قَلَم", forms: [] });
+      const sibling = s.createWord({ ...kitab, headword: "قَلَم", forms: [] });
       const key = s.setAudio(sibling.id, "word", mp3).audio.word.key!;
       s.removeAudio(id, "word");
       expect(fs.existsSync(audioPath(s.root, key))).toBe(true);
-      expect(s.getNote(sibling.id)!.audio.word.key).toBe(key);
+      expect(s.getWord(sibling.id)!.audio.word.key).toBe(key);
     });
 
     it("forgets a failure message together with the clip", () => {
@@ -283,27 +283,27 @@ describe("audio", () => {
 
     it("changes nothing when the slot has no clip", () => {
       const { s, id } = approvedWithClips();
-      const empty = s.createNote({ ...kitab, lemma: "قَلَم", forms: [] });
-      s.updateNote(empty.id, { example: "هٰذَا [قَلَمٌ] جَمِيلٌ", exampleEn: "this is a nice pen" });
+      const empty = s.createWord({ ...kitab, headword: "قَلَم", forms: [] });
+      s.updateWord(empty.id, { example: "هٰذَا [قَلَمٌ] جَمِيلٌ", exampleEn: "this is a nice pen" });
       s.approve(empty.id);
-      const before = s.getNote(empty.id)!;
+      const before = s.getWord(empty.id)!;
       expect(s.removeAudio(empty.id, "word")).toEqual(before);
-      expect(s.getNote(id)!.status).toBe("approved");
+      expect(s.getWord(id)!.status).toBe("approved");
     });
 
     it("refuses a slot that belongs to another card", () => {
       const s = openStore(":memory:");
-      const n = s.createNote(kitab);
-      const m = s.createNote({ ...kitab, lemma: "قَلَم" });
+      const n = s.createWord(kitab);
+      const m = s.createWord({ ...kitab, headword: "قَلَم" });
       s.setAudio(n.id, n.forms[0].id, mp3);
-      expect(() => s.removeAudio(m.id, n.forms[0].id)).toThrow("That audio slot does not belong to this card.");
-      expect(s.getNote(n.id)!.audio[n.forms[0].id].key).not.toBeNull();
+      expect(() => s.removeAudio(m.id, n.forms[0].id)).toThrow("That clip does not belong to this word.");
+      expect(s.getWord(n.id)!.audio[n.forms[0].id].key).not.toBeNull();
     });
   });
 
   it("keeps a failed example generation visible and clears it on success", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     expect(s.setExampleError(n.id, "Mistral is busy (429).").exampleError).toMatch(/429/);
     const ok = s.applyGeneratedExample(n.id, "هٰذَا [كِتَابٌ]", "this is a book");
     expect(ok.exampleError).toBeNull();
@@ -312,9 +312,9 @@ describe("audio", () => {
 
   it("drops a failed example generation once you write an example yourself", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     s.setExampleError(n.id, "Mistral's example was not saved. The sentence has words without a vowel mark: كِتَاب.");
-    const written = s.updateNote(n.id, { example: "هٰذَا [كِتَابٌ] جَدِيدٌ" });
+    const written = s.updateWord(n.id, { example: "هٰذَا [كِتَابٌ] جَدِيدٌ" });
     expect(written.exampleError).toBeNull();
   });
 });
@@ -322,25 +322,25 @@ describe("audio", () => {
 describe("deleting a card", () => {
   it("removes the card and leaves the other cards as they were", () => {
     const s = openStore(":memory:");
-    const gone = s.createNote(kitab);
-    const kept = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen", rank: 121 });
+    const gone = s.createWord(kitab);
+    const kept = s.createWord({ ...kitab, headword: "قَلَم", english: "pen", rank: 121 });
     s.setAudio(gone.id, "word", mp3);
     s.setAudio(kept.id, "word", mp3);
-    s.deleteNote(gone.id);
-    expect(s.getNote(gone.id)).toBeNull();
-    expect(s.findNote(kitab.lemma, kitab.pos)).toBeNull();
-    expect(s.allNotes().map((n) => n.id)).toEqual([kept.id]);
-    expect(s.getNote(kept.id)!.audio.word.key).not.toBeNull();
+    s.deleteWord(gone.id);
+    expect(s.getWord(gone.id)).toBeNull();
+    expect(s.findWord(kitab.headword, kitab.pos)).toBeNull();
+    expect(s.allWords().map((n) => n.id)).toEqual([kept.id]);
+    expect(s.getWord(kept.id)!.audio.word.key).not.toBeNull();
   });
 
   it("leaves no form, clip or tag of the card behind in the workspace", () => {
     inTempDir((dir) => {
       const s = openStore(dir);
-      const n = s.createNote(kitab);
+      const n = s.createWord(kitab);
       s.setAudio(n.id, "word", mp3);
       s.setAudioError(n.id, n.forms[0].id, "Google rejected the credentials (401).");
       s.setTags(n.id, ["a"]);
-      s.deleteNote(n.id);
+      s.deleteWord(n.id);
       s.close();
       const db = new Database(path.join(dir, "vocabulary.db"), { readonly: true });
       const count = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
@@ -351,21 +351,21 @@ describe("deleting a card", () => {
 
   it("lets the same word be started again from nothing", () => {
     const s = openStore(":memory:");
-    const first = s.createNote(kitab);
-    s.updateNote(first.id, { hint: "paper", hintAr: "ليس كَتَب", example: "هٰذَا [كِتَابٌ]", exampleEn: "this is a book" });
+    const first = s.createWord(kitab);
+    s.updateWord(first.id, { hintEn: "paper", hintAr: "ليس كَتَب", example: "هٰذَا [كِتَابٌ]", exampleEn: "this is a book" });
     s.setAudio(first.id, "word", mp3);
-    s.deleteNote(first.id);
-    const again = s.createNote(kitab);
+    s.deleteWord(first.id);
+    const again = s.createWord(kitab);
     expect(again.id).not.toBe(first.id);
-    expect(again).toMatchObject({ hint: "", hintAr: "", example: "", exampleEn: "", status: "draft", audio: {} });
+    expect(again).toMatchObject({ hintEn: "", hintAr: "", example: "", exampleEn: "", status: "draft", audio: {} });
   });
 
   it("does nothing for a card that is already gone", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
-    s.deleteNote(n.id);
-    expect(() => s.deleteNote(n.id)).not.toThrow();
-    expect(() => s.deleteNote("no-such-card")).not.toThrow();
+    const n = s.createWord(kitab);
+    s.deleteWord(n.id);
+    expect(() => s.deleteWord(n.id)).not.toThrow();
+    expect(() => s.deleteWord("no-such-card")).not.toThrow();
   });
 });
 
@@ -383,7 +383,7 @@ describe("audio files that no clip uses", () => {
 
   it("reports the file a removed clip left behind, deletes it, and then finds nothing", () => {
     inWorkspace((s, dir) => {
-      const n = s.createNote(kitab);
+      const n = s.createWord(kitab);
       s.setAudio(n.id, "word", bytes(1));
       expect(s.unusedAudio()).toEqual({ files: 0, bytes: 0 });
       s.removeAudio(n.id, "word");
@@ -398,10 +398,10 @@ describe("audio files that no clip uses", () => {
 
   it("keeps the file of a clip whose text has changed since it was made", () => {
     inWorkspace((s, dir) => {
-      const n = s.createNote(kitab);
+      const n = s.createWord(kitab);
       s.setAudio(n.id, "word", bytes(1));
-      s.updateNote(n.id, { lemma: "كُتُب" });
-      expect(s.getNote(n.id)!.audio.word.outdated).toBe(true);
+      s.updateWord(n.id, { headword: "كُتُب" });
+      expect(s.getWord(n.id)!.audio.word.outdated).toBe(true);
       expect(s.deleteUnusedAudio()).toEqual({ files: 0, bytes: 0 });
       expect(fs.existsSync(fileOf(dir, bytes(1)))).toBe(true);
     });
@@ -409,20 +409,20 @@ describe("audio files that no clip uses", () => {
 
   it("finds the file that a replaced clip left behind and keeps the new one", () => {
     inWorkspace((s, dir) => {
-      const n = s.createNote(kitab);
+      const n = s.createWord(kitab);
       s.setAudio(n.id, "word", bytes(1));
       s.setAudio(n.id, "word", bytes(2));
       expect(s.deleteUnusedAudio()).toEqual({ files: 1, bytes: 8 });
       expect(fs.existsSync(fileOf(dir, bytes(1)))).toBe(false);
       expect(fs.existsSync(fileOf(dir, bytes(2)))).toBe(true);
-      expect(s.getNote(n.id)!.audio.word.key).toBe(audioKey(bytes(2)));
+      expect(s.getWord(n.id)!.audio.word.key).toBe(audioKey(bytes(2)));
     });
   });
 
   it("keeps a file that two clips share until neither has it", () => {
     inWorkspace((s, dir) => {
-      const a = s.createNote(kitab);
-      const b = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen", rank: 121 });
+      const a = s.createWord(kitab);
+      const b = s.createWord({ ...kitab, headword: "قَلَم", english: "pen", rank: 121 });
       s.setAudio(a.id, "word", bytes(1));
       s.setAudio(b.id, "word", bytes(1));
       s.removeAudio(a.id, "word");
@@ -435,12 +435,12 @@ describe("audio files that no clip uses", () => {
 
   it("finds the files that a removed form and a deleted card left behind", () => {
     inWorkspace((s, dir) => {
-      const n = s.createNote(kitab);
+      const n = s.createWord(kitab);
       s.setAudio(n.id, n.forms[0].id, bytes(3));
       s.setAudio(n.id, "word", bytes(4));
-      s.updateNote(n.id, { forms: [] });
+      s.updateWord(n.id, { forms: [] });
       expect(s.unusedAudio()).toEqual({ files: 1, bytes: 8 });
-      s.deleteNote(n.id);
+      s.deleteWord(n.id);
       expect(s.unusedAudio()).toEqual({ files: 2, bytes: 16 });
       expect(s.deleteUnusedAudio()).toEqual({ files: 2, bytes: 16 });
       expect(fs.existsSync(fileOf(dir, bytes(3)))).toBe(false);
@@ -480,9 +480,9 @@ describe("suspending a card", () => {
     const s = openStore(":memory:");
     const n = withExample(s);
     s.approve(n.id);
-    const before = s.getNote(n.id)!;
+    const before = s.getWord(n.id)!;
     const suspended = s.suspend(n.id);
-    expect(suspended).toMatchObject({ suspended: true, status: "approved", updatedAt: before.updatedAt });
+    expect(suspended).toMatchObject({ suspended: true, status: "approved", editedAt: before.editedAt });
     expect(suspended.ankiEdits).toEqual([{ ord: 0, field: "suspended", value: 1, waiting: true }, { ord: 1, field: "suspended", value: 1, waiting: true }]);
     expect(s.ankiPending().map((p) => [p.guid, p.ord, p.field, p.value])).toEqual([[n.id, 0, "suspended", 1], [n.id, 1, "suspended", 1]]);
   });
@@ -504,80 +504,80 @@ describe("suspending a card", () => {
     const r = s.approve(n.id);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.errors.join(" ")).toMatch(/suspend/i);
-    expect(s.getNote(n.id)!.status).toBe("draft");
+    expect(s.getWord(n.id)!.status).toBe("draft");
   });
 
   it("keeps a card suspended while it is edited", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     s.suspend(n.id);
-    expect(s.updateNote(n.id, { english: "a book" }).suspended).toBe(true);
+    expect(s.updateWord(n.id, { english: "a book" }).suspended).toBe(true);
     expect(s.setTags(n.id, ["a"]).suspended).toBe(true);
   });
 
   it("suspends only the cards a word will have: one for a word outside the thousand commonest", () => {
     const s = openStore(":memory:");
-    const n = s.createNote({ ...kitab, rank: 2000 });
+    const n = s.createWord({ ...kitab, rank: 2000 });
     expect(s.suspend(n.id).ankiEdits.map((e) => e.ord)).toEqual([0]);
   });
 
   it("stays suspended when Anki has taken the edits, and after the next sync shows the cards suspended", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     s.suspend(n.id);
     s.acknowledgeAnki(s.ankiPending().map((p) => p.id));
-    expect(s.getNote(n.id)).toMatchObject({ suspended: true, ankiEdits: [{ waiting: false }, { waiting: false }] });
+    expect(s.getWord(n.id)).toMatchObject({ suspended: true, ankiEdits: [{ waiting: false }, { waiting: false }] });
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, true)));
-    expect(s.getNote(n.id)).toMatchObject({ suspended: true, ankiEdits: [] });
+    expect(s.getWord(n.id)).toMatchObject({ suspended: true, ankiEdits: [] });
   });
 
   it("keeps what Mufradat set for a word whose Anki cards are all outside the synced deck, which a sync cannot show, until they are inside it", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     const away = { cards: [], outside: [{ guid: n.id, deck: "Other" }] };
     s.replaceAnkiSync("Arabic MSA Core", away);
     s.suspend(n.id);
     s.setAnkiEdit(n.id, 0, "flag", 7);
     s.acknowledgeAnki(s.ankiPending().map((p) => p.id));
     s.replaceAnkiSync("Arabic MSA Core", away);
-    expect(s.getNote(n.id)).toMatchObject({ suspended: true, anki: { inDeck: false, elsewhere: ["Other"] } });
-    expect(s.getNote(n.id)!.ankiEdits.map((e) => [e.field, e.ord, e.waiting])).toEqual([["flag", 0, false], ["suspended", 0, false], ["suspended", 1, false]]);
+    expect(s.getWord(n.id)).toMatchObject({ suspended: true, anki: { inDeck: false, elsewhere: ["Other"] } });
+    expect(s.getWord(n.id)!.ankiEdits.map((e) => [e.field, e.ord, e.waiting])).toEqual([["flag", 0, false], ["suspended", 0, false], ["suspended", 1, false]]);
     s.unsuspend(n.id);
     s.acknowledgeAnki(s.ankiPending().map((p) => p.id));
     s.replaceAnkiSync("Arabic MSA Core", away);
-    expect(s.getNote(n.id)!.suspended).toBe(false);
+    expect(s.getWord(n.id)!.suspended).toBe(false);
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, false, false)));
-    expect(s.getNote(n.id)).toMatchObject({ suspended: false, ankiEdits: [] });
+    expect(s.getWord(n.id)).toMatchObject({ suspended: false, ankiEdits: [] });
   });
 
   it("goes by Anki alone once the word has a card inside the synced deck, whatever else it has outside it", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     s.suspend(n.id);
     s.acknowledgeAnki(s.ankiPending().map((p) => p.id));
     s.replaceAnkiSync("Arabic MSA Core", { cards: both(n.id, false, false), outside: [{ guid: n.id, deck: "Other" }] });
-    expect(s.getNote(n.id)).toMatchObject({ suspended: false, ankiEdits: [] });
+    expect(s.getWord(n.id)).toMatchObject({ suspended: false, ankiEdits: [] });
   });
 
   it("follows Anki: a word whose cards Anki suspends is suspended, and is free when Anki unsuspends them", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, true)));
-    expect(s.getNote(n.id)).toMatchObject({ suspended: true, status: "draft" });
+    expect(s.getWord(n.id)).toMatchObject({ suspended: true, status: "draft" });
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, false, false)));
-    expect(s.getNote(n.id)!.suspended).toBe(false);
+    expect(s.getWord(n.id)!.suspended).toBe(false);
   });
 
   it("is not suspended when only some of its cards are, and a change made in Mufradat wins over what Anki showed", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, false)));
-    expect(s.getNote(n.id)!.suspended).toBe(false);
+    expect(s.getWord(n.id)!.suspended).toBe(false);
     expect(s.suspend(n.id).suspended).toBe(true);
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, true)));
     s.unsuspend(n.id);
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, true)));
-    expect(s.getNote(n.id)!.suspended).toBe(false);
+    expect(s.getWord(n.id)!.suspended).toBe(false);
   });
 });
 
@@ -590,19 +590,19 @@ describe("what the last sync saw in Anki", () => {
 
   it("is nothing before a sync, and says so", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     expect(s.ankiSync()).toBeNull();
-    expect(s.getNote(n.id)!.anki).toBeNull();
-    expect(s.allNotes()[0].anki).toBeNull();
+    expect(s.getWord(n.id)!.anki).toBeNull();
+    expect(s.allWords()[0].anki).toBeNull();
   });
 
   it("keeps a card's state as Anki has it, a card elsewhere in Anki with its decks, and a card Anki does not have as nowhere", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-10T08:00:00.000Z"));
     const s = openStore(":memory:");
-    const a = s.createNote(kitab);
-    const b = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen" });
-    const c = s.createNote({ ...kitab, lemma: "بَاب", english: "door" });
+    const a = s.createWord(kitab);
+    const b = s.createWord({ ...kitab, headword: "قَلَم", english: "pen" });
+    const c = s.createWord({ ...kitab, headword: "بَاب", english: "door" });
     const matched = s.replaceAnkiSync("Arabic MSA Core", {
       cards: [
         seen(a.id, { ord: 1, flag: 3, suspended: true, deck: "Arabic MSA Core::Lec 2", leech: true }),
@@ -619,24 +619,24 @@ describe("what the last sync saw in Anki", () => {
         { ord: 1, flag: 3, suspended: true, deck: "Arabic MSA Core::Lec 2" },
       ],
     };
-    expect(s.getNote(a.id)!.anki).toEqual(expected);
-    expect(s.getNote(b.id)!.anki).toEqual({ inDeck: false, elsewhere: [] });
-    expect(s.getNote(c.id)!.anki).toEqual({ inDeck: false, elsewhere: ["Archive", "Other"] });
-    expect(Object.fromEntries(s.allNotes().map((n) => [n.id, n.anki]))).toEqual({
+    expect(s.getWord(a.id)!.anki).toEqual(expected);
+    expect(s.getWord(b.id)!.anki).toEqual({ inDeck: false, elsewhere: [] });
+    expect(s.getWord(c.id)!.anki).toEqual({ inDeck: false, elsewhere: ["Archive", "Other"] });
+    expect(Object.fromEntries(s.allWords().map((n) => [n.id, n.anki]))).toEqual({
       [a.id]: expected, [b.id]: { inDeck: false, elsewhere: [] }, [c.id]: { inDeck: false, elsewhere: ["Archive", "Other"] },
     });
   });
 
   it("is replaced as a whole by the next sync, and ignores what is not a word in Mufradat", () => {
     const s = openStore(":memory:");
-    const a = s.createNote(kitab);
-    const b = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen" });
+    const a = s.createWord(kitab);
+    const b = s.createWord({ ...kitab, headword: "قَلَم", english: "pen" });
     s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(a.id, { flag: 7 })], outside: [{ guid: b.id, deck: "Other" }] });
     const matched = s.replaceAnkiSync("Another", { cards: [seen(b.id, { flag: 1 }), seen("a-stranger")], outside: [] });
     expect(matched).toBe(1);
     expect(s.ankiSync()!.root).toBe("Another");
-    expect(s.getNote(a.id)!.anki).toEqual({ inDeck: false, elsewhere: [] });
-    expect(s.getNote(b.id)!.anki).toMatchObject({ inDeck: true, cards: [{ flag: 1 }] });
+    expect(s.getWord(a.id)!.anki).toEqual({ inDeck: false, elsewhere: [] });
+    expect(s.getWord(b.id)!.anki).toMatchObject({ inDeck: true, cards: [{ flag: 1 }] });
   });
 
   it("changes nothing of the card, its approval or its edit times", () => {
@@ -644,20 +644,20 @@ describe("what the last sync saw in Anki", () => {
     const n = withExample(s);
     s.setTags(n.id, ["lesson_1"]);
     s.approve(n.id);
-    const before = { ...s.getNote(n.id)!, anki: null };
+    const before = { ...s.getWord(n.id)!, anki: null };
     s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(n.id, { flag: 7 })], outside: [] });
-    expect({ ...s.getNote(n.id)!, anki: null }).toEqual(before);
-    expect(s.getNote(n.id)!.status).toBe("approved");
+    expect({ ...s.getWord(n.id)!, anki: null }).toEqual(before);
+    expect(s.getWord(n.id)!.status).toBe("approved");
   });
 
   it("goes with the card when it is deleted", () => {
     inTempDir((dir) => {
       const s = openStore(dir);
-      const n = s.createNote(kitab);
-      const m = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen" });
+      const n = s.createWord(kitab);
+      const m = s.createWord({ ...kitab, headword: "قَلَم", english: "pen" });
       s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(n.id, { flag: 7 })], outside: [{ guid: m.id, deck: "Other" }] });
-      s.deleteNote(n.id);
-      s.deleteNote(m.id);
+      s.deleteWord(n.id);
+      s.deleteWord(m.id);
       s.close();
       const db = new Database(path.join(dir, "vocabulary.db"), { readonly: true });
       const count = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
@@ -670,7 +670,7 @@ describe("what the last sync saw in Anki", () => {
 describe("the decks the last sync found", () => {
   it("are those of the cards seen in Anki, each once, and none before a sync", () => {
     const s = openStore(":memory:");
-    const a = s.createNote(kitab);
+    const a = s.createWord(kitab);
     expect(s.ankiDecks()).toEqual([]);
     const seen = (ord: number, deck: string) => ({ guid: a.id, ord, flag: 0, suspended: false, deck, modified: 0, leech: false, marked: false });
     s.replaceAnkiSync("Arabic MSA Core", { cards: [seen(0, "Arabic MSA Core::Lec 3"), seen(1, "Arabic MSA Core::Lec 3")], outside: [] });
@@ -686,7 +686,7 @@ describe("changing a card in Anki from here", () => {
 
   it("keeps an edit with the card, one per card and field, the later one replacing the earlier, and an edit taken back gone", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     expect(n.ankiEdits).toEqual([]);
     s.setAnkiEdit(n.id, 0, "flag", 7);
     s.setAnkiEdit(n.id, 1, "flag", 1);
@@ -699,10 +699,10 @@ describe("changing a card in Anki from here", () => {
       { ord: 0, field: "suspended", value: 1, waiting: true },
       { ord: 1, field: "flag", value: 1, waiting: true },
     ]);
-    expect(s.allNotes()[0].ankiEdits).toEqual(replaced.ankiEdits);
+    expect(s.allWords()[0].ankiEdits).toEqual(replaced.ankiEdits);
     const back = s.setAnkiEdit(n.id, 0, "flag", null);
     expect(back.ankiEdits.map((e) => [e.ord, e.field])).toEqual([[-1, "leech"], [0, "suspended"], [1, "flag"]]);
-    expect(() => s.setAnkiEdit("no-such-card", 0, "flag", 1)).toThrow("There is no such card.");
+    expect(() => s.setAnkiEdit("no-such-card", 0, "flag", 1)).toThrow("There is no such word.");
   });
 
   it("changes nothing of the card, its approval or its edit times", () => {
@@ -710,16 +710,16 @@ describe("changing a card in Anki from here", () => {
     const n = withExample(s);
     s.setTags(n.id, ["lesson_1"]);
     s.approve(n.id);
-    const before = { ...s.getNote(n.id)!, ankiEdits: [] };
+    const before = { ...s.getWord(n.id)!, ankiEdits: [] };
     s.setAnkiEdit(n.id, 0, "flag", 7);
-    expect({ ...s.getNote(n.id)!, ankiEdits: [] }).toEqual(before);
-    expect(s.getNote(n.id)!.status).toBe("approved");
+    expect({ ...s.getWord(n.id)!, ankiEdits: [] }).toEqual(before);
+    expect(s.getWord(n.id)!.status).toBe("approved");
   });
 
   it("lists what Anki has yet to take, each with an id of its own that a newer edit of the same thing replaces", () => {
     const s = openStore(":memory:");
-    const a = s.createNote(kitab);
-    const b = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen" });
+    const a = s.createWord(kitab);
+    const b = s.createWord({ ...kitab, headword: "قَلَم", english: "pen" });
     s.setAnkiEdit(a.id, 0, "flag", 7);
     s.setAnkiEdit(b.id, -1, "leech", 1);
     const first = s.ankiPending();
@@ -737,7 +737,7 @@ describe("changing a card in Anki from here", () => {
 
   it("is done once Anki has taken it: no longer waiting, still counted until the next sync, and an old id takes nothing", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     s.setAnkiEdit(n.id, 0, "flag", 7);
     s.setAnkiEdit(n.id, 1, "flag", 1);
     const [old] = s.ankiPending().filter((p) => p.ord === 0);
@@ -746,7 +746,7 @@ describe("changing a card in Anki from here", () => {
     expect(s.acknowledgeAnki([old.id, "not-an-id"])).toBe(0);
     expect(s.acknowledgeAnki([current.id])).toBe(1);
     expect(s.acknowledgeAnki([current.id])).toBe(0);
-    expect(s.getNote(n.id)!.ankiEdits).toEqual([
+    expect(s.getWord(n.id)!.ankiEdits).toEqual([
       { ord: 0, field: "flag", value: 2, waiting: false },
       { ord: 1, field: "flag", value: 1, waiting: true },
     ]);
@@ -755,22 +755,22 @@ describe("changing a card in Anki from here", () => {
 
   it("is dropped by a sync once Anki has taken it, and kept while Anki has not", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     s.setAnkiEdit(n.id, 0, "flag", 7);
     s.setAnkiEdit(n.id, 1, "flag", 1);
     s.acknowledgeAnki(s.ankiPending().filter((p) => p.ord === 0).map((p) => p.id));
     s.replaceAnkiSync("Arabic MSA Core", tree([seen(n.id, { flag: 7 })]));
-    expect(s.getNote(n.id)!.ankiEdits).toEqual([{ ord: 1, field: "flag", value: 1, waiting: true }]);
+    expect(s.getWord(n.id)!.ankiEdits).toEqual([{ ord: 1, field: "flag", value: 1, waiting: true }]);
   });
 
   it("goes with the card when it is deleted, and comes back with a restored workspace", () => {
     inTempDir((dir) => {
       const s = openStore(dir);
-      const n = s.createNote(kitab);
-      const m = s.createNote({ ...kitab, lemma: "قَلَم", english: "pen" });
+      const n = s.createWord(kitab);
+      const m = s.createWord({ ...kitab, headword: "قَلَم", english: "pen" });
       s.setAnkiEdit(n.id, 0, "flag", 7);
       s.setAnkiEdit(m.id, 0, "flag", 7);
-      s.deleteNote(n.id);
+      s.deleteWord(n.id);
       s.close();
       const db = new Database(path.join(dir, "vocabulary.db"), { readonly: true });
       expect((db.prepare("SELECT COUNT(*) AS n FROM anki_edits").get() as { n: number }).n).toBe(1);
@@ -783,7 +783,7 @@ describe("the workspace version", () => {
   function stamped(version: number, check: (dir: string) => void) {
     inTempDir((dir) => {
       const first = openStore(dir);
-      first.createNote(kitab);
+      first.createWord(kitab);
       first.close();
       const raw = new Database(path.join(dir, "vocabulary.db"));
       raw.pragma(`user_version = ${version}`);
@@ -795,7 +795,7 @@ describe("the workspace version", () => {
   it("opens a workspace of this version, with its cards", () => {
     stamped(SCHEMA_VERSION, (dir) => {
       const again = openStore(dir);
-      expect(again.allNotes()).toHaveLength(1);
+      expect(again.allWords()).toHaveLength(1);
       again.close();
     });
   });
@@ -812,24 +812,24 @@ describe("the workspace version", () => {
 describe("checking the workspace", () => {
   it("reports a healthy workspace as healthy", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     s.setAudio(n.id, "word", mp3);
-    expect(s.check()).toEqual({ cards: 1, approved: 0, integrity: "ok", missingAudio: [] });
+    expect(s.check()).toEqual({ words: 1, approved: 0, integrity: "ok", missingAudio: [] });
   });
 
   it("reports a clip whose file is gone with its card and slot", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     s.setAudio(n.id, "word", mp3);
     fs.rmSync(audioPath(s.root, audioKey(mp3)));
     expect(s.check().missingAudio).toEqual([
-      { noteId: n.id, lemma: "كِتَاب", slot: "word", slotName: "word", key: audioKey(mp3) },
+      { noteId: n.id, headword: "كِتَاب", slot: "word", slotName: "word", key: audioKey(mp3) },
     ]);
   });
 
   it("names a form's clip by the form's label", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
+    const n = s.createWord(kitab);
     const form = n.forms[0];
     s.setAudio(n.id, form.id, mp3);
     fs.rmSync(audioPath(s.root, audioKey(mp3)));
@@ -838,9 +838,9 @@ describe("checking the workspace", () => {
 
   it("counts the cards and the approved ones", () => {
     const s = openStore(":memory:");
-    const n = s.createNote(kitab);
-    s.createNote({ ...kitab, lemma: "قَلَم", english: "pen", forms: [] });
+    const n = s.createWord(kitab);
+    s.createWord({ ...kitab, headword: "قَلَم", english: "pen", forms: [] });
     s.approve(n.id);
-    expect(s.counts()).toEqual({ cards: 2, approved: 1 });
+    expect(s.counts()).toEqual({ words: 2, approved: 1 });
   });
 });

@@ -7,16 +7,16 @@ const now = new Date(2026, 10, 6, 12, 0, 0);
 const at = (day: number, hour = 12) => new Date(2026, 10, day, hour, 0, 0).toISOString();
 
 const row = (over: Partial<WordRow>): WordRow => ({
-  id: null, rank: null, lemma: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], anki: null, pending: false, ...over,
+  id: null, rank: null, headword: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "todo", edited: null, tags: [], anki: null, pending: false, ...over,
 });
 
 const rows: WordRow[] = [
-  row({ rank: 1, lemma: "كِتَاب", english: "book", gender: "m", root: "ك ت ب", status: "approved", edited: at(1), id: "a" }),
-  row({ rank: 2, lemma: "كَتَبَ", english: "to write", pos: "verb", verbForm: "I", root: "ك ت ب", status: "progress", edited: at(5), id: "b" }),
-  row({ rank: 3, lemma: "مَدْرَسَة", english: "school", gender: "f", root: "د ر س", status: "ready", edited: at(6, 9), id: "c" }),
-  row({ rank: 4, lemma: "أَنَّ", english: "that", pos: "conj" }),
-  row({ rank: null, lemma: "إِنَّ", english: "indeed", pos: "particle", status: "progress", edited: at(6, 10), id: "d" }),
-  row({ rank: 2500, lemma: "مَكْتَبَة", english: "library, bookshop", gender: "f", root: "ك ت ب" }),
+  row({ rank: 1, headword: "كِتَاب", english: "book", gender: "m", root: "ك ت ب", status: "approved", edited: at(1), id: "a" }),
+  row({ rank: 2, headword: "كَتَبَ", english: "to write", pos: "verb", verbForm: "I", root: "ك ت ب", status: "progress", edited: at(5), id: "b" }),
+  row({ rank: 3, headword: "مَدْرَسَة", english: "school", gender: "f", root: "د ر س", status: "ready", edited: at(6, 9), id: "c" }),
+  row({ rank: 4, headword: "أَنَّ", english: "that", pos: "conj" }),
+  row({ rank: null, headword: "إِنَّ", english: "indeed", pos: "particle", status: "progress", edited: at(6, 10), id: "d" }),
+  row({ rank: 2500, headword: "مَكْتَبَة", english: "library, bookshop", gender: "f", root: "ك ت ب" }),
 ];
 
 const findIn = (among: WordRow[], text: string) => {
@@ -100,7 +100,7 @@ describe("filtering by field", () => {
   });
 
   it("matches a suspended row only for status:suspended", () => {
-    const suspended = row({ rank: 7, lemma: "\u0645\u064e\u0648\u0642\u0648\u0641", english: "suspended", status: "suspended", edited: at(2), id: "s" });
+    const suspended = row({ rank: 7, headword: "\u0645\u064e\u0648\u0642\u0648\u0641", english: "suspended", status: "suspended", edited: at(2), id: "s" });
     const ask = (text: string) => findIn([...rows, suspended], text);
     expect(ask("status:suspended")).toEqual(["suspended"]);
     expect(ask("status:progress,ready,approved")).toEqual(["book", "to write", "school", "indeed"]);
@@ -147,9 +147,9 @@ describe("sorting", () => {
 
 describe("matching a tag", () => {
   const tagged = [
-    row({ rank: 1, lemma: "واحد", english: "one", tags: ["lesson_1"], id: "t1" }),
-    row({ rank: 2, lemma: "عشرة", english: "ten", tags: ["lesson_10", "extra"], id: "t2" }),
-    row({ rank: 3, lemma: "بدون", english: "none", tags: [], id: "t3" }),
+    row({ rank: 1, headword: "واحد", english: "one", tags: ["lesson_1"], id: "t1" }),
+    row({ rank: 2, headword: "عشرة", english: "ten", tags: ["lesson_10", "extra"], id: "t2" }),
+    row({ rank: 3, headword: "بدون", english: "none", tags: [], id: "t3" }),
   ];
   const ask = (text: string) => findIn(tagged, text);
 
@@ -178,9 +178,9 @@ describe("matching with a pattern", () => {
 
   it("matches tags and roots with re:", () => {
     const tagged = [
-      row({ rank: 1, lemma: "واحد", english: "one", tags: ["lesson_1"], id: "t1" }),
-      row({ rank: 2, lemma: "عشرة", english: "ten", tags: ["lesson_10"], id: "t2" }),
-      row({ rank: 3, lemma: "مدرسة", english: "school", root: "د ر س", id: "t3" }),
+      row({ rank: 1, headword: "واحد", english: "one", tags: ["lesson_1"], id: "t1" }),
+      row({ rank: 2, headword: "عشرة", english: "ten", tags: ["lesson_10"], id: "t2" }),
+      row({ rank: 3, headword: "مدرسة", english: "school", root: "د ر س", id: "t3" }),
     ];
       const ask = (text: string) => findIn(tagged, text);
     expect(ask("tag:re:lesson_[0-9]+")).toEqual(["one", "ten"]);

@@ -10,7 +10,7 @@ export const POST = (req: Request) =>
   handle(async () => {
     const { id, slot } = await readJson(req);
     const { cfg, store } = context();
-    const note = store.needNote(id);
+    const note = store.needWord(id);
     if (typeof slot !== "string") throw new Refused("slot must be text.");
     const text = slotText(note, slot);
     if (!text?.trim()) throw new Refused("There is no Arabic text for that clip.");

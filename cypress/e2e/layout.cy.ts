@@ -30,7 +30,7 @@ describe("the layout of a card", () => {
         cy.viewport(width, height);
         cy.openWord(6);
         cy.location("pathname").then((path) => {
-          cy.request("PUT", `/api/notes/${path.split("/").pop()}`, { example: "لَدَيْهِ سَيَّارَةٌ [خَاصَّةٌ]", exampleEn: "He has a private car." });
+          cy.request("PUT", `/api/words/${path.split("/").pop()}`, { example: "لَدَيْهِ سَيَّارَةٌ [خَاصَّةٌ]", exampleEn: "He has a private car." });
           cy.visit(path);
           cy.hydrated(by("Hint English"));
         });
@@ -92,7 +92,7 @@ describe("the layout of a card", () => {
           cy.openWord(rank);
           if (written) {
             cy.location("pathname").then((path) => {
-              cy.request("PUT", `/api/notes/${path.split("/").pop()}`, { example: "كَانَ [الْكِتَابُ] جَمِيلًا جِدًّا", exampleEn: "The book was very beautiful." });
+              cy.request("PUT", `/api/words/${path.split("/").pop()}`, { example: "كَانَ [الْكِتَابُ] جَمِيلًا جِدًّا", exampleEn: "The book was very beautiful." });
               cy.visit(path);
               cy.hydrated(by("Hint English"));
             });

@@ -1,14 +1,14 @@
 "use client";
 import { useRef } from "react";
 import type { AnkiEditRequest } from "@/lib/anki-state";
-import type { Note } from "@/lib/types";
+import type { Word } from "@/lib/types";
 import AnkiSection from "./AnkiSection";
 import Details from "./Details";
 import Modal from "./Modal";
 import Tags from "./Tags";
 
 export default function TagsAndDetailsDialog(props: {
-  note: Note;
+  note: Word;
   open: boolean;
   /** What to bring to hand when it opens: the tag field, the In Anki section, or the Suspended switch. */
   focus: "tags" | "anki" | "suspension";
@@ -52,7 +52,7 @@ export default function TagsAndDetailsDialog(props: {
     >
       <div className="p-6">
         <h2 id="tags-and-details-title" className="flex items-baseline gap-3 text-xl font-semibold tracking-title">
-          Tags and details of <span className="ar text-ar-sm" lang="ar" dir="rtl">{note.lemma}</span>
+          Tags and details of <span className="ar text-ar-sm" lang="ar" dir="rtl">{note.headword}</span>
         </h2>
         <div className="min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:gap-x-10">
           <div>

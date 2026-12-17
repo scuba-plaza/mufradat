@@ -77,7 +77,7 @@ export default function ExportButton({ q, count, known }: { q: string; count: nu
       <button
         type="button"
         className="action min-h-control min-w-control px-0"
-        title={`Export ${count} approved ${plural(count, "card")}`}
+        title={`Export ${count} approved ${plural(count, "word")}`}
         disabled={count === 0}
         style={{ anchorName: anchor }}
         onClick={openDialog}
@@ -94,7 +94,7 @@ export default function ExportButton({ q, count, known }: { q: string; count: nu
             void exportDeck();
           }}
         >
-          <h2 id={`${id}-title`} className="text-xl font-semibold tracking-title">Export approved cards</h2>
+          <h2 id={`${id}-title`} className="text-xl font-semibold tracking-title">Export approved words</h2>
           {settings && target !== null && (
             <div className="mt-2 space-y-1">
               {exportSentences(settings, target, count, known).map((line) => <p key={line}>{line}</p>)}
@@ -127,7 +127,7 @@ export default function ExportButton({ q, count, known }: { q: string; count: nu
             <button type="button" className="action" onClick={() => setOpen(false)}>Cancel</button>
             <button type="submit" className="action-main" disabled={"error" in parsed || preparing} aria-busy={preparing || undefined}>
               {preparing && <Spinner size={14} />}
-              {preparing ? "Exporting" : `Export ${count} ${plural(count, "card")}`}
+              {preparing ? "Exporting" : `Export ${count} ${plural(count, "word")}`}
             </button>
           </div>
         </form>
@@ -142,7 +142,7 @@ export default function ExportButton({ q, count, known }: { q: string; count: nu
       >
         {message}
       </div>
-      <p role="status" className="sr-only">{preparing ? "Preparing the deck…" : ""}</p>
+      <p role="status" className="sr-only">{preparing ? "Preparing the package…" : ""}</p>
     </>
   );
 }

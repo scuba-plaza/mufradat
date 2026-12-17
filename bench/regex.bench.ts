@@ -1,6 +1,6 @@
 import { it } from "vitest";
 import { compile } from "@mufradat/regex";
-import { rankedWords, wiktionaryWords } from "../src/lib/lexicon";
+import { rankedEntries, wiktionaryEntries } from "../src/lib/lexicon";
 import { fold } from "../src/lib/query/fuzzy";
 import { createPike } from "../packages/regex/src/exec/pike";
 import { compileProgram } from "../packages/regex/src/program/compile";
@@ -49,8 +49,8 @@ const write = (line: string) => process.stdout.write(`${line}\n`);
 const group = (n: number) => n.toLocaleString("en-US");
 
 function lexicon(): Corpus {
-  const rows = [...rankedWords(), ...wiktionaryWords().filter((word) => word.rank === 0)];
-  return { label: "lexicon", texts: rows.flatMap((row) => [fold(row.lemma), fold(row.english)]) };
+  const rows = [...rankedEntries(), ...wiktionaryEntries().filter((word) => word.rank === 0)];
+  return { label: "lexicon", texts: rows.flatMap((row) => [fold(row.headword), fold(row.english)]) };
 }
 
 function randomAB(length: number): Corpus {

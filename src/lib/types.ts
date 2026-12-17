@@ -9,7 +9,7 @@ export const POS_LABELS: Record<POS, string> = {
   intj: "interjection", phrase: "phrase", det: "determiner",
 };
 
-type CardStatus = "draft" | "approved";
+type Approval = "draft" | "approved";
 export type WordStatus = "todo" | "progress" | "ready" | "approved" | "suspended";
 
 /** "word", "example", or a form id. */
@@ -29,26 +29,26 @@ export interface Clip {
   outdated: boolean;
 }
 
-export interface Note {
+export interface Word {
   id: string;
-  lemma: string;
+  headword: string;
   english: string;
   pos: POS;
   gender: string;
   root: string;
   verbForm: string;
-  hint: string;
+  hintEn: string;
   hintAr: string;
   example: string;
   exampleEn: string;
   exampleError: string | null;
   rank: number;
-  status: CardStatus;
+  status: Approval;
   /** True when every Anki card of the word is suspended, in Anki or by a change not yet applied there; such a word is skipped by Continue, the arrows and the export. */
   suspended: boolean;
   createdAt: string;
-  updatedAt: string;
-  /** When the tags last really changed. Tags never touch updatedAt, so the export reads this one too. */
+  editedAt: string;
+  /** When the tags last really changed. Tags never touch editedAt, so the export reads this one too. */
   tagsEditedAt: string | null;
   forms: Form[];
   audio: Record<Slot, Clip>;
@@ -96,7 +96,7 @@ export interface Flag {
 
 /** In the order they are offered. The colours and numbers are Anki's own. */
 export const FLAGS: readonly Flag[] = [
-  { number: 7, colour: "purple", fix: "hint", label: "Hint missing", meaning: "a similar card exists and the hint (disambiguation note) is missing" },
+  { number: 7, colour: "purple", fix: "hint", label: "Hint missing", meaning: "a similar word exists and the English hint that tells them apart is missing" },
   { number: 1, colour: "red", fix: "audio", label: "Audio wrong", meaning: "the audio is missing or wrong" },
   { number: 2, colour: "orange", fix: "arabic", label: "Arabic wrong", meaning: "the vowel marks or the spelling are wrong" },
   { number: 4, colour: "blue", fix: "english", label: "English wrong", meaning: "the English meaning or the example translation is wrong" },
@@ -110,8 +110,8 @@ export const flagOf = (number: number): Flag | undefined => FLAGS.find((f) => f.
 /** The colour and, for a reserved flag, the error it stands for. */
 export const flagTitle = (f: Flag): string => `${f.colour[0].toUpperCase()}${f.colour.slice(1)} flag${f.fix ? `: ${f.label}` : ""}`;
 
-export interface NewNote {
-  lemma: string;
+export interface NewWord {
+  headword: string;
   english: string;
   pos: POS;
   gender?: string;
@@ -121,14 +121,14 @@ export interface NewNote {
   forms?: { label: string; arabic: string }[];
 }
 
-export interface NoteEdit {
-  lemma?: string;
+export interface WordEdit {
+  headword?: string;
   english?: string;
   pos?: POS;
   gender?: string;
   root?: string;
   verbForm?: string;
-  hint?: string;
+  hintEn?: string;
   hintAr?: string;
   example?: string;
   exampleEn?: string;
@@ -139,7 +139,7 @@ export interface NoteEdit {
 export interface WordRow {
   id: string | null;
   rank: number | null;
-  lemma: string;
+  headword: string;
   english: string;
   pos: POS;
   gender: string;
@@ -161,14 +161,14 @@ export type AnkiRow =
 
 interface MissingAudio {
   noteId: string;
-  lemma: string;
+  headword: string;
   slot: Slot;
   slotName: string;
   key: string;
 }
 
 export interface WorkspaceCheck {
-  cards: number;
+  words: number;
   approved: number;
   integrity: string;
   missingAudio: MissingAudio[];
@@ -182,7 +182,7 @@ export interface SnapshotInfo {
   reason: SnapshotReason;
   createdAt: string;
   schema: number;
-  cards: number;
+  words: number;
   approved: number;
   clips: number;
   unavailable: number;

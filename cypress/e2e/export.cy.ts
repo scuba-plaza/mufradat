@@ -12,17 +12,17 @@ const deckHeaders = {
 };
 const dialog = "dialog[open]";
 const ROOT = "Arabic MSA Core";
-const exportNow = /^Export \d+ cards?$/;
+const exportNow = /^Export \d+ words?$/;
 const tagged: string[] = [];
-const title = (count: number) => `Export ${count} approved ${count === 1 ? "card" : "cards"}`;
+const title = (count: number) => `Export ${count} approved ${count === 1 ? "word" : "words"}`;
 
-function approvedCard(rank: number, tags: string[] = []) {
+function approvedWord(rank: number, tags: string[] = []) {
   cy.visit(`/open?rank=${rank}`);
   cy.location("pathname").then((path) => {
     const id = path.split("/").pop()!;
     tagged.push(id);
-    cy.request("POST", `/api/notes/${id}/approve`, {});
-    cy.request("PUT", `/api/notes/${id}/tags`, { tags });
+    cy.request("POST", `/api/words/${id}/approve`, {});
+    cy.request("PUT", `/api/words/${id}/tags`, { tags });
   });
 }
 
@@ -40,15 +40,15 @@ function visit(path: string) {
 describe("the export icon", () => {
   afterEach(() => {
     tagged.splice(0).forEach((id) => {
-      cy.request("PUT", `/api/notes/${id}/tags`, { tags: [] });
-      cy.request("PUT", `/api/notes/${id}`, {});
+      cy.request("PUT", `/api/words/${id}/tags`, { tags: [] });
+      cy.request("PUT", `/api/words/${id}`, {});
     });
   });
 
-  it("sits right of Search, is named by how many approved cards the search holds, and exports exactly those", () => {
-    approvedCard(4405);
-    approvedCard(4401, [tag]);
-    approvedCard(4402, [tag]);
+  it("sits right of Search, is named by how many approved words the search holds, and exports exactly those", () => {
+    approvedWord(4405);
+    approvedWord(4401, [tag]);
+    approvedWord(4402, [tag]);
     visit(`/?q=${encodeURIComponent(`tag:${tag}`)}`);
     cy.get(exportButton).should("have.attr", "title", title(2));
     cy.get(exportButton).should("not.have.attr", "aria-label");
@@ -75,8 +75,8 @@ describe("the export icon", () => {
     });
   });
 
-  it("counts every approved card for an empty search and asks for the whole deck", () => {
-    approvedCard(4403);
+  it("counts every approved word for an empty search and asks for the whole deck", () => {
+    approvedWord(4403);
     visit("/");
     cy.request("/api/backups").its("body.check.approved").then((approved: number) => {
       cy.get(exportButton).should("have.attr", "title", title(approved));
@@ -86,14 +86,14 @@ describe("the export icon", () => {
     cy.wait("@export").its("request.url").should("not.include", "q=");
   });
 
-  it("is disabled, titled Export 0 approved cards, when the search holds none", () => {
+  it("is disabled, titled Export 0 approved words, when the search holds none", () => {
     visit(`/?q=${encodeURIComponent("tag:none_such")}`);
     cy.get(exportButton).should("be.disabled");
-    cy.get(exportButton).should("have.attr", "title", "Export 0 approved cards");
+    cy.get(exportButton).should("have.attr", "title", "Export 0 approved words");
   });
 
   it("ignores text typed in the bar until it is searched", () => {
-    approvedCard(4404, [tag]);
+    approvedWord(4404, [tag]);
     visit(`/?q=${encodeURIComponent(`tag:${tag}`)}`);
     cy.get(exportButton).invoke("attr", "title").then((before) => {
       cy.get(searchBar).clear().type("tag:other");
@@ -105,7 +105,7 @@ describe("the export icon", () => {
   });
 
   it("shows a spinner in the dialog's button while the deck is built, moves nothing behind it, and asks for the deck once however often it is pressed", () => {
-    approvedCard(4403);
+    approvedWord(4403);
     visit("/");
     cy.intercept("GET", "/api/export*", { delay: 1500, headers: deckHeaders, body: "x" }).as("export");
     cy.get(exportButton).click();
@@ -126,7 +126,7 @@ describe("the export icon", () => {
             expect(after).to.deep.equal(before);
           });
           cy.get(status).then(($line) => expect($line[0].getBoundingClientRect().height).to.be.at.most(1));
-          cy.get(status).should("have.text", "Preparing the deck…");
+          cy.get(status).should("have.text", "Preparing the package…");
           cy.get(dialog).should("not.exist");
           cy.get(status).should("have.text", "");
         });
@@ -136,7 +136,7 @@ describe("the export icon", () => {
   });
 
   it("says why when the export is refused, saves nothing, keeps the tabs where they are, and closes the message with Escape", () => {
-    approvedCard(4403);
+    approvedWord(4403);
     visit("/");
     const placed = ($tabs: JQuery<HTMLElement>) => $tabs[0].getBoundingClientRect().top + $tabs[0].ownerDocument.defaultView!.scrollY;
     cy.task<string[]>("downloads").then((before) => {
@@ -154,7 +154,7 @@ describe("the export icon", () => {
   });
 
   it("says Request failed (500). when the server answers with something that is not JSON", () => {
-    approvedCard(4403);
+    approvedWord(4403);
     visit("/");
     cy.intercept("GET", "/api/export*", { statusCode: 500, headers: { "Content-Type": "text/html" }, body: "<!DOCTYPE html><p>oops</p>" });
     startExport();
@@ -162,7 +162,7 @@ describe("the export icon", () => {
   });
 
   it("says Request failed (400). when the refusal carries no message", () => {
-    approvedCard(4403);
+    approvedWord(4403);
     visit("/");
     cy.intercept("GET", "/api/export*", { statusCode: 400, body: {} });
     startExport();
@@ -171,7 +171,7 @@ describe("the export icon", () => {
 
   it("keeps the icon in the row and the message inside the window, and does not scroll sideways, at 390px", () => {
     cy.viewport(390, 844);
-    approvedCard(4403);
+    approvedWord(4403);
     visit("/");
     cy.intercept("GET", "/api/export*", { statusCode: 400, body: { error: "The audio for كِتَابٌ (word) is missing from the workspace. ".repeat(4) } });
     startExport();
@@ -197,9 +197,9 @@ describe("the export icon", () => {
       cy.request("POST", "/api/anki/sync");
     });
 
-    it("says where the cards go and which stay, exports into the named subdeck, rejects a name Anki would not keep, and offers the subdecks it knows", () => {
-      approvedCard(4401, [tag]);
-      approvedCard(4402, [tag]);
+    it("says where the words go and which stay, exports into the named subdeck, rejects a name Anki would not keep, and offers the subdecks it knows", () => {
+      approvedWord(4401, [tag]);
+      approvedWord(4402, [tag]);
       cy.then(() => {
         cy.task("ankiCollection", {
           decks: [ROOT, `${ROOT}::Lec 1`],
@@ -210,9 +210,9 @@ describe("the export icon", () => {
       visit(`/?q=${encodeURIComponent(`tag:${tag}`)}`);
       cy.get(exportButton).click();
       cy.get(dialog).within(() => {
-        cy.contains("h2", "Export approved cards");
-        cy.contains(`1 card is new to Anki and goes to the Anki deck “${ROOT}”.`);
-        cy.contains("1 card is already in Anki and stays where it is.");
+        cy.contains("h2", "Export approved words");
+        cy.contains(`1 word is new to Anki and goes to the Anki deck “${ROOT}”.`);
+        cy.contains("1 word is already in Anki and stays where it is.");
         cy.get('datalist option[value="Lec 1"]').should("exist");
         cy.get("input").should("have.value", "");
         cy.get("input").type("Lec 3 :: Verbs");
@@ -243,18 +243,18 @@ describe("the export icon", () => {
       cy.get("dialog[open] input").should("have.value", "");
     });
 
-    it("says that nothing is known of Anki before the first sync, and puts every card in the one deck named", () => {
-      approvedCard(4403);
+    it("says that nothing is known of Anki before the first sync, and puts every word in the one deck named", () => {
+      approvedWord(4403);
       cy.intercept("GET", "/api/anki", { body: { root: ROOT, syncedAt: null, subdecks: [] } });
       visit("/");
       cy.get(exportButton).click();
-      cy.get(dialog).should("contain", "Mufradat has not synced with Anki yet, so every card goes to the Anki deck “" + ROOT + "”.");
+      cy.get(dialog).should("contain", "Mufradat has not synced with Anki yet, so every word goes to the Anki deck “" + ROOT + "”.");
       cy.get(dialog).find("input").type("Lec 3");
-      cy.get(dialog).should("contain", `every card goes to the Anki deck “${ROOT}::Lec 3”.`);
+      cy.get(dialog).should("contain", `every word goes to the Anki deck “${ROOT}::Lec 3”.`);
     });
 
     it("closes with Escape or Cancel and asks for nothing", () => {
-      approvedCard(4403);
+      approvedWord(4403);
       visit("/");
       cy.intercept("GET", "/api/export*").as("export");
       cy.get(exportButton).click();
@@ -269,7 +269,7 @@ describe("the export icon", () => {
   });
 
   it("has no accessibility problems on the home page with the icon, in light and dark", () => {
-    approvedCard(4403);
+    approvedWord(4403);
     visit("/");
     cy.axe();
     cy.colorScheme("dark");

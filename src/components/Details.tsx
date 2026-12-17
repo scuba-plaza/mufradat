@@ -1,8 +1,8 @@
 "use client";
-import { POS_LABELS, POS_VALUES, type Note } from "@/lib/types";
+import { POS_LABELS, POS_VALUES, type Word } from "@/lib/types";
 import InlineText from "./InlineText";
 
-export default function Details({ note, save }: { note: Note; save: (patch: Record<string, unknown>) => void }) {
+export default function Details({ note, save }: { note: Word; save: (patch: Record<string, unknown>) => void }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="grid gap-1">

@@ -2,7 +2,7 @@
 import type { Ref } from "react";
 import { cardName, cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, LEECH_ORD, type AnkiEditRequest } from "@/lib/anki-state";
 import { changedHere } from "@/lib/anki-time";
-import { FLAGS, flagTitle, type AnkiEdit, type Note } from "@/lib/types";
+import { FLAGS, flagTitle, type AnkiEdit, type Word } from "@/lib/types";
 import { ankiStatus } from "./anki-sentences";
 
 type OnEdit = (requests: AnkiEditRequest[]) => void;
@@ -33,7 +33,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
-function CardBlock({ note, ord, onEdit }: { note: Note; ord: number; onEdit: OnEdit }) {
+function AnkiCardBlock({ note, ord, onEdit }: { note: Word; ord: number; onEdit: OnEdit }) {
   const name = cardName(ord);
   const flag = effectiveFlag(note, ord);
   const seen = note.anki?.inDeck ? note.anki.cards.find((c) => c.ord === ord) : undefined;
@@ -54,7 +54,7 @@ function CardBlock({ note, ord, onEdit }: { note: Note; ord: number; onEdit: OnE
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {seen && <span className="min-w-0 break-all text-xs text-quiet">{seen.deck}</span>}
           {suspended && <span>Suspended</span>}
-          <Waiting edits={waiting} name={`the ${name} card`} onEdit={onEdit} />
+          <Waiting edits={waiting} name={`the ${name} Anki card`} onEdit={onEdit} />
         </div>
       )}
     </li>
@@ -62,7 +62,7 @@ function CardBlock({ note, ord, onEdit }: { note: Note; ord: number; onEdit: OnE
 }
 
 /** What the last sync saw of the word in Anki, and the flags and leech tag it should have there; its suspension is changed by the Suspended switch in the details. */
-export default function AnkiSection({ note, onEdit, ref }: { note: Note; onEdit: OnEdit; ref?: Ref<HTMLElement> }) {
+export default function AnkiSection({ note, onEdit, ref }: { note: Word; onEdit: OnEdit; ref?: Ref<HTMLElement> }) {
   const anki = note.anki;
   const said = ankiStatus(anki, note.status === "approved", note.suspended);
   const waiting = note.ankiEdits.some((e) => e.waiting);
@@ -72,7 +72,7 @@ export default function AnkiSection({ note, onEdit, ref }: { note: Note; onEdit:
       <div className="mt-3 grid gap-4 text-sm">
         {said && <p className="text-quiet">{said}</p>}
         <ul className="grid gap-4">
-          {cardOrds(note).map((ord) => <CardBlock key={ord} note={note} ord={ord} onEdit={onEdit} />)}
+          {cardOrds(note).map((ord) => <AnkiCardBlock key={ord} note={note} ord={ord} onEdit={onEdit} />)}
         </ul>
         <div role="group" aria-label="The word in Anki" className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <Toggle label="Leech in Anki" checked={effectiveLeech(note)} onChange={(value) => onEdit([{ field: "leech", value }])} />

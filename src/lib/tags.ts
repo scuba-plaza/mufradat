@@ -13,6 +13,6 @@ export function parseTags(input: unknown): { tags: string[] } | { error: string 
     if (tag.length > MAX_TAG_LENGTH) return { error: `A tag is at most ${MAX_TAG_LENGTH} characters.` };
     tags.add(tag);
   }
-  if (tags.size > MAX_TAGS) return { error: `A card has at most ${MAX_TAGS} tags.` };
+  if (tags.size > MAX_TAGS) return { error: `A word has at most ${MAX_TAGS} tags.` };
   return { tags: [...tags].sort() };
 }

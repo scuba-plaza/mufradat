@@ -11,7 +11,7 @@ import { openStore, SCHEMA_VERSION } from "./store";
 
 const mp3 = Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]);
 const kitab = {
-  lemma: "كِتَاب", english: "book", pos: "noun" as const, gender: "m", rank: 120,
+  headword: "كِتَاب", english: "book", pos: "noun" as const, gender: "m", rank: 120,
   forms: [{ label: "pl.", arabic: "كُتُب" }],
 };
 
@@ -50,42 +50,42 @@ const at = (iso: string) => ({ now: new Date(iso) });
 describe("restoring a snapshot", () => {
   it("brings the workspace back, a reset card with its forms, and takes no snapshot of the state it replaces", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
-    store.deleteNote(card.id);
-    const later = store.createNote({ ...kitab, lemma: "قَلَم", english: "pen", forms: [] });
+    store.deleteWord(card.id);
+    const later = store.createWord({ ...kitab, headword: "قَلَم", english: "pen", forms: [] });
     restoreSnapshot(store, snapshot.id, at("2026-11-06T11:00:00Z"));
     const back = openStore(root);
-    expect(back.getNote(card.id)?.forms.map((f) => [f.label, f.arabic])).toEqual([["pl.", "كُتُب"]]);
-    expect(back.getNote(later.id)).toBeNull();
+    expect(back.getWord(card.id)?.forms.map((f) => [f.label, f.arabic])).toEqual([["pl.", "كُتُب"]]);
+    expect(back.getWord(later.id)).toBeNull();
     expect(listSnapshots(root).map((s) => s.reason)).toEqual(["manual"]);
   });
 
   it("brings back when a card's tags last changed, so the next export still tells Anki", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     store.setTags(card.id, ["lesson_1"]);
-    const stamp = store.getNote(card.id)!.tagsEditedAt;
+    const stamp = store.getWord(card.id)!.tagsEditedAt;
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
     store.setTags(card.id, ["lesson_2"]);
     restoreSnapshot(store, snapshot.id, at("2026-11-06T11:00:00Z"));
-    const back = openStore(root).getNote(card.id)!;
+    const back = openStore(root).getWord(card.id)!;
     expect([back.tags, back.tagsEditedAt]).toEqual([["lesson_1"], stamp]);
   });
 
   it("brings back what the last sync saw in Anki", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     store.replaceAnkiSync("Arabic MSA Core", { cards: [{ guid: card.id, ord: 0, flag: 7, suspended: false, deck: "Arabic MSA Core", modified: 5, leech: false, marked: false }], outside: [] });
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
     store.replaceAnkiSync("Arabic MSA Core", { cards: [], outside: [] });
     restoreSnapshot(store, snapshot.id, at("2026-11-06T11:00:00Z"));
-    expect(openStore(root).getNote(card.id)!.anki).toMatchObject({ inDeck: true, cards: [{ flag: 7 }] });
+    expect(openStore(root).getWord(card.id)!.anki).toMatchObject({ inDeck: true, cards: [{ flag: 7 }] });
   });
 
   it("brings back the changes waiting for Anki, with the ids the add-on knows them by", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     store.setAnkiEdit(card.id, 0, "flag", 7);
     const waiting = store.ankiPending();
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
@@ -96,25 +96,25 @@ describe("restoring a snapshot", () => {
 
   it("plays the card's clip after a restore, also after Prune audio", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     store.setAudio(card.id, "word", mp3);
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
-    store.deleteNote(card.id);
+    store.deleteWord(card.id);
     store.deleteUnusedAudio();
     restoreSnapshot(store, snapshot.id);
     const back = openStore(root);
-    const key = back.getNote(card.id)!.audio.word.key!;
+    const key = back.getWord(card.id)!.audio.word.key!;
     expect(fs.readFileSync(audioPath(root, key))).toEqual(mp3);
   });
 
   it("snapshots and restores a workspace that has cards and no audio folder at all", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
     expect(snapshot.clips).toBe(0);
-    store.deleteNote(card.id);
+    store.deleteWord(card.id);
     restoreSnapshot(store, snapshot.id);
-    expect(openStore(root).getNote(card.id)?.lemma).toBe("كِتَاب");
+    expect(openStore(root).getWord(card.id)?.headword).toBe("كِتَاب");
   });
 });
 
@@ -140,19 +140,19 @@ describe("refusing a restore", () => {
 
   it.each(tamperings)("refuses %s and changes nothing", (_name, tamper, message) => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     store.setAudio(card.id, "word", mp3);
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
-    const later = store.createNote({ ...kitab, lemma: "قَلَم", english: "pen", forms: [] });
-    tamper(root, snapshot.id, store.getNote(card.id)!.audio.word.key!);
+    const later = store.createWord({ ...kitab, headword: "قَلَم", english: "pen", forms: [] });
+    tamper(root, snapshot.id, store.getWord(card.id)!.audio.word.key!);
     expect(() => restoreSnapshot(store, snapshot.id)).toThrow(message);
-    expect(store.getNote(later.id)?.lemma).toBe("قَلَم");
+    expect(store.getWord(later.id)?.headword).toBe("قَلَم");
     expect(listSnapshots(root).map((s) => s.id)).toEqual([snapshot.id]);
   });
 
   it("refuses an id that is not a snapshot, also one that walks out of the snapshot folder into a real one", () => {
     const { store } = workspace();
-    store.createNote(kitab);
+    store.createWord(kitab);
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
     for (const id of ["../x", "20260101T000000Z-manual", `../snapshots/${snapshot.id}`]) {
       expect(() => restoreSnapshot(store, id), id).toThrow("There is no such backup.");
@@ -163,7 +163,7 @@ describe("refusing a restore", () => {
 describe("taking a snapshot of an imperfect workspace", () => {
   it("still takes the snapshot when clips are missing or damaged, and counts them", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     const other = Buffer.from([0xff, 0xfb, 0x90, 0x00, 9, 9, 9, 9]);
     store.setAudio(card.id, "word", mp3);
     store.setAudio(card.id, card.forms[0].id, other);
@@ -171,9 +171,9 @@ describe("taking a snapshot of an imperfect workspace", () => {
     fs.writeFileSync(audioPath(root, audioKey(other)), Buffer.from("damaged"));
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
     expect(snapshot).toMatchObject({ clips: 0, unavailable: 2 });
-    store.deleteNote(card.id);
+    store.deleteWord(card.id);
     restoreSnapshot(store, snapshot.id);
-    expect(openStore(root).getNote(card.id)?.lemma).toBe("كِتَاب");
+    expect(openStore(root).getWord(card.id)?.headword).toBe("كِتَاب");
   });
 });
 
@@ -187,7 +187,7 @@ describe("listing snapshots", () => {
 
   it("ignores folders that are not finished snapshots", () => {
     const { root, store } = workspace();
-    store.createNote(kitab);
+    store.createWord(kitab);
     const real = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
     const base = path.join(root, "snapshots");
     fs.mkdirSync(path.join(base, ".partial-20261106T110000Z-manual"));
@@ -201,7 +201,7 @@ describe("listing snapshots", () => {
 
   it("lists the newest snapshot first", () => {
     const { root, store } = workspace();
-    store.createNote(kitab);
+    store.createWord(kitab);
     for (const time of ["10:00", "11:00", "09:00"]) createSnapshot(store, "manual", at(`2026-11-06T${time}:00Z`));
     expect(listSnapshots(root).map((s) => s.id)).toEqual([
       "20261106T110000Z-manual",
@@ -214,7 +214,7 @@ describe("listing snapshots", () => {
 describe("snapshots made within the same second", () => {
   it("keeps both and lists the later one first", () => {
     const { root, store } = workspace();
-    store.createNote(kitab);
+    store.createWord(kitab);
     const first = createSnapshot(store, "manual", at("2026-11-06T14:03:22Z"));
     const second = createSnapshot(store, "manual", at("2026-11-06T14:03:22Z"));
     expect([first.id, second.id]).toEqual(["20261106T140322Z-manual", "20261106T140322Z-manual-2"]);
@@ -223,7 +223,7 @@ describe("snapshots made within the same second", () => {
 
   it("leaves nothing behind when a snapshot cannot be taken", () => {
     const { root, store } = workspace();
-    store.createNote(kitab);
+    store.createWord(kitab);
     store.close();
     expect(() => createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"))).toThrow();
     const retry = createSnapshot(openStore(root), "manual", at("2026-11-06T10:00:00Z"));
@@ -234,7 +234,7 @@ describe("snapshots made within the same second", () => {
 describe("restoring over damaged audio", () => {
   it("replaces a damaged clip in the audio folder with the snapshot's good copy", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     store.setAudio(card.id, "word", mp3);
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
     fs.writeFileSync(audioPath(root, audioKey(mp3)), Buffer.from("damaged"));
@@ -246,7 +246,7 @@ describe("restoring over damaged audio", () => {
 describe("deleting a snapshot", () => {
   it("frees only its database copy and the clips that only it held", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     const form = card.forms[0].id;
     const twelve = Buffer.concat([mp3, Buffer.alloc(4)]);
     store.setAudio(card.id, form, mp3);
@@ -274,7 +274,7 @@ describe("applying retention as snapshots are taken", () => {
 
   it("keeps only the newest daily snapshots the count allows", () => {
     const { root, store } = workspace();
-    store.createNote(kitab);
+    store.createWord(kitab);
     for (const time of ["10:00", "11:00", "12:00"]) {
       createSnapshot(store, "daily", { now: new Date(`2026-11-06T${time}:00Z`), limits: limits(2) });
     }
@@ -283,7 +283,7 @@ describe("applying retention as snapshots are taken", () => {
 
   it("removes the oldest automatic snapshot that the byte budget cannot hold", () => {
     const { root, store } = workspace();
-    store.createNote(kitab);
+    store.createWord(kitab);
     const first = createSnapshot(store, "daily", { now: new Date("2026-11-06T10:00:00Z"), limits: limits(14) });
     const second = createSnapshot(store, "daily", {
       now: new Date("2026-11-06T11:00:00Z"),
@@ -294,7 +294,7 @@ describe("applying retention as snapshots are taken", () => {
 
   it("never removes a manual snapshot, whatever the budget", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     store.setAudio(card.id, "word", mp3);
     const older = createSnapshot(store, "manual", at("2026-11-06T08:00:00Z"));
     const newer = createSnapshot(store, "manual", at("2026-11-06T09:00:00Z"));
@@ -304,7 +304,7 @@ describe("applying retention as snapshots are taken", () => {
 
   it("reports what the snapshots use, counting manual ones only in the total", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     store.setAudio(card.id, "word", mp3);
     const manual = createSnapshot(store, "manual", at("2026-11-06T09:00:00Z"));
     expect(snapshotUsage(root)).toEqual({ automaticBytes: 0, totalBytes: manual.dbBytes + 8, budgetBytes: 1073741824 });
@@ -314,18 +314,18 @@ describe("applying retention as snapshots are taken", () => {
 describe("retention never gets in the way of a restore", () => {
   it("does not prune the snapshot it is restoring", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     const limits = { dailyKeep: 2, budgetBytes: Infinity };
     const oldest = createSnapshot(store, "daily", { now: new Date("2026-11-06T10:00:00Z"), limits });
     createSnapshot(store, "daily", { now: new Date("2026-11-06T11:00:00Z"), limits });
-    store.deleteNote(card.id);
+    store.deleteWord(card.id);
     restoreSnapshot(store, oldest.id, { now: new Date("2026-11-06T12:00:00Z"), limits });
-    expect(openStore(root).getNote(card.id)?.lemma).toBe("كِتَاب");
+    expect(openStore(root).getWord(card.id)?.headword).toBe("كِتَاب");
   });
 
   it("still takes the snapshot when retention cannot run", () => {
     const { root, store } = workspace();
-    store.createNote(kitab);
+    store.createWord(kitab);
     fs.mkdirSync(path.join(root, "snapshots"));
     fs.writeFileSync(path.join(root, "snapshots", "audio"), "in the way");
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -362,7 +362,7 @@ describe("deciding whether a daily snapshot is due", () => {
 describe("importing a backup", () => {
   it("brings a backup into a fresh workspace as an imported snapshot that a restore turns into the cards, approvals and clips", async () => {
     const source = workspace();
-    const card = source.store.createNote(kitab);
+    const card = source.store.createWord(kitab);
     source.store.setAudio(card.id, "word", mp3);
     expect(source.store.approve(card.id).ok).toBe(true);
     const made = createSnapshot(source.store, "manual", at("2026-11-06T10:00:00Z"));
@@ -370,10 +370,10 @@ describe("importing a backup", () => {
 
     const fresh = workspace();
     const imported = importBackup(fresh.root, zip, at("2026-11-07T09:00:00Z"));
-    expect(imported).toMatchObject({ reason: "imported", cards: 1, approved: 1, clips: 1, unavailable: 0 });
+    expect(imported).toMatchObject({ reason: "imported", words: 1, approved: 1, clips: 1, unavailable: 0 });
     restoreSnapshot(fresh.store, imported.id, at("2026-11-07T09:05:00Z"));
     const back = openStore(fresh.root);
-    expect(back.getNote(card.id)).toMatchObject({ lemma: "كِتَاب", status: "approved" });
+    expect(back.getWord(card.id)).toMatchObject({ headword: "كِتَاب", status: "approved" });
     expect(fs.readFileSync(audioPath(fresh.root, audioKey(mp3)))).toEqual(mp3);
   });
 });
@@ -392,7 +392,7 @@ describe("refusing an import", () => {
 
   function pieces(): Pieces {
     const source = workspace();
-    const card = source.store.createNote(kitab);
+    const card = source.store.createWord(kitab);
     source.store.setAudio(card.id, "word", mp3);
     const made = createSnapshot(source.store, "manual", at("2026-11-06T10:00:00Z"));
     const dir = path.join(source.root, "snapshots", made.id);
@@ -499,19 +499,19 @@ describe("refusing an import", () => {
     const p = pieces();
     const zip = await zipFrom([["manifest.json", json({ ...p.manifest, cards: 999, approved: 999 })], ["vocabulary.db", p.db], [entry(keyA), mp3]]);
     const imported = importBackup(workspace().root, zip, now);
-    expect(imported).toMatchObject({ cards: 1, approved: 0 });
+    expect(imported).toMatchObject({ words: 1, approved: 0 });
   });
 });
 
 describe("a damaged clip in the snapshot folder", () => {
   it("is replaced from the live clip by the next snapshot, so that later snapshots still restore", () => {
     const { root, store } = workspace();
-    const card = store.createNote(kitab);
+    const card = store.createWord(kitab);
     store.setAudio(card.id, "word", mp3);
     createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
     fs.writeFileSync(snapshotAudioPath(root, audioKey(mp3)), Buffer.alloc(0));
     const later = createSnapshot(store, "manual", at("2026-11-06T11:00:00Z"));
-    store.deleteNote(card.id);
+    store.deleteWord(card.id);
     fs.rmSync(path.join(root, "audio"), { recursive: true });
     restoreSnapshot(store, later.id, at("2026-11-06T12:00:00Z"));
     expect(fs.readFileSync(audioPath(root, audioKey(mp3)))).toEqual(mp3);

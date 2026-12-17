@@ -13,7 +13,7 @@ function openWord(rank: number) {
 }
 
 function setTags(tags: string[]) {
-  cy.location("pathname").then((path) => cy.request("PUT", `/api/notes/${path.split("/").pop()}/tags`, { tags }));
+  cy.location("pathname").then((path) => cy.request("PUT", `/api/words/${path.split("/").pop()}/tags`, { tags }));
 }
 
 function reopen() {
@@ -25,8 +25,8 @@ function reopen() {
 describe("the tags and details of a card", () => {
   afterEach(() => {
     tagged.splice(0).forEach((id) => {
-      cy.request("PUT", `/api/notes/${id}/tags`, { tags: [] });
-      cy.request("PUT", `/api/notes/${id}`, {});
+      cy.request("PUT", `/api/words/${id}/tags`, { tags: [] });
+      cy.request("PUT", `/api/words/${id}`, {});
     });
   });
 
@@ -80,7 +80,7 @@ describe("the tags and details of a card", () => {
 
   it("leaves an approved card approved", () => {
     openWord(4205);
-    cy.location("pathname").then((path) => cy.request("POST", `/api${path.replace("/cards", "/notes")}/approve`, {}));
+    cy.location("pathname").then((path) => cy.request("POST", `/api${path}/approve`, {}));
     cy.request("/api/backups").its("body.check.approved").then((before) => {
       cy.reload();
       cy.hydrated(by("Hint English"));
@@ -130,7 +130,7 @@ describe("the tags and details of a card", () => {
 
   it("says why a detail was refused, inside the dialog, and keeps the height of the dialog", () => {
     openWord(4208);
-    cy.intercept("PUT", "/api/notes/*", { statusCode: 500, body: { error: "The disk is full." } });
+    cy.intercept("PUT", "/api/words/*", { statusCode: 500, body: { error: "The disk is full." } });
     cy.get(tagsButton).click();
     cy.get("dialog[open]").then(($dialog) => {
       const before = $dialog[0].getBoundingClientRect().height;

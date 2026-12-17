@@ -6,7 +6,7 @@ import { cardOrds, inAnki } from "./anki-state";
 import { exportMod } from "./anki-time";
 import { audioFileName, slotLabel, type ClipPlace } from "./audio";
 import { plainExample, splitExample } from "./validate";
-import { POS_LABELS, type Note } from "./types";
+import { POS_LABELS, type Word } from "./types";
 import { zipStored } from "./zip";
 
 const MODEL_NAME = "Arabic MSA Word";
@@ -58,19 +58,19 @@ const ARABIC_RUN = /[\u0600-\u06FF\u0750-\u077F]+(?:[\s،]+[\u0600-\u06FF\u0750-
 const arabicSpan = (escaped: string) => `<span class="ar" lang="ar" dir="rtl">${escaped}</span>`;
 const markArabic = (s: string) => escapeHtml(s).replace(ARABIC_RUN, arabicSpan);
 
-function formsHtml(n: Note): string {
+function formsHtml(n: Word): string {
   return n.forms
     .map((f) => `<span class="form"><span class="lbl">${escapeHtml(f.label)}</span>${arabicSpan(escapeHtml(f.arabic))}</span>`)
     .join(" ");
 }
 
-function exampleHtml(n: Note): string {
+function exampleHtml(n: Word): string {
   const p = splitExample(n.example);
   if (!p) return escapeHtml(plainExample(n.example));
   return escapeHtml(p.before) + "<b>" + escapeHtml(p.target) + "</b>" + escapeHtml(p.after);
 }
 
-function detailsHtml(n: Note): string {
+function detailsHtml(n: Word): string {
   const parts: string[] = [];
   if (n.gender === "m") parts.push("masc.");
   else if (n.gender === "f") parts.push("fem.");
@@ -100,7 +100,7 @@ export const deckIdFor = (name: string): number => stableId("deck", name);
 const stripHtml = (s: string) => s.replace(/<[^>]*>/g, "").trim();
 const checksum = (s: string) => parseInt(createHash("sha1").update(stripHtml(s)).digest("hex").slice(0, 8), 16);
 
-function studyOrder(a: Note, b: Note): number {
+function studyOrder(a: Word, b: Word): number {
   if (a.rank > 0 && b.rank > 0 && a.rank !== b.rank) return a.rank - b.rank;
   if ((a.rank > 0) !== (b.rank > 0)) return a.rank > 0 ? -1 : 1;
   return a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
@@ -153,8 +153,8 @@ const TEMPLATE_FILES = [
  * Builds an .apkg from approved notes. `readAudio` returns the bytes of a clip by key.
  * The same notes in any order give the same bytes.
  */
-export function buildApkg(notes: Note[], readAudio: (key: string, place: ClipPlace) => Uint8Array, opts: ExportOptions, everyCard: Note[] = notes): Buffer<ArrayBuffer> {
-  if (notes.length === 0) throw new Error("There are no approved cards to export.");
+export function buildApkg(notes: Word[], readAudio: (key: string, place: ClipPlace) => Uint8Array, opts: ExportOptions, everyWord: Word[] = notes): Buffer<ArrayBuffer> {
+  if (notes.length === 0) throw new Error("There are no approved words to export.");
   const resources = opts.resources ?? path.join(process.cwd(), "data");
   const templates = Object.fromEntries(
     TEMPLATE_FILES.map((f) => [f, fs.readFileSync(path.join(resources, "template", f), "utf8")]),
@@ -165,7 +165,7 @@ export function buildApkg(notes: Note[], readAudio: (key: string, place: ClipPla
   const target = opts.subdeck ? `${opts.deckName}::${opts.subdeck}` : opts.deckName;
   const ordered = [...notes].sort(studyOrder);
   const unranked = new Map(
-    [...new Map([...everyCard, ...notes].map((n) => [n.id, n])).values()]
+    [...new Map([...everyWord, ...notes].map((n) => [n.id, n])).values()]
       .filter((n) => n.rank <= 0)
       .sort(studyOrder)
       .map((n, i) => [n.id, i + 1]),
@@ -173,9 +173,9 @@ export function buildApkg(notes: Note[], readAudio: (key: string, place: ClipPla
   const media = new Map<string, Uint8Array>([[FONT_MEDIA_NAME, font]]);
   const rows = ordered.map((n) => {
     const v = Object.fromEntries(FIELDS.map((f) => [f, ""])) as Record<Field, string>;
-    v.Arabic = escapeHtml(n.lemma);
+    v.Arabic = escapeHtml(n.headword);
     v.English = escapeHtml(n.english);
-    v.Hint = markArabic(n.hint);
+    v.Hint = markArabic(n.hintEn);
     v.HintArabic = markArabic(n.hintAr);
     v.Forms = formsHtml(n);
     v.Example = n.example.trim() ? exampleHtml(n) : "";
@@ -188,7 +188,7 @@ export function buildApkg(notes: Note[], readAudio: (key: string, place: ClipPla
     const use = (slot: string) => {
       const key = n.audio[slot]?.key;
       if (!key) return "";
-      media.set(audioFileName(key), readAudio(key, { lemma: n.lemma, slotName: slotLabel(n.forms, slot) }));
+      media.set(audioFileName(key), readAudio(key, { headword: n.headword, slotName: slotLabel(n.forms, slot) }));
       return soundTag(key);
     };
     v.WordAudio = use("word");
@@ -226,17 +226,17 @@ export function buildApkg(notes: Note[], readAudio: (key: string, place: ClipPla
     }),
     JSON.stringify(DECK_CONFIG),
   );
-  const insertNote = db.prepare("INSERT INTO notes VALUES (?, ?, ?, ?, -1, ?, ?, ?, ?, 0, '')");
-  const insertCard = db.prepare("INSERT INTO cards VALUES (?, ?, ?, ?, ?, -1, 0, 0, ?, 0, 0, 0, 0, 0, 0, 0, 0, '')");
+  const insertAnkiNote = db.prepare("INSERT INTO notes VALUES (?, ?, ?, ?, -1, ?, ?, ?, ?, 0, '')");
+  const insertAnkiCard = db.prepare("INSERT INTO cards VALUES (?, ?, ?, ?, ?, -1, 0, 0, ?, 0, 0, 0, 0, 0, 0, 0, 0, '')");
   const seen = new Map<number, string>();
   db.transaction(() => {
     for (const r of rows) {
       const nid = stableId("note", r.n.id);
-      if (seen.has(nid)) throw new Error(`Cards ${seen.get(nid)} and ${r.n.id} collide on id ${nid}.`);
+      if (seen.has(nid)) throw new Error(`Words ${seen.get(nid)} and ${r.n.id} collide on id ${nid}.`);
       seen.set(nid, r.n.id);
-      insertNote.run(nid, r.n.id, opts.modelId, r.mod, ` ${r.tags.join(" ")} `, FIELDS.map((f) => r.v[f]).join("\x1f"),
+      insertAnkiNote.run(nid, r.n.id, opts.modelId, r.mod, ` ${r.tags.join(" ")} `, FIELDS.map((f) => r.v[f]).join("\x1f"),
         stripHtml(r.v.Arabic), checksum(r.v.Arabic));
-      for (const c of r.cards) insertCard.run(stableId("card", r.n.id, String(c.ord)), nid, deckIdFor(r.deck), c.ord, r.mod, c.due);
+      for (const c of r.cards) insertAnkiCard.run(stableId("card", r.n.id, String(c.ord)), nid, deckIdFor(r.deck), c.ord, r.mod, c.due);
     }
   })();
   const collection = db.serialize();

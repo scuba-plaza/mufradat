@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { context } from "@/lib/server";
-import { openCard } from "@/lib/words";
+import { openWord } from "@/lib/words";
 import { tempWorkspace, withParams } from "@/lib/testing/workspace";
 import { PUT } from "./route";
 
 const put = (id: string, body: unknown) =>
   PUT(
-    new Request(`http://127.0.0.1/api/notes/${id}/tags`, {
+    new Request(`http://127.0.0.1/api/words/${id}/tags`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -19,25 +19,25 @@ describe("setting a card's tags through the API", () => {
 
   it("saves the tags as stored", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
+    const id = openWord(store, { rank: 10 })!;
     const res = await put(id, { tags: ["Lesson 1", "lesson_2", "  Grammar  ", "grammar"] });
     expect(res.status).toBe(200);
     const { note } = await res.json();
     expect(note.tags).toEqual(["grammar", "lesson_1", "lesson_2"]);
-    expect(store.getNote(id)!.tags).toEqual(["grammar", "lesson_1", "lesson_2"]);
+    expect(store.getWord(id)!.tags).toEqual(["grammar", "lesson_1", "lesson_2"]);
   });
 
   it("turns every kind of space into _, including the next-line character", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
+    const id = openWord(store, { rank: 10 })!;
     const res = await put(id, { tags: ["a\u0085b", "c\u00a0d", "e\tf"] });
     expect((await res.json()).note.tags).toEqual(["a_b", "c_d", "e_f"]);
   });
 
   it("leaves an approved card approved", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
-    store.updateNote(id, { example: "هٰذَا [كِتَابٌ] جَمِيلٌ", exampleEn: "this is a nice book" });
+    const id = openWord(store, { rank: 10 })!;
+    store.updateWord(id, { example: "هٰذَا [كِتَابٌ] جَمِيلٌ", exampleEn: "this is a nice book" });
     store.approve(id);
     const { note } = await (await put(id, { tags: ["lesson_1"] })).json();
     expect(note.status).toBe("approved");
@@ -46,10 +46,10 @@ describe("setting a card's tags through the API", () => {
 
   const refusal = async (body: unknown) => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
+    const id = openWord(store, { rank: 10 })!;
     store.setTags(id, ["kept"]);
     const res = await put(id, body);
-    expect(store.getNote(id)!.tags).toEqual(["kept"]);
+    expect(store.getWord(id)!.tags).toEqual(["kept"]);
     return { status: res.status, body: await res.json() };
   };
 
@@ -65,7 +65,7 @@ describe("setting a card's tags through the API", () => {
       status: 400,
       body: { error: "A tag is at most 40 characters." },
     });
-    const id = openCard(context().store, { rank: 11 })!;
+    const id = openWord(context().store, { rank: 11 })!;
     expect((await put(id, { tags: ["x".repeat(40)] })).status).toBe(200);
   });
 
@@ -73,9 +73,9 @@ describe("setting a card's tags through the API", () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => `tag${i}`);
     expect(await refusal({ tags: many(21) })).toEqual({
       status: 400,
-      body: { error: "A card has at most 20 tags." },
+      body: { error: "A word has at most 20 tags." },
     });
-    const id = openCard(context().store, { rank: 11 })!;
+    const id = openWord(context().store, { rank: 11 })!;
     expect((await put(id, { tags: many(20) })).status).toBe(200);
   });
 
@@ -85,10 +85,10 @@ describe("setting a card's tags through the API", () => {
 
   it("clears the tags for an empty list", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
+    const id = openWord(store, { rank: 10 })!;
     store.setTags(id, ["a"]);
     const res = await put(id, { tags: [] });
     expect(res.status).toBe(200);
-    expect(store.getNote(id)!.tags).toEqual([]);
+    expect(store.getWord(id)!.tags).toEqual([]);
   });
 });

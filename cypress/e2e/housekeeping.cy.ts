@@ -38,7 +38,7 @@ describe("deleting the audio that no clip uses", () => {
     unusedFile(302);
     unused().should("deep.equal", { files: 2, bytes: 16 });
     openDialog();
-    cy.get(dialog).should("contain", "Delete 2 unused audio files (16 B)?").and("contain", "Cards keep every clip they use.");
+    cy.get(dialog).should("contain", "Delete 2 unused audio files (16 B)?").and("contain", "Words keep every clip they use.");
     cy.get(dialog).contains("button", "Delete").should("have.css", "background-color", "rgb(193, 63, 58)");
     cy.get(dialog).contains("button", "Cancel").should("have.css", "background-color", "rgba(0, 0, 0, 0)");
     cy.get(dialog).contains("button", "Cancel").click();

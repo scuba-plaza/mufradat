@@ -1,13 +1,13 @@
 import { effectiveFlag, effectiveLeech, effectiveSuspended, inAnki } from "./anki-state";
 import { changedHere } from "./anki-time";
-import { cardForRank, lookup, rankedWords, wiktionaryWords } from "./lexicon";
+import { wordForRank, lookup, rankedEntries, wiktionaryEntries } from "./lexicon";
 import { wordStatus } from "./missing";
 import { parseQuery, type Query } from "./query/parse";
 import { runQuery } from "./query/run";
 import type { Store } from "./store";
-import { POS_VALUES, type AnkiRow, type NewNote, type Note, type POS, type WordRow } from "./types";
+import { POS_VALUES, type AnkiRow, type NewWord, type Word, type POS, type WordRow } from "./types";
 
-const ankiRow = (n: Note): AnkiRow | null =>
+const ankiRow = (n: Word): AnkiRow | null =>
   n.anki && (n.anki.inDeck
     ? {
         inDeck: true, leech: effectiveLeech(n), marked: n.anki.marked, changed: changedHere(n),
@@ -15,23 +15,23 @@ const ankiRow = (n: Note): AnkiRow | null =>
       }
     : { inDeck: false, elsewhere: n.anki.elsewhere });
 
-const fromCard = (n: Note): WordRow => ({
+const fromWord = (n: Word): WordRow => ({
   id: n.id,
   rank: n.rank > 0 ? n.rank : null,
-  lemma: n.lemma,
+  headword: n.headword,
   english: n.english,
   pos: n.pos,
   gender: n.gender,
   root: n.root,
   verbForm: n.verbForm,
   status: wordStatus(n),
-  edited: n.updatedAt,
+  edited: n.editedAt,
   tags: n.tags,
   anki: ankiRow(n),
   pending: n.ankiEdits.some((e) => e.waiting),
 });
 
-const notStarted = (row: Pick<WordRow, "rank" | "lemma" | "english" | "pos" | "gender" | "root" | "verbForm">): WordRow => ({
+const notStarted = (row: Pick<WordRow, "rank" | "headword" | "english" | "pos" | "gender" | "root" | "verbForm">): WordRow => ({
   ...row,
   id: null,
   status: "todo",
@@ -41,33 +41,33 @@ const notStarted = (row: Pick<WordRow, "rank" | "lemma" | "english" | "pos" | "g
   pending: false,
 });
 
-const entryKey = (lemma: string, pos: POS) => `${lemma}|${pos}`;
+const entryKey = (headword: string, pos: POS) => `${headword}|${pos}`;
 
-function listRows(notes: Note[], withEntries: boolean): WordRow[] {
+function listRows(notes: Word[], withEntries: boolean): WordRow[] {
   const byRank = new Map(notes.filter((n) => n.rank > 0).map((n) => [n.rank, n]));
-  const listed = rankedWords().map((w) => {
+  const listed = rankedEntries().map((w) => {
     const card = byRank.get(w.rank);
-    return card ? fromCard(card) : notStarted(w);
+    return card ? fromWord(card) : notStarted(w);
   });
   const added = notes.filter((n) => n.rank === 0).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  if (!withEntries) return [...listed, ...added.map(fromCard)];
-  const cards = new Map(added.map((n) => [entryKey(n.lemma, n.pos), n]));
-  const entries = wiktionaryWords().filter((e) => e.rank === 0);
-  const listedEntries = new Set(entries.map((e) => entryKey(e.lemma, e.pos)));
+  if (!withEntries) return [...listed, ...added.map(fromWord)];
+  const cards = new Map(added.map((n) => [entryKey(n.headword, n.pos), n]));
+  const entries = wiktionaryEntries().filter((e) => e.rank === 0);
+  const listedEntries = new Set(entries.map((e) => entryKey(e.headword, e.pos)));
   return [
     ...listed,
     ...entries.map((e) => {
-      const card = cards.get(entryKey(e.lemma, e.pos));
-      return card ? fromCard(card) : notStarted({ ...e, rank: null });
+      const card = cards.get(entryKey(e.headword, e.pos));
+      return card ? fromWord(card) : notStarted({ ...e, rank: null });
     }),
-    ...added.filter((n) => !listedEntries.has(entryKey(n.lemma, n.pos))).map(fromCard),
+    ...added.filter((n) => !listedEntries.has(entryKey(n.headword, n.pos))).map(fromWord),
   ];
 }
 
 /** What Continue and the arrows over the whole list visit: a suspended word is listed and searchable but set aside. */
 const queued = (r: WordRow) => r.status !== "suspended";
 
-export const wordRows = (store: Store): WordRow[] => listRows(store.allNotes(), false);
+export const wordRows = (store: Store): WordRow[] => listRows(store.allWords(), false);
 
 /** Cards being worked on come first, then words not started, then approved cards, and last the suspended ones. */
 function group(r: WordRow): number {
@@ -123,7 +123,7 @@ interface View {
 function evaluate(store: Store, text: string, now: Date): { error: string } | { query: Query; start: WordRow[]; rows: WordRow[] } {
   const parsed = parseQuery(text);
   if ("error" in parsed) return { error: parsed.error };
-  const every = listRows(store.allNotes(), parsed.query.searchesText);
+  const every = listRows(store.allWords(), parsed.query.searchesText);
   const start = text.trim() === "" ? defaultOrder(every) : every;
   return { query: parsed.query, start, rows: runQuery(start, parsed.query, now) };
 }
@@ -133,24 +133,24 @@ export function view(store: Store, text: string, now: Date = new Date()): View {
   return "error" in found ? { rows: [], error: found.error, sort: null } : { rows: found.rows, error: null, sort: found.query.sort };
 }
 
-function bareCard(target: { rank: number } | { lemma: string; pos: string }): NewNote | null {
-  if ("rank" in target) return cardForRank(target.rank);
+function bareWord(target: { rank: number } | { headword: string; pos: string }): NewWord | null {
+  if ("rank" in target) return wordForRank(target.rank);
   if (!POS_VALUES.includes(target.pos as POS)) return null;
-  return lookup(target.lemma).find((c) => c.lemma === target.lemma && c.pos === target.pos) ?? null;
+  return lookup(target.headword).find((c) => c.headword === target.headword && c.pos === target.pos) ?? null;
 }
 
 /** The id of the card for a ranked word or a Wiktionary entry, creating the bare card if there is none. */
-export function openCard(store: Store, target: { rank: number } | { lemma: string; pos: string }): string | null {
-  const card = bareCard(target);
+export function openWord(store: Store, target: { rank: number } | { headword: string; pos: string }): string | null {
+  const card = bareWord(target);
   if (!card) return null;
-  return store.findNote(card.lemma, card.pos) ?? store.createNote(card).id;
+  return store.findWord(card.headword, card.pos) ?? store.createWord(card).id;
 }
 
 /** Where "next" leads: the card Continue opens, created bare on first use, or the words page when none is left. */
-export function nextCardPath(store: Store): string {
+export function nextWordPath(store: Store): string {
   const target = continueTarget(store);
-  const id = target?.id ?? (target?.rank ? openCard(store, { rank: target.rank }) : null);
-  return id ? `/cards/${id}` : "/";
+  const id = target?.id ?? (target?.rank ? openWord(store, { rank: target.rank }) : null);
+  return id ? `/words/${id}` : "/";
 }
 
 const WALK_ALL = "-rank:none sort:rank";
@@ -171,13 +171,13 @@ export function neighbour(store: Store, id: string, q: string, direction: "previ
   return (direction === "next" ? rows.find(after) : [...rows].reverse().find((r) => !after(r))) ?? null;
 }
 
-export function cardPath(id: string, q = ""): string {
-  return q === "" ? `/cards/${id}` : `/cards/${id}?${new URLSearchParams({ q })}`;
+export function wordPath(id: string, q = ""): string {
+  return q === "" ? `/words/${id}` : `/words/${id}?${new URLSearchParams({ q })}`;
 }
 
 export function rowHref(row: WordRow, q = ""): string {
-  if (row.id) return cardPath(row.id, q);
-  const params = new URLSearchParams(row.rank ? { rank: String(row.rank) } : { lemma: row.lemma, pos: row.pos });
+  if (row.id) return wordPath(row.id, q);
+  const params = new URLSearchParams(row.rank ? { rank: String(row.rank) } : { headword: row.headword, pos: row.pos });
   if (q !== "") params.set("q", q);
   return `/open?${params}`;
 }

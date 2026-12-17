@@ -20,11 +20,11 @@ const g = globalThis as unknown as { __mufradat?: Entry };
 function ensureDaily(entry: Entry, now: Date): void {
   const day = localDay(now);
   if (entry.dailyDay === day) return;
-  const { cards } = entry.store.counts();
-  if (cards === 0) return;
+  const { words } = entry.store.counts();
+  if (words === 0) return;
   entry.dailyDay = day;
   try {
-    if (dailyDue(listSnapshots(entry.store.root), now, cards)) createSnapshot(entry.store, "daily", { now });
+    if (dailyDue(listSnapshots(entry.store.root), now, words)) createSnapshot(entry.store, "daily", { now });
   } catch (error) {
     console.error(error);
   }

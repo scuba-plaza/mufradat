@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
 import { writeChanges } from "@/lib/anki-changes";
 import { context, fail, handle, readJson } from "@/lib/server";
-import { POS_VALUES, type NoteEdit, type POS } from "@/lib/types";
+import { POS_VALUES, type WordEdit, type POS } from "@/lib/types";
 import type { IdContext } from "../../route-helpers";
 
 export const dynamic = "force-dynamic";
 
-const TEXT_FIELDS = ["lemma", "english", "gender", "root", "verbForm", "hint", "hintAr", "example", "exampleEn"] as const;
+const TEXT_FIELDS = ["headword", "english", "gender", "root", "verbForm", "hintEn", "hintAr", "example", "exampleEn"] as const;
 
 export const PUT = (req: Request, { params }: IdContext) =>
   handle(async () => {
     const body = await readJson(req);
-    const edit: NoteEdit = {};
+    const edit: WordEdit = {};
     for (const key of TEXT_FIELDS) if (typeof body[key] === "string") edit[key] = body[key];
     if (typeof body.pos === "string") {
       if (!POS_VALUES.includes(body.pos as POS)) return fail("Unknown part of speech.");
@@ -24,13 +24,13 @@ export const PUT = (req: Request, { params }: IdContext) =>
         arabic: String(f.arabic ?? ""),
       }));
     }
-    return NextResponse.json({ note: context().store.updateNote((await params).id, edit) });
+    return NextResponse.json({ note: context().store.updateWord((await params).id, edit) });
   });
 
 export const DELETE = (_req: Request, { params }: IdContext) =>
   handle(async () => {
     const { store } = context();
-    store.deleteNote((await params).id);
+    store.deleteWord((await params).id);
     writeChanges(store);
     return new Response(null, { status: 204 });
   });

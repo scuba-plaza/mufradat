@@ -66,7 +66,7 @@ export default function UnusedAudio({ open, onClose }: { open: boolean; onClose:
         <h2 id="unused-audio-title" className="text-xl font-semibold tracking-title">Unused audio files</h2>
         <p role="status" className="mt-2 empty:hidden">{sentence(phase)}</p>
         {phase?.kind === "failed" && <p role="alert" className="mt-2 break-words text-danger">{phase.message}</p>}
-        {phase?.kind === "ask" && <p className="mt-2 text-sm text-quiet">Cards keep every clip they use.</p>}
+        {phase?.kind === "ask" && <p className="mt-2 text-sm text-quiet">Words keep every clip they use.</p>}
         <div className="mt-6 flex justify-end gap-3">
           {phase?.kind === "ask" ? (
             <>

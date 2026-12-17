@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { context } from "@/lib/server";
 import { ankiCollection } from "@/lib/testing/anki-collection";
 import { tempWorkspace } from "@/lib/testing/workspace";
-import { openCard } from "@/lib/words";
+import { openWord } from "@/lib/words";
 import { GET } from "../route";
 import { POST } from "./route";
 
@@ -14,7 +14,7 @@ describe("syncing with Anki through the API", () => {
 
   it("reads the collection, answers with what it saw, and the cards show it afterwards", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
+    const id = openWord(store, { rank: 10 })!;
     ankiCollection(collection(), {
       decks: ["Arabic MSA Core"],
       notes: [{ guid: id, tags: " leech ", cards: [{ ord: 0, flags: 7, deck: "Arabic MSA Core" }] }],
@@ -27,7 +27,7 @@ describe("syncing with Anki through the API", () => {
       root: "Arabic MSA Core", notes: 1, cards: 1, leeches: 1,
       flags: [{ number: 7, colour: "purple", label: "Hint missing", cards: 1 }],
     });
-    expect(store.getNote(id)!.anki).toMatchObject({ inDeck: true, leech: true, cards: [{ ord: 0, flag: 7 }] });
+    expect(store.getWord(id)!.anki).toMatchObject({ inDeck: true, leech: true, cards: [{ ord: 0, flag: 7 }] });
     expect((await (await GET()).json()).syncedAt).toBe(summary.syncedAt);
   });
 

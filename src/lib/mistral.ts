@@ -1,6 +1,6 @@
 import { ApiError } from "./api-error";
 import type { Config } from "./config";
-import { POS_LABELS, type Note } from "./types";
+import { POS_LABELS, type Word } from "./types";
 import { autoMark, plainExample, sentenceProblems, translationProblems } from "./validate";
 
 const ENDPOINT = "https://api.mistral.ai/v1/conversations";
@@ -11,20 +11,20 @@ const NOT_JSON = "Mistral's answer was not the expected JSON. Try again.";
  * The card as the agent takes it: a JSON object of the fields the card has, trimmed, and no field that is empty.
  * The example the card has now goes in without its brackets, so that the agent writes another one.
  */
-function userPrompt(n: Note): string {
+function userPrompt(n: Word): string {
   const filled = (v: string) => v.trim() || undefined;
   const forms = n.forms
     .filter((f) => f.arabic.trim() !== "")
     .map((f) => ({ label: filled(f.label), arabic: f.arabic.trim() }));
   return JSON.stringify({
-    headword: n.lemma.trim(),
+    headword: n.headword.trim(),
     pos: POS_LABELS[n.pos],
     english: filled(n.english),
     gender: filled(n.gender),
     root: filled(n.root),
     verb_form: filled(n.verbForm),
     forms: forms.length > 0 ? forms : undefined,
-    hint: filled(n.hint),
+    hint: filled(n.hintEn),
     hint_ar: filled(n.hintAr),
     current_example: filled(plainExample(n.example)),
   });
@@ -45,14 +45,14 @@ interface GeneratedExample {
 
 /** One call to the Mistral agent. Throws ApiError with a message for the card; never retries. */
 export async function generateExample(
-  note: Note,
+  note: Word,
   cfg: Pick<Config, "mistralApiKey" | "mistralAgentId" | "mistralAgentVersion">,
   fetchImpl: typeof fetch = fetch,
 ): Promise<GeneratedExample> {
   if (!cfg.mistralApiKey) throw new ApiError("There is no Mistral API key. Set mistral_api_key in config.toml or MISTRAL_API_KEY.");
   if (!cfg.mistralAgentId) throw new ApiError("There is no Mistral agent id. Set mistral_agent_id in config.toml.");
   if (cfg.mistralAgentVersion === null) throw new ApiError("There is no Mistral agent version. Set mistral_agent_version in config.toml.");
-  if (note.english.trim() === "") throw new ApiError("The card has no English meaning. Add one before generating an example.");
+  if (note.english.trim() === "") throw new ApiError("The word has no English meaning. Add one before generating an example.");
   let res: Response;
   try {
     res = await fetchImpl(ENDPOINT, {
@@ -91,7 +91,7 @@ export async function generateExample(
   if (problems.length > 0) throw new ApiError(`Mistral's example was not saved. ${problems.join(" ")}`);
   // The agent does not name the word. The card's word is marked when it stands once in the sentence, and the
   // sentence is kept unmarked otherwise, for the person to mark.
-  const words = [note.lemma, ...note.forms.map((f) => f.arabic)];
+  const words = [note.headword, ...note.forms.map((f) => f.arabic)];
   return { example: autoMark(sentence, words) ?? sentence, exampleEn: translation };
 }
 

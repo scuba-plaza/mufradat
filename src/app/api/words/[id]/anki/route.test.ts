@@ -4,12 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import { APPLIED_FILE, CHANGES_FILE } from "@/lib/anki-changes";
 import { context } from "@/lib/server";
 import { tempWorkspace, withParams } from "@/lib/testing/workspace";
-import { openCard } from "@/lib/words";
+import { openWord } from "@/lib/words";
 import { PUT } from "./route";
 
 const put = (id: string, body: unknown) =>
   PUT(
-    new Request(`http://127.0.0.1/api/notes/${id}/anki`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+    new Request(`http://127.0.0.1/api/words/${id}/anki`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     withParams({ id }),
   );
 
@@ -20,7 +20,7 @@ describe("changing a card in Anki through the API", () => {
 
   it("saves a flag and the leech tag, answers with the card, and lists them for the add-on", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
+    const id = openWord(store, { rank: 10 })!;
     expect((await (await put(id, { field: "flag", ord: 1, value: 7 })).json()).note.ankiEdits).toEqual([{ ord: 1, field: "flag", value: 7, waiting: true }]);
     const res = await put(id, { field: "leech", value: true });
     expect(res.status).toBe(200);
@@ -33,7 +33,7 @@ describe("changing a card in Anki through the API", () => {
 
   it("takes an edit back with null, and does not take the approval back", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
+    const id = openWord(store, { rank: 10 })!;
     store.setAudio(id, "word", Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]));
     expect(store.approve(id).ok).toBe(true);
     await put(id, { field: "flag", ord: 0, value: 3 });
@@ -44,35 +44,35 @@ describe("changing a card in Anki through the API", () => {
 
   it("refuses what Anki cannot be asked for, in words, and an unknown card", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
+    const id = openWord(store, { rank: 10 })!;
     const refused = async (body: unknown) => {
       const res = await put(id, body);
       expect(res.status).toBe(400);
       return (await res.json()).error;
     };
     expect(await refused({ field: "flag", ord: 0, value: 9 })).toBe("A flag is a whole number from 0 to 7.");
-    expect(await refused({ field: "flag", ord: 5, value: 1 })).toBe("This word has no such card in Anki.");
-    expect(await refused({ field: "leech", ord: 0, value: true })).toBe("leech belongs to the word, not to one of its cards.");
+    expect(await refused({ field: "flag", ord: 5, value: 1 })).toBe("This word has no such Anki card.");
+    expect(await refused({ field: "leech", ord: 0, value: true })).toBe("leech belongs to the word, not to one of its Anki cards.");
     expect(await refused({})).toBe("field must be flag or leech.");
     expect(await refused({ field: "suspended", ord: 0, value: true })).toBe("field must be flag or leech.");
-    expect(store.getNote(id)!.ankiEdits).toEqual([]);
+    expect(store.getWord(id)!.ankiEdits).toEqual([]);
   });
 
   it("learns that the add-on has applied an edit from its file, on the next request, and stops listing it", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
+    const id = openWord(store, { rank: 10 })!;
     await put(id, { field: "flag", ord: 0, value: 7 });
     await put(id, { field: "flag", ord: 1, value: 1 });
     const [first] = changesOf(store.root);
     fs.writeFileSync(path.join(store.root, APPLIED_FILE), JSON.stringify({ applied: [first.id] }));
     const { store: again } = context();
-    expect(again.getNote(id)!.ankiEdits.map((e) => [e.ord, e.waiting])).toEqual([[0, false], [1, true]]);
+    expect(again.getWord(id)!.ankiEdits.map((e) => [e.ord, e.waiting])).toEqual([[0, false], [1, true]]);
     expect(changesOf(store.root).map((c) => c.ord)).toEqual([1]);
   });
 
   it("reads the add-on's file again on the next request when taking what it says failed once", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
+    const id = openWord(store, { rank: 10 })!;
     await put(id, { field: "flag", ord: 0, value: 7 });
     fs.writeFileSync(path.join(store.root, APPLIED_FILE), JSON.stringify({ applied: [changesOf(store.root)[0].id] }));
     const take = store.acknowledgeAnki;
@@ -83,8 +83,8 @@ describe("changing a card in Anki through the API", () => {
     context();
     store.acknowledgeAnki = take;
     logged.mockRestore();
-    expect(store.getNote(id)!.ankiEdits.map((e) => e.waiting)).toEqual([true]);
-    expect(context().store.getNote(id)!.ankiEdits.map((e) => e.waiting)).toEqual([false]);
+    expect(store.getWord(id)!.ankiEdits.map((e) => e.waiting)).toEqual([true]);
+    expect(context().store.getWord(id)!.ankiEdits.map((e) => e.waiting)).toEqual([false]);
   });
 
   it("writes the list again when the workspace is opened, so a restored backup cannot leave an old one", async () => {

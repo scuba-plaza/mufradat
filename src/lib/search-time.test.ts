@@ -42,7 +42,7 @@ describe("the time a re: search takes, from the search bar to the matched rows",
     const store = openStore(":memory:");
     const now = new Date();
     const long = "a".repeat(TEXT_LENGTH) + "!";
-    const card = store.createNote({ lemma: "!", english: long, root: long, pos: "noun" });
+    const card = store.createWord({ headword: "!", english: long, root: long, pos: "noun" });
     store.setTags(card.id, ["a".repeat(TAG_LENGTH - 1) + "!"]);
 
     const search = (query: string) => {

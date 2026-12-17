@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ankiGlance, type AnkiEditRequest } from "@/lib/anki-state";
 import { listPath } from "@/lib/paging";
-import type { Note } from "@/lib/types";
+import type { Word } from "@/lib/types";
 import { plainExample } from "@/lib/validate";
 import ActionBar from "./ActionBar";
 import { FlagGlyph } from "./AnkiMarks";
@@ -17,7 +17,7 @@ import TagsAndDetailsDialog from "./TagsAndDetailsDialog";
 
 const SAVE_TEXT = { idle: "", saving: "Saving…", saved: "Saved", failed: "Not saved" };
 
-function formsAudio(note: Note): { tone: string; state: string } {
+function formsAudio(note: Word): { tone: string; state: string } {
   const clips = note.forms.map((f) => note.audio[f.id]);
   if (clips.some((c) => c?.error)) return { tone: "border-danger", state: "a form has an audio error" };
   if (clips.some((c) => c?.outdated)) return { tone: "border-warn", state: "audio of a form is out of date" };
@@ -27,8 +27,8 @@ function formsAudio(note: Note): { tone: string; state: string } {
 }
 
 /** One word as its card: the text is edited where it is shown, and the actions stay in the bar below. */
-export default function CardScreen({ initial, total, q }: { initial: Note; total: number; q: string }) {
-  const [note, setNote] = useState(initial);
+export default function WordScreen({ initial, total, q }: { initial: Word; total: number; q: string }) {
+  const [note, setWord] = useState(initial);
   const [saved, setSaved] = useState<keyof typeof SAVE_TEXT>("idle");
   const [problems, setProblems] = useState<string[]>([]);
   const [exampleBusy, setExampleBusy] = useState(false);
@@ -54,7 +54,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
     setSaved("saving");
     later(async () => {
       try {
-        setNote((await put<{ note: Note }>(`/api/notes/${note.id}`, patch)).note);
+        setWord((await put<{ note: Word }>(`/api/words/${note.id}`, patch)).note);
         setProblems([]);
         if ("example" in patch) setExampleProblem("");
         setSaved("saved");
@@ -70,9 +70,9 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
     return new Promise((resolve) =>
       later(async () => {
         try {
-          const next = (await put<{ note: Note }>(`/api/notes/${note.id}/tags`, { tags: change(tags.current) })).note;
+          const next = (await put<{ note: Word }>(`/api/words/${note.id}/tags`, { tags: change(tags.current) })).note;
           tags.current = next.tags;
-          setNote(next);
+          setWord(next);
           setTagProblem("");
           setSaved("saved");
           resolve(true);
@@ -93,7 +93,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
     setExampleProblem("");
     later(async () => {
       try {
-        setNote((await post<{ note: Note }>("/api/mistral", { id: note.id })).note);
+        setWord((await post<{ note: Word }>("/api/mistral", { id: note.id })).note);
         setProblems([]);
       } catch (e) {
         setExampleProblem((e as Error).message);
@@ -107,7 +107,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
     setLeaving(true);
     later(async () => {
       try {
-        await post(`/api/notes/${note.id}/approve`, {});
+        await post(`/api/words/${note.id}/approve`, {});
         window.location.assign("/next");
       } catch (e) {
         setLeaving(false);
@@ -120,7 +120,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
     setLeaving(true);
     later(async () => {
       try {
-        await api(`/api/notes/${note.id}`, { method: "DELETE" });
+        await api(`/api/words/${note.id}`, { method: "DELETE" });
         window.location.assign(listPath(q));
       } catch (e) {
         setLeaving(false);
@@ -133,25 +133,25 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
   function editAnki(requests: AnkiEditRequest[]) {
     later(async () => {
       try {
-        for (const request of requests) setNote((await put<{ note: Note }>(`/api/notes/${note.id}/anki`, request)).note);
+        for (const request of requests) setWord((await put<{ note: Word }>(`/api/words/${note.id}/anki`, request)).note);
       } catch (e) {
         setProblems([(e as Error).message]);
       }
     });
   }
 
-  function setSuspended(request: () => Promise<{ note: Note }>) {
+  function setSuspended(request: () => Promise<{ note: Word }>) {
     later(async () => {
       try {
-        setNote((await request()).note);
+        setWord((await request()).note);
       } catch (e) {
         setProblems([(e as Error).message]);
       }
     });
   }
 
-  const suspend = () => setSuspended(() => post(`/api/notes/${note.id}/suspend`, {}));
-  const unsuspend = () => setSuspended(() => api(`/api/notes/${note.id}/suspend`, { method: "DELETE" }));
+  const suspend = () => setSuspended(() => post(`/api/words/${note.id}/suspend`, {}));
+  const unsuspend = () => setSuspended(() => api(`/api/words/${note.id}/suspend`, { method: "DELETE" }));
 
   useEffect(() => {
     const play = (name: string) => document.querySelector<HTMLButtonElement>(`button[title="Play ${name}"], button[title="Playing ${name}"]`)?.click();
@@ -197,7 +197,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
 
   return (
     <div className="pb-[var(--bar-h)]">
-      <h1 className="sr-only">{note.lemma}</h1>
+      <h1 className="sr-only">{note.headword}</h1>
       <div className="flex items-center justify-between gap-4 px-1 py-1 text-sm text-quiet">
         <div className="flex shrink-0 items-center gap-1">
           <span>{note.rank > 0 ? `Word ${note.rank} of ${total}` : ""}</span>
@@ -237,8 +237,8 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
       </div>
 
       <div className="mt-4 text-center">
-        <Clip note={note} slot="word" name="the word" text={note.lemma} onNote={setNote} onMessage={setWordMessage}>
-          <InlineText label="Arabic headword" value={note.lemma} arabic className="text-center text-ar-xl" onSave={(lemma) => save({ lemma })} />
+        <Clip note={note} slot="word" name="the word" text={note.headword} onWord={setWord} onMessage={setWordMessage}>
+          <InlineText label="Arabic headword" value={note.headword} arabic className="text-center text-ar-xl" onSave={(headword) => save({ headword })} />
           <InlineText label="Hint Arabic" placeholder="Add a hint for the Arabic side" value={note.hintAr} className="mt-1.5 text-center text-[1rem] text-quiet min-[1024px]:mt-2" onSave={(hintAr) => save({ hintAr })} />
         </Clip>
         <section aria-label="Forms" className={`panel mx-auto mt-3 flex items-center border px-2 py-2 min-[1024px]:mt-4 ${forms.tone}`}>
@@ -248,7 +248,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
               <div key={f.id} className="flex items-center gap-2">
                 <span className="text-xs text-quiet">{f.label}</span>
                 <span className="ar text-ar-stacked" lang="ar" dir="rtl">{f.arabic}</span>
-                <Clip readOnly note={note} slot={f.id} name={f.label} text={f.arabic} onNote={setNote} />
+                <Clip readOnly note={note} slot={f.id} name={f.label} text={f.arabic} onWord={setWord} />
               </div>
             ))}
           </div>
@@ -260,7 +260,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
           {forms.state && <span className="sr-only">{forms.state}</span>}
         </section>
         <InlineText label="English meaning" placeholder="Add the English meaning" value={note.english} className="mt-2 text-center text-2xl font-medium tracking-title min-[1024px]:mt-3" onSave={(english) => save({ english })} />
-        <InlineText label="Hint English" placeholder="Add a hint for the English side" value={note.hint} className="mt-0.5 text-center text-[1rem] text-quiet min-[1024px]:mt-1" onSave={(hint) => save({ hint })} />
+        <InlineText label="Hint English" placeholder="Add a hint for the English side" value={note.hintEn} className="mt-0.5 text-center text-[1rem] text-quiet min-[1024px]:mt-1" onSave={(hintEn) => save({ hintEn })} />
       </div>
 
       <div className="mt-3 text-center min-[1024px]:mt-5">
@@ -269,17 +269,17 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
           slot="example"
           name="the example"
           text={plainExample(note.example)}
-          onNote={setNote}
+          onWord={setWord}
           extra={{ label: "New example", busy: exampleBusy, onSelect: generateExample }}
           problem={exampleProblem || note.exampleError || ""}
         >
-          <ExampleText value={note.example} words={[note.lemma, ...note.forms.map((f) => f.arabic)]} onSave={(example) => save({ example })} />
+          <ExampleText value={note.example} words={[note.headword, ...note.forms.map((f) => f.arabic)]} onSave={(example) => save({ example })} />
           <InlineText label="Example in English" placeholder="Add the English translation" value={note.exampleEn} className="mt-2 text-center text-lg" onSave={(exampleEn) => save({ exampleEn })} />
         </Clip>
       </div>
 
       <TagsAndDetailsDialog note={note} open={tagsOpen} focus={dialogFocus} onClose={closeDialog} save={save} saveTags={saveTags} editAnki={editAnki} setSuspended={(on) => (on ? suspend() : unsuspend())} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
-      <FormsDialog note={note} open={formsOpen} onClose={() => setFormsOpen(false)} save={save} onNote={setNote} />
+      <FormsDialog note={note} open={formsOpen} onClose={() => setFormsOpen(false)} save={save} onWord={setWord} />
       <ResetDialog note={note} open={resetOpen} busy={leaving} onClose={() => setResetOpen(false)} onReset={reset} />
       <ActionBar note={note} problems={problems} leaving={leaving} onApprove={approve} />
     </div>

@@ -33,11 +33,11 @@ const OUTSIDE_DECKS_SHOWN = 3;
 
 /** Reads the root deck from Anki's collection, keeps what it saw with the cards, and reports it. A failed read keeps the earlier sync. */
 export function syncAnki(store: Store, cfg: Pick<Config, "ankiCollection" | "deckName">): SyncSummary {
-  const known = new Set(store.allNotes().map((n) => n.id));
+  const known = new Set(store.allWords().map((n) => n.id));
   const tree = withCollection(cfg.ankiCollection, (db) => readTree(db, cfg.deckName, known));
   store.replaceAnkiSync(cfg.deckName, tree);
 
-  const notes = store.allNotes();
+  const notes = store.allWords();
   const inDeck = notes.flatMap((n) => (n.anki?.inDeck ? [{ note: n, anki: n.anki }] : []));
   const cards = inDeck.flatMap((n) => n.anki.cards);
   return {

@@ -77,7 +77,7 @@ describe("the menu", () => {
   });
 
   it("shows the menu on the not-found page and opens it", () => {
-    cy.visit("/cards/nope", { failOnStatusCode: false });
+    cy.visit("/words/nope", { failOnStatusCode: false });
     cy.hydrated(trigger).click();
     cy.get(popover).should("be.visible").and("contain", "Keyboard shortcuts");
   });

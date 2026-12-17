@@ -5,7 +5,7 @@ import { buildApkg, deckIdFor } from "./anki";
 import { audioKey, audioPath } from "./audio";
 import { openStore, type Store } from "./store";
 import { unzip } from "./testing/deck";
-import type { Note } from "./types";
+import type { Word } from "./types";
 
 const FIELDS = [
   "Arabic", "English", "Hint", "HintArabic", "Forms", "Example", "ExampleEnglish", "WordAudio", "FormsAudio",
@@ -32,11 +32,11 @@ const options = { deckName: ROOT, deckDescription: DESCRIPTION, modelId: 1_700_0
 
 function approvedStore() {
   const s = openStore(":memory:");
-  const n = s.createNote({
-    lemma: "كِتَاب", english: "book & more", pos: "noun", gender: "m", root: "ك ت ب", rank: 120,
+  const n = s.createWord({
+    headword: "كِتَاب", english: "book & more", pos: "noun", gender: "m", root: "ك ت ب", rank: 120,
     forms: [{ label: "pl.", arabic: "كُتُب" }, { label: "dual", arabic: "كِتَابَانِ" }],
   });
-  s.updateNote(n.id, { hint: "not كتابة", hintAr: "ليس قِراءة", example: "هٰذَا [كِتَابٌ] جَمِيلٌ", exampleEn: "this is a <nice> book" });
+  s.updateWord(n.id, { hintEn: "not كتابة", hintAr: "ليس قِراءة", example: "هٰذَا [كِتَابٌ] جَمِيلٌ", exampleEn: "this is a <nice> book" });
   s.setAudio(n.id, "word", clip(1));
   s.setAudio(n.id, n.forms[0].id, clip(2));
   s.setAudio(n.id, n.forms[1].id, clip(3));
@@ -49,7 +49,7 @@ const read = (s: Store) => (key: string) => fs.readFileSync(audioPath(s.root, ke
 describe("exporting approved cards", () => {
   it("fills every field of the Arabic MSA Word note type", () => {
     const { s, id } = approvedStore();
-    const apkg = buildApkg([s.getNote(id)!], read(s), options);
+    const apkg = buildApkg([s.getWord(id)!], read(s), options);
     const c = collection(apkg);
     expect(c.model.name).toBe("Arabic MSA Word");
     expect(c.model.flds.map((f) => f.name)).toEqual(FIELDS);
@@ -80,7 +80,7 @@ describe("exporting approved cards", () => {
   it("writes a card's tags after its pos and rank tags, without repeating a tag the deck already has", () => {
     const { s, id } = approvedStore();
     s.setTags(id, ["lesson_1", "pos::noun", "grammar"]);
-    expect(collection(buildApkg([s.getNote(id)!], read(s), options)).notes[0].tags).toBe(" pos::noun rank::0001-0500 grammar lesson_1 ");
+    expect(collection(buildApkg([s.getWord(id)!], read(s), options)).notes[0].tags).toBe(" pos::noun rank::0001-0500 grammar lesson_1 ");
   });
 
   describe("the modification time Anki compares on a re-import", () => {
@@ -90,28 +90,28 @@ describe("exporting approved cards", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-11-01T10:00:00.000Z"));
       const { s, id } = approvedStore();
-      const modOf = () => collection(buildApkg([s.getNote(id)!], read(s), options)).notes[0].mod;
+      const modOf = () => collection(buildApkg([s.getWord(id)!], read(s), options)).notes[0].mod;
       expect(modOf()).toBe(Date.parse("2026-11-01T10:00:00.000Z") / 1000);
       vi.setSystemTime(new Date("2026-11-05T10:00:00.999Z"));
       s.setTags(id, ["lesson_1"]);
       expect(modOf()).toBe(Date.parse("2026-11-05T10:00:00.000Z") / 1000);
       vi.setSystemTime(new Date("2026-11-09T10:00:00.000Z"));
-      s.updateNote(id, { english: "a book" });
+      s.updateWord(id, { english: "a book" });
       expect(modOf()).toBe(Date.parse("2026-11-09T10:00:00.000Z") / 1000);
     });
 
     it("moves only with the content, so exporting twice gives the same file", () => {
       const { s, id } = approvedStore();
       s.setTags(id, ["lesson_1"]);
-      const once = buildApkg([s.getNote(id)!], read(s), options);
-      expect(buildApkg([s.getNote(id)!], read(s), options).equals(once)).toBe(true);
-      expect(buildApkg([s.getNote(id)!], read(s), options).equals(once)).toBe(true);
+      const once = buildApkg([s.getWord(id)!], read(s), options);
+      expect(buildApkg([s.getWord(id)!], read(s), options).equals(once)).toBe(true);
+      expect(buildApkg([s.getWord(id)!], read(s), options).equals(once)).toBe(true);
     });
   });
 
   it("shows the Arabic hint on the front of the recognition card and the English hint on the English sides", () => {
     const { s, id } = approvedStore();
-    const apkg = buildApkg([s.getNote(id)!], read(s), options);
+    const apkg = buildApkg([s.getWord(id)!], read(s), options);
     const c = collection(apkg);
     const byName = Object.fromEntries(c.model.tmpls.map((t) => [t.name, t]));
     expect(byName.Recognition.qfmt).toContain('{{#HintArabic}}<div class="hint">{{HintArabic}}</div>{{/HintArabic}}');
@@ -125,7 +125,7 @@ describe("exporting approved cards", () => {
 
   it("keeps the card templates and styling of the existing note type", () => {
     const { s, id } = approvedStore();
-    const c = collection(buildApkg([s.getNote(id)!], read(s), options));
+    const c = collection(buildApkg([s.getWord(id)!], read(s), options));
     const dir = "data/template/";
     const file = (n: string) => fs.readFileSync(dir + n, "utf8");
     expect(c.model.tmpls.map((t) => t.name)).toEqual(["Recognition", "Production"]);
@@ -139,17 +139,17 @@ describe("exporting approved cards", () => {
 
   it("makes a production card only for ranks 1 to 1000 and orders the cards by rank", () => {
     const s = openStore(":memory:");
-    const make = (lemma: string, rank: number) => {
-      const n = s.createNote({ lemma, english: "x", pos: "noun", rank });
+    const make = (headword: string, rank: number) => {
+      const n = s.createWord({ headword, english: "x", pos: "noun", rank });
       s.approve(n.id);
-      return s.getNote(n.id)!;
+      return s.getWord(n.id)!;
     };
     const notes = [make("أَ", 1000), make("بَ", 1001), make("جَ", 0), make("دَ", 0)];
     const c = collection(buildApkg(notes, read(s), options));
-    const due = (lemma: string) => c.cards.filter((x) => x.guid === notes.find((n) => n.lemma === lemma)!.id).map((x) => [x.ord, x.due]);
+    const due = (headword: string) => c.cards.filter((x) => x.guid === notes.find((n) => n.headword === headword)!.id).map((x) => [x.ord, x.due]);
     expect(due("أَ")).toEqual([[0, 1000], [1, 1020]]);
     expect(due("بَ")).toEqual([[0, 1001]]);
-    for (const lemma of ["جَ", "دَ"]) expect(due(lemma)[0][1]).toBeLessThan(1_000_000);
+    for (const headword of ["جَ", "دَ"]) expect(due(headword)[0][1]).toBeLessThan(1_000_000);
   });
 
   describe("a card without a rank", () => {
@@ -158,14 +158,14 @@ describe("exporting approved cards", () => {
     it("is due after the ranked words, in the order the cards were made, whatever part of the deck is exported", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       const s = openStore(":memory:");
-      const make = (lemma: string, at: string) => {
+      const make = (headword: string, at: string) => {
         vi.setSystemTime(new Date(at));
-        const n = s.createNote({ lemma, english: "x", pos: "noun", rank: 0 });
+        const n = s.createWord({ headword, english: "x", pos: "noun", rank: 0 });
         s.approve(n.id);
-        return s.getNote(n.id)!;
+        return s.getWord(n.id)!;
       };
       const deck = [make("جَ", "2026-11-07T12:00:00Z"), make("دَ", "2026-11-07T13:00:00Z"), make("هَ", "2026-11-08T09:00:00Z")];
-      const dueOf = (c: ReturnType<typeof collection>, n: Note) => c.cards.filter((x) => x.guid === n.id).map((x) => x.due);
+      const dueOf = (c: ReturnType<typeof collection>, n: Word) => c.cards.filter((x) => x.guid === n.id).map((x) => x.due);
       const whole = collection(buildApkg(deck, read(s), options));
       const part = collection(buildApkg([deck[2]], read(s), options, deck));
       expect(deck.map((n) => dueOf(whole, n))).toEqual([[5001], [5002], [5003]]);
@@ -175,7 +175,7 @@ describe("exporting approved cards", () => {
 
   it("writes the review log in the table layout Anki reads, so that learning progress can be imported", () => {
     const { s, id } = approvedStore();
-    const files = unzip(buildApkg([s.getNote(id)!], read(s), options));
+    const files = unzip(buildApkg([s.getWord(id)!], read(s), options));
     const db = new Database(files.get("collection.anki2")!);
     expect(db.prepare("SELECT id, cid, usn, ease, cast(ivl AS integer), cast(lastIvl AS integer), factor, time, type FROM revlog").all()).toEqual([]);
     expect(db.pragma("table_info(revlog)")).toMatchObject([
@@ -186,7 +186,7 @@ describe("exporting approved cards", () => {
 
   it("packs the font and exactly the audio the cards use", () => {
     const { s, id } = approvedStore();
-    const c = collection(buildApkg([s.getNote(id)!], read(s), options));
+    const c = collection(buildApkg([s.getWord(id)!], read(s), options));
     expect(Object.values(c.media).sort()).toEqual(
       [...[1, 2, 3, 4].map((n) => `${audioKey(clip(n))}.mp3`), "_ScheherazadeNew-Regular.ttf"].sort(),
     );
@@ -196,17 +196,17 @@ describe("exporting approved cards", () => {
 
   it("produces identical bytes for the same cards in any order", () => {
     const { s, id } = approvedStore();
-    const m = s.createNote({ lemma: "قَلَم", english: "pen", pos: "noun", rank: 5 });
+    const m = s.createWord({ headword: "قَلَم", english: "pen", pos: "noun", rank: 5 });
     s.approve(m.id);
-    const a = s.getNote(id)!;
-    const b = s.getNote(m.id)!;
+    const a = s.getWord(id)!;
+    const b = s.getWord(m.id)!;
     const one = buildApkg([a, b], read(s), options);
     expect(buildApkg([b, a], read(s), options).equals(one)).toBe(true);
     expect(buildApkg([a, b], read(s), options).equals(one)).toBe(true);
   });
 
   it("refuses to build an empty package", () => {
-    expect(() => buildApkg([], () => Buffer.alloc(0), options)).toThrow(/no approved cards/);
+    expect(() => buildApkg([], () => Buffer.alloc(0), options)).toThrow(/no approved words/);
   });
 });
 
@@ -217,7 +217,7 @@ describe("the decks of a package", () => {
   /** Four cards: one Anki has in the root, one it has in a subdeck, one it has outside the root, and one it does not have. */
   function cards() {
     const s = openStore(":memory:");
-    const make = (lemma: string, rank: number) => s.createNote({ lemma, english: lemma, pos: "noun", rank });
+    const make = (headword: string, rank: number) => s.createWord({ headword, english: headword, pos: "noun", rank });
     const [inRoot, inSub, elsewhere, fresh] = [make("جَ", 1), make("دَ", 2), make("هَ", 3), make("وَ", 1500)];
     const sync = () => s.replaceAnkiSync(ROOT, {
       cards: [
@@ -225,11 +225,11 @@ describe("the decks of a package", () => {
       ],
       outside: [{ guid: elsewhere.id, deck: "Default" }],
     });
-    const get = (n: Note) => s.getNote(n.id)!;
+    const get = (n: Word) => s.getWord(n.id)!;
     return { s, sync, inRoot, inSub, elsewhere, fresh, get };
   }
   const deckNames = (c: ReturnType<typeof collection>) => c.decks.map((d) => d.name).sort();
-  const placed = (c: ReturnType<typeof collection>, n: Note) =>
+  const placed = (c: ReturnType<typeof collection>, n: Word) =>
     [...new Set(c.cards.filter((x) => x.guid === n.id).map((x) => c.decks.find((d) => d.id === x.did)!.name))];
 
   it("names every deck by an id made from its name alone: one per name, one Anki can use, and the one the package carries", () => {
@@ -315,7 +315,7 @@ describe("the decks of a package", () => {
   it("gives the same bytes for the same cards and subdeck in any order, and other bytes for another subdeck", () => {
     const { s, sync, inRoot, fresh, get } = cards();
     sync();
-    const build = (list: Note[], subdeck: string | null) => buildApkg(list, read(s), { ...options, subdeck });
+    const build = (list: Word[], subdeck: string | null) => buildApkg(list, read(s), { ...options, subdeck });
     const once = build([get(inRoot), get(fresh)], "Lec 3");
     expect(build([get(fresh), get(inRoot)], "Lec 3").equals(once)).toBe(true);
     expect(build([get(inRoot), get(fresh)], "Lec 3").equals(once)).toBe(true);

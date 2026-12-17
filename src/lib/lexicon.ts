@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { NewNote, POS } from "./types";
+import type { NewWord, POS } from "./types";
 import { skeleton } from "./validate";
 
 interface Sense { gloss: string; msa: boolean }
@@ -21,8 +21,8 @@ interface Data {
   rankOfLemma: Map<string, RankRow>;
   lexicon: Map<string, Entry[]>;
   bySkeleton: Map<string, string[]>;
-  ranked: Word[];
-  entries: Word[];
+  ranked: LexiconEntry[];
+  entries: LexiconEntry[];
 }
 
 let cached: Data | null = null;
@@ -65,10 +65,10 @@ function load(): Data {
   }
   const rankOfLemma = new Map<string, RankRow>();
   for (const r of ranking) if (!rankOfLemma.has(r.id)) rankOfLemma.set(r.id, r);
-  const ranked = ranking.map((r): Word => {
+  const ranked = ranking.map((r): LexiconEntry => {
     const entry = rankedEntry(lexicon, r);
     const { gender, root, verbForm } = entry ? summary(r.id, entry, r) : { gender: "", root: "", verbForm: "" };
-    return { rank: r.rank, lemma: r.id, english: r.gloss, pos: rankedPos(r), gender, root, verbForm };
+    return { rank: r.rank, headword: r.id, english: r.gloss, pos: rankedPos(r), gender, root, verbForm };
   });
   const entries = [...lexicon].flatMap(([id, list]) => firstPerPos(list).map((e) => summary(id, e, rankOfLemma.get(id))));
   cached = { ranking, rankOfLemma, lexicon, bySkeleton, ranked, entries };
@@ -77,9 +77,9 @@ function load(): Data {
 
 export const rankingSize = () => load().ranking.length;
 
-export interface Word {
+export interface LexiconEntry {
   rank: number;
-  lemma: string;
+  headword: string;
   english: string;
   pos: POS;
   gender: string;
@@ -88,9 +88,9 @@ export interface Word {
 }
 
 /** The frequency list as Wiktionary gives it. */
-export const rankedWords = (): Word[] => load().ranked;
+export const rankedEntries = (): LexiconEntry[] => load().ranked;
 
-export const wiktionaryWords = (): Word[] => load().entries;
+export const wiktionaryEntries = (): LexiconEntry[] => load().entries;
 
 function forms(e: Entry): { label: string; arabic: string }[] {
   const out: { label: string; arabic: string }[] = [];
@@ -106,11 +106,11 @@ function forms(e: Entry): { label: string; arabic: string }[] {
   return out;
 }
 
-function summary(id: string, e: Entry, rankRow: RankRow | undefined, gloss?: string): Word {
+function summary(id: string, e: Entry, rankRow: RankRow | undefined, gloss?: string): LexiconEntry {
   const pos = POS_FROM_WIKTIONARY[e.pos];
   const ranked = rankRow && rankedPos(rankRow) === pos;
   return {
-    lemma: e.canonical || id,
+    headword: e.canonical || id,
     english: gloss ?? e.senses[0].gloss,
     pos,
     gender: e.gender ?? "",
@@ -120,23 +120,23 @@ function summary(id: string, e: Entry, rankRow: RankRow | undefined, gloss?: str
   };
 }
 
-function bareCard(id: string, e: Entry, rankRow: RankRow | undefined, gloss?: string): NewNote {
+function bareWord(id: string, e: Entry, rankRow: RankRow | undefined, gloss?: string): NewWord {
   return { ...summary(id, e, rankRow, gloss), forms: forms(e) };
 }
 
 /** The bare card for a rank in the frequency list, from its first listed part of speech. */
-export function cardForRank(rank: number): NewNote | null {
+export function wordForRank(rank: number): NewWord | null {
   const d = load();
   const row = d.ranking[rank - 1];
   if (!row) return null;
   const entry = rankedEntry(d.lexicon, row);
-  return entry ? bareCard(row.id, entry, row, row.gloss) : null;
+  return entry ? bareWord(row.id, entry, row, row.gloss) : null;
 }
 
-/** Bare cards for every Wiktionary entry whose lemma matches the typed word, ignoring vowels. */
-export function lookup(query: string): NewNote[] {
+/** Bare cards for every Wiktionary entry whose headword matches the typed word, ignoring vowels. */
+export function lookup(query: string): NewWord[] {
   const d = load();
   const q = skeleton(query.trim());
   if (q === "") return [];
-  return (d.bySkeleton.get(q) ?? []).flatMap((id) => firstPerPos(d.lexicon.get(id)!).map((e) => bareCard(id, e, d.rankOfLemma.get(id))));
+  return (d.bySkeleton.get(q) ?? []).flatMap((id) => firstPerPos(d.lexicon.get(id)!).map((e) => bareWord(id, e, d.rankOfLemma.get(id))));
 }

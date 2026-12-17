@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { missingParts, wordStatus } from "./missing";
-import type { Clip, Note } from "./types";
+import type { Clip, Word } from "./types";
 
 const clip = (over: Partial<Clip> = {}): Clip => ({ key: "abc", text: "", error: null, outdated: false, ...over });
 
-const bare: Note = {
-  id: "1", lemma: "كِتَاب", english: "book", pos: "noun", gender: "", root: "", verbForm: "", hint: "", hintAr: "",
+const bare: Word = {
+  id: "1", headword: "كِتَاب", english: "book", pos: "noun", gender: "", root: "", verbForm: "", hintEn: "", hintAr: "",
   example: "", exampleEn: "", exampleError: null, rank: 120, status: "draft", suspended: false,
-  createdAt: "", updatedAt: "", tagsEditedAt: null, forms: [], audio: {}, tags: [], anki: null, ankiEdits: [],
+  createdAt: "", editedAt: "", tagsEditedAt: null, forms: [], audio: {}, tags: [], anki: null, ankiEdits: [],
 };
 
 describe("what a card is", () => {

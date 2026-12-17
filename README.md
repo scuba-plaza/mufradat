@@ -1,6 +1,6 @@
 # Mufradat
 
-A local web app for building your Modern Standard Arabic Anki deck, one card at a time.
+A local web app for building your Modern Standard Arabic Anki deck, one word at a time.
 Nothing is generated or paid for unless you press the button for it.
 
 ## Words
@@ -11,7 +11,7 @@ The project says each thing one way, in the screens, the API, the code, the spec
 |---|---|---|
 | word | one headword with its details, tags, hints, forms, example and clips, and its approval | card, note, entry |
 | entry | a row of the frequency list or of the Wiktionary data | for a word |
-| headword, English meaning, English hint, Arabic hint, example, example translation, target | the parts of a word | lemma, sentence |
+| headword, English meaning, English hint, Arabic hint, example, example translation, target | the parts of a word | headword, sentence |
 | clip | one recording: of the word, of the example or of a form | slot |
 | not started, in progress, ready, approved, suspended | where a word stands | draft, todo |
 | Anki card, Anki note | a Recognition or Production card of a word in Anki, and what Anki holds for a word | card or note alone |
@@ -130,8 +130,8 @@ On a word, while no field has focus and no dialog is open: Ctrl+← and Ctrl+→
 
 - `/` every word, 30 a page, found with the search bar. With nothing typed: the cards you are working on first (latest edit on top, "in progress" or "ready"), then the words you have not started by frequency, then the approved ones. The tabs above the list show how many words are in each state and filter by it. A card made outside the frequency list shows a dash for its rank. `/?q=…&page=N` is a query and a page
 - `/next` goes to the card Continue opens, creating it the first time
-- `/cards/<id>` one card
-- `/open?rank=N` and `/open?lemma=…&pos=…` go to a word's card, creating it the first time
+- `/words/<id>` one word
+- `/open?rank=N` and `/open?headword=…&pos=…` go to a word, creating it the first time
 
 ## Files
 

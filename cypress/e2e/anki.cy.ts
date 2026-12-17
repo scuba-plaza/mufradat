@@ -94,7 +94,7 @@ describe("Anki", () => {
     cy.visit(`/?q=${encodeURIComponent("fix:audio -anki:leech")}`);
     cy.get('[aria-label="Word list"] > li').should("have.length", 0);
 
-    cy.visit(`/cards/${ids[ranks.flagged]}`);
+    cy.visit(`/words/${ids[ranks.flagged]}`);
     cy.hydrated(glance);
     cy.get(glance).should(
       "have.attr",
@@ -123,7 +123,7 @@ describe("Anki", () => {
     cy.axe(dialog);
     cy.colorScheme("dark");
     cy.axe(dialog);
-    cy.visit(`/cards/${ids[ranks.absent]}`);
+    cy.visit(`/words/${ids[ranks.absent]}`);
     cy.hydrated(tagsButton);
     cy.get(glance).should("not.exist");
     openAnki();
@@ -136,7 +136,7 @@ describe("Anki", () => {
     cy.get(`${dialog} [role="alert"]`).should("contain", "There is no Anki collection at").and("contain", "Set anki_collection in config.toml.");
     cy.axe(dialog);
     cy.get(dialog).contains("button", "Close").click();
-    cy.visit(`/cards/${ids[ranks.flagged]}`);
+    cy.visit(`/words/${ids[ranks.flagged]}`);
     cy.hydrated(tagsButton);
     cy.get(glance).should("not.exist");
     openAnki();
@@ -147,7 +147,7 @@ describe("Anki", () => {
     fixture();
     sync();
     cy.get(dialog).contains("button", "Close").click();
-    cy.visit(`/cards/${ids[ranks.flagged]}`);
+    cy.visit(`/words/${ids[ranks.flagged]}`);
     openAnki(glance);
     cy.get(panel).should("not.contain", "Waiting for Anki");
 
@@ -184,7 +184,7 @@ describe("Anki", () => {
       cy.get('[aria-label="Word list"] > li').should("have.length", count);
     }
 
-    cy.visit(`/cards/${ids[ranks.flagged]}`);
+    cy.visit(`/words/${ids[ranks.flagged]}`);
     openAnki(glance);
     cy.get(panel).contains("li", "Recognition").contains("button", "Discard").click();
     cy.get('select[aria-label="Recognition flag"]').should("have.value", "7");
@@ -197,13 +197,13 @@ describe("Anki", () => {
     fixture();
     sync();
     cy.get(dialog).contains("button", "Close").click();
-    cy.request("PUT", `/api/notes/${ids[ranks.flagged]}/anki`, { field: "flag", ord: 0, value: 3 });
+    cy.request("PUT", `/api/words/${ids[ranks.flagged]}/anki`, { field: "flag", ord: 0, value: 3 });
     cy.task("ankiChanges").then((file) => {
       const { changes } = file as { changes: { id: string }[] };
       expect(changes).to.have.length(1);
       cy.task("ankiApplied", changes.map((c) => c.id));
     });
-    cy.visit(`/cards/${ids[ranks.flagged]}`);
+    cy.visit(`/words/${ids[ranks.flagged]}`);
     openAnki(glance);
     cy.get('select[aria-label="Recognition flag"]').should("have.value", "3");
     cy.get(panel).should("not.contain", "Waiting for Anki");
@@ -216,7 +216,7 @@ describe("Anki", () => {
       notes: [{ guid: ids[ranks.flagged], mod: 0, cards: [{ ord: 0, flags: 3, deck: ROOT }, { ord: 1, flags: 1, deck: ROOT }] }],
     });
     cy.request("POST", "/api/anki/sync");
-    cy.visit(`/cards/${ids[ranks.flagged]}`);
+    cy.visit(`/words/${ids[ranks.flagged]}`);
     openAnki(glance);
     cy.get('select[aria-label="Recognition flag"]').should("have.value", "3");
     cy.get(panel).should("not.contain", "Waiting for Anki");
@@ -226,7 +226,7 @@ describe("Anki", () => {
     fixture();
     sync();
     cy.get(dialog).contains("button", "Close").click();
-    cy.visit(`/cards/${ids[ranks.quiet]}`);
+    cy.visit(`/words/${ids[ranks.quiet]}`);
     openAnki();
     cy.contains(`${dialog} label`, "Suspended").find("input").check();
     cy.get('[title^="Suspended"]').should("exist");
@@ -244,8 +244,8 @@ describe("Anki", () => {
     fixture();
     sync();
     cy.get(dialog).contains("button", "Close").click();
-    cy.request("PUT", `/api/notes/${ids[ranks.quiet]}/anki`, { field: "flag", ord: 0, value: 3 });
-    cy.visit(`/cards/${ids[ranks.quiet]}`);
+    cy.request("PUT", `/api/words/${ids[ranks.quiet]}/anki`, { field: "flag", ord: 0, value: 3 });
+    cy.visit(`/words/${ids[ranks.quiet]}`);
     openAnki(glance);
     cy.get(panel).contains("li", "Recognition").contains("button", "Clear flag").click();
     cy.get(glance).should("not.exist");
@@ -268,7 +268,7 @@ describe("Anki", () => {
     cy.visit(`/?q=${encodeURIComponent(`status:suspended rank:${ranks.flagged}-${ranks.absent}`)}`);
     cy.get('[aria-label="Word list"] > li').should("have.length", 1);
     cy.wordRow(ranks.quiet).should("contain", "suspended");
-    cy.visit(`/cards/${ids[ranks.flagged]}`);
+    cy.visit(`/words/${ids[ranks.flagged]}`);
     cy.get(glance).should("have.attr", "title", "In Anki: Only the Recognition card is suspended.");
     openAnki(glance);
     cy.get(panel).contains("li", "Recognition").should("contain", "Suspended");

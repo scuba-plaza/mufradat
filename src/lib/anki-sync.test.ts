@@ -7,7 +7,7 @@ import { syncAnki } from "./anki-sync";
 import { openStore, type Store } from "./store";
 import { ankiCollection, type FixtureNote } from "./testing/anki-collection";
 import { mp3 } from "./testing/workspace";
-import { openCard } from "./words";
+import { openWord } from "./words";
 
 const ROOT = "Arabic MSA Core";
 let dir = "";
@@ -19,7 +19,7 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 function card(s: Store, rank: number, approved: boolean): string {
-  const id = openCard(s, { rank })!;
+  const id = openWord(s, { rank })!;
   if (approved) {
     s.setAudio(id, "word", mp3);
     expect(s.approve(id).ok).toBe(true);
@@ -41,7 +41,7 @@ describe("syncing with Anki", () => {
     const s = openStore(":memory:");
     const [a, b, c, d, e, f] = [1, 2, 3, 4, 5, 6].map((rank) => card(s, rank, rank !== 2));
     s.suspend(f);
-    const mod = (id: string) => exportMod(s.getNote(id)!);
+    const mod = (id: string) => exportMod(s.getWord(id)!);
     const summary = sync(s, [ROOT, `${ROOT}::Lec 2`, "Other", "Archive"], [
       { guid: a, mod: mod(a), cards: [{ ord: 0, flags: 7, deck: ROOT }, { ord: 1, deck: ROOT }] },
       { guid: b, mod: mod(b) - 60, tags: " leech marked ", cards: [{ ord: 0, flags: 1, queue: -1, deck: ROOT }, { ord: 1, flags: 5, deck: ROOT }] },
@@ -68,9 +68,9 @@ describe("syncing with Anki", () => {
       outside: { cards: 2, decks: ["Archive", "Other"] },
       strangers: 1,
     });
-    expect(s.getNote(a)!.anki).toMatchObject({ inDeck: true, cards: [{ flag: 7 }, { flag: 0 }] });
-    expect(s.getNote(c)!.anki).toEqual({ inDeck: false, elsewhere: [] });
-    expect(s.getNote(d)!.anki).toEqual({ inDeck: false, elsewhere: ["Archive", "Other"] });
+    expect(s.getWord(a)!.anki).toMatchObject({ inDeck: true, cards: [{ flag: 7 }, { flag: 0 }] });
+    expect(s.getWord(c)!.anki).toEqual({ inDeck: false, elsewhere: [] });
+    expect(s.getWord(d)!.anki).toEqual({ inDeck: false, elsewhere: ["Archive", "Other"] });
   });
 
   it("names three of the decks that hold cards outside the root, however many there are", () => {
@@ -84,9 +84,9 @@ describe("syncing with Anki", () => {
   it("changes neither the cards nor their approval", () => {
     const s = openStore(":memory:");
     const a = card(s, 1, true);
-    const before = { ...s.getNote(a)!, anki: null };
+    const before = { ...s.getWord(a)!, anki: null };
     sync(s, [ROOT], [{ guid: a, cards: [{ flags: 7, deck: ROOT }] }]);
-    expect({ ...s.getNote(a)!, anki: null }).toEqual(before);
+    expect({ ...s.getWord(a)!, anki: null }).toEqual(before);
   });
 
   it("keeps the earlier sync when this one fails, and says why in words", () => {
@@ -99,6 +99,6 @@ describe("syncing with Anki", () => {
     );
     expect(() => syncAnki(s, { ankiCollection: file, deckName: "Spanish" })).toThrow('The collection does not have the Anki deck “Spanish”.');
     expect(s.ankiSync()).toEqual(earlier);
-    expect(s.getNote(a)!.anki).toMatchObject({ inDeck: true });
+    expect(s.getWord(a)!.anki).toMatchObject({ inDeck: true });
   });
 });

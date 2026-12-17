@@ -30,13 +30,13 @@ describe("what the sync dialog says", () => {
       "4 words changed in Mufradat since Anki had them: export again to update.",
       "139 approved words are not in Anki yet.",
       "2 Anki cards of your words are outside the Anki deck “Arabic”, in Default, Spanish.",
-      "2 notes in the Anki deck “Arabic” are not words in Mufradat.",
+      "2 Anki notes in the Anki deck “Arabic” are not words in Mufradat.",
     ]);
     expect(syncSentences(summary({ changed: 1, notInAnki: 1, outside: { cards: 1, decks: ["Default"] }, strangers: 1 })).slice(1)).toEqual([
       "1 word changed in Mufradat since Anki had it: export again to update.",
       "1 approved word is not in Anki yet.",
       "1 Anki card of your words is outside the Anki deck “Arabic”, in Default.",
-      "1 note in the Anki deck “Arabic” is not a word in Mufradat.",
+      "1 Anki note in the Anki deck “Arabic” is not a word in Mufradat.",
     ]);
     for (const line of syncSentences(summary({ changed: 4, notInAnki: 1, outside: { cards: 1, decks: ["Default"] }, strangers: 1 }))) expect(line).not.toMatch(/\bhere\b/);
   });
@@ -48,21 +48,21 @@ describe("what the export dialog says", () => {
   it("says where the new cards go, with the deck named as an Anki deck, and which cards stay", () => {
     const lines = exportSentences(synced, "Arabic::Lec 3", 12, 4);
     expect(lines.slice(0, 3)).toEqual([
-      "8 cards are new to Anki and go to the Anki deck “Arabic::Lec 3”.",
-      "4 cards are already in Anki and stay where they are.",
-      "An import never moves a card Anki has. To move cards into a subdeck, select them in Anki's browser and use Change Deck.",
+      "8 words are new to Anki and go to the Anki deck “Arabic::Lec 3”.",
+      "4 words are already in Anki and stay where they are.",
+      "An import never moves an Anki card. To move Anki cards into a subdeck, select them in Anki's browser and use Change Deck.",
     ]);
     expect(lines[3]).toMatch(/^Last synced /);
     expect(exportSentences(synced, "arabic", 4, 4).join(" ")).not.toContain("Change Deck");
     expect(exportSentences(synced, "Arabic::Lec 3", 4, 0).join(" ")).not.toContain("Change Deck");
-    expect(exportSentences(synced, "Arabic", 1, 0)[0]).toBe("1 card is new to Anki and goes to the Anki deck “Arabic”.");
-    expect(exportSentences(synced, "Arabic", 1, 1)[0]).toBe("1 card is already in Anki and stays where it is.");
-    expect(exportSentences(synced, "Arabic", 3, 3).slice(0, -1)).toEqual(["3 cards are already in Anki and stay where they are."]);
+    expect(exportSentences(synced, "Arabic", 1, 0)[0]).toBe("1 word is new to Anki and goes to the Anki deck “Arabic”.");
+    expect(exportSentences(synced, "Arabic", 1, 1)[0]).toBe("1 word is already in Anki and stays where it is.");
+    expect(exportSentences(synced, "Arabic", 3, 3).slice(0, -1)).toEqual(["3 words are already in Anki and stay where they are."]);
   });
 
   it("says before the first sync that nothing is known of Anki", () => {
     expect(exportSentences({ ...synced, syncedAt: null }, "Arabic", 12, 0)).toEqual([
-      "Mufradat has not synced with Anki yet, so every card goes to the Anki deck “Arabic”. Anki keeps a card it already has where it is, and an empty deck may appear.",
+      "Mufradat has not synced with Anki yet, so every word goes to the Anki deck “Arabic”. Anki keeps an Anki card it already has where it is, and an empty deck may appear.",
     ]);
   });
 

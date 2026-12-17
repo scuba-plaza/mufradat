@@ -122,7 +122,7 @@ export default function Backups({ open, onClose }: { open: boolean; onClose: () 
                 {data.check.integrity !== "ok" && <li className="break-words">The database reports a problem: {data.check.integrity} Restore a backup from before this appeared.</li>}
                 {data.check.missingAudio.map((m) => (
                   <li key={`${m.noteId}-${m.slot}`}>
-                    No audio file for the {m.slotName} of <a className="underline" href={`/cards/${m.noteId}`}>{m.lemma}</a>. Open the card to generate or upload it again.
+                    No audio file for the {m.slotName} of <a className="underline" href={`/words/${m.noteId}`}>{m.headword}</a>. Open the word to generate or upload it again.
                   </li>
                 ))}
               </ul>
@@ -131,7 +131,7 @@ export default function Backups({ open, onClose }: { open: boolean; onClose: () 
               <div className="mt-4">
                 <p role="status">
                   {confirming.action === "restore"
-                    ? `Restore the backup from ${when(confirming.snapshot)}? It has ${confirming.snapshot.cards} ${plural(confirming.snapshot.cards, "card")} (${confirming.snapshot.approved} approved); the workspace has ${data.check.cards} (${data.check.approved} approved) now. This cannot be undone.`
+                    ? `Restore the backup from ${when(confirming.snapshot)}? It has ${confirming.snapshot.words} ${plural(confirming.snapshot.words, "word")} (${confirming.snapshot.approved} approved); the workspace has ${data.check.words} (${data.check.approved} approved) now. This cannot be undone.`
                     : `Delete the backup from ${when(confirming.snapshot)}? It cannot be brought back.`}
                 </p>
                 <div className="mt-4 flex justify-end gap-3">
@@ -173,7 +173,7 @@ export default function Backups({ open, onClose }: { open: boolean; onClose: () 
                     {data.snapshots.map((s) => (
                       <li key={s.id} className="border-t border-rule py-3">
                         <p>{REASONS[s.reason]} · {when(s)}</p>
-                        <p className="text-quiet">{s.cards} {plural(s.cards, "card")} · {s.approved} approved</p>
+                        <p className="text-quiet">{s.words} {plural(s.words, "word")} · {s.approved} approved</p>
                         <div className="mt-1 flex flex-wrap gap-1">
                           <button
                             className="action-quiet"

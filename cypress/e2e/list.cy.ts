@@ -11,10 +11,10 @@ const typed = (query: string) => `/?q=${encodeURIComponent(query)}`;
 describe("the words page", () => {
   it("shows the card Continue opens, large, with a Continue button, and how many cards are in each state", () => {
     cy.visit("/next");
-    cy.get('[aria-label="Arabic headword"]').invoke("val").then((lemma) => {
+    cy.get('[aria-label="Arabic headword"]').invoke("val").then((headword) => {
       cy.visit("/");
       cy.get(panel).within(() => {
-        cy.contains(String(lemma));
+        cy.contains(String(headword));
         cy.contains("a", "Continue").should("have.attr", "href", "/next");
       });
     });
@@ -62,7 +62,7 @@ describe("the words page", () => {
     cy.visit("/open?rank=170");
     cy.location("pathname").then((card) => {
       cy.visit(typed("rank:170"));
-      cy.wordRow(170).find("a").should("have.attr", "href").and("match", /^\/cards\/[0-9a-f-]{36}/);
+      cy.wordRow(170).find("a").should("have.attr", "href").and("match", /^\/words\/[0-9a-f-]{36}/);
       cy.wordRow(170).click();
       cy.location("pathname").should("eq", card);
     });
@@ -73,7 +73,7 @@ describe("the words page", () => {
     cy.wordRow(4990).should("not.contain", "in progress").and("not.contain", "approved").and("not.contain", "ready");
     cy.wordRow(4990).find("a").should("have.attr", "href", "/open?rank=4990&q=rank%3A4990");
     cy.wordRow(4990).click();
-    cy.location("pathname").should("match", /^\/cards\/[0-9a-f-]{36}$/);
+    cy.location("pathname").should("match", /^\/words\/[0-9a-f-]{36}$/);
     cy.contains("Word 4990 of 5000");
   });
 });
@@ -81,7 +81,7 @@ describe("the words page", () => {
 describe("continuing", () => {
   it("opens the card of the next word when you go to /next, and the same card from the Continue button", () => {
     cy.visit("/next");
-    cy.location("pathname").should("match", /^\/cards\/[0-9a-f-]{36}$/);
+    cy.location("pathname").should("match", /^\/words\/[0-9a-f-]{36}$/);
     cy.title().should("match", /^Word \d+ · Mufradat$/);
     cy.location("pathname").then((next) => {
       cy.visit("/");
@@ -104,7 +104,7 @@ describe("continuing", () => {
 
 describe("a card made outside the list", () => {
   it("is listed with a dash for its rank, and Continue offers it while it is in progress", () => {
-    cy.visit(`/open?lemma=${encodeURIComponent("آنَ")}&pos=verb`);
+    cy.visit(`/open?headword=${encodeURIComponent("آنَ")}&pos=verb`);
     cy.location("pathname").then((card) => {
       cy.visit("/");
       cy.get(rows).first().should("contain", "آنَ").and("contain", "—");
@@ -114,7 +114,7 @@ describe("a card made outside the list", () => {
   });
 
   it("has Reset word without a word counter, says the word leaves the list, and resets it", () => {
-    cy.visit(`/open?lemma=${encodeURIComponent("آجَرَ")}&pos=verb`);
+    cy.visit(`/open?headword=${encodeURIComponent("آجَرَ")}&pos=verb`);
     cy.hydrated('[aria-label="Hint English"]');
     cy.contains("Word ").should("not.exist");
     cy.get('[title="Reset word"]').click();
@@ -129,9 +129,9 @@ describe("the status of a word in the list", () => {
   it("says in progress, ready and approved, drawn as three different shapes, so that colour is not the only difference", () => {
     cy.viewport(390, 844);
     cy.visit("/open?rank=4101");
-    cy.finishCard(4102);
-    cy.finishCard(4103);
-    cy.location("pathname").then((card) => cy.request("POST", `/api${card.replace("/cards", "/notes")}/approve`, {}));
+    cy.finishWord(4102);
+    cy.finishWord(4103);
+    cy.location("pathname").then((card) => cy.request("POST", `/api${card}/approve`, {}));
     cy.visit(typed("rank:4101-4103"));
     cy.get(rows).should("have.length", 3);
     for (const [rank, status, label] of [[4101, "progress", "in progress"], [4102, "ready", "ready"], [4103, "approved", "approved"]] as const) {
@@ -239,10 +239,10 @@ describe("the search bar", () => {
     cy.get(rows).should("have.length.at.least", 3);
     [0, 1, 2].forEach((i) => {
       cy.visit(search);
-      cy.get(rows).eq(i).find('[lang="ar"]').invoke("text").then((lemma) => {
-        expect(lemma.replace(/[\u064B-\u0652]/g, "").replace("ى", "ي"), "the letters of the entry").to.equal("علي");
+      cy.get(rows).eq(i).find('[lang="ar"]').invoke("text").then((headword) => {
+        expect(headword.replace(/[\u064B-\u0652]/g, "").replace("ى", "ي"), "the letters of the entry").to.equal("علي");
         cy.get(rows).eq(i).click();
-        cy.get('[aria-label="Arabic headword"]').should("have.value", lemma);
+        cy.get('[aria-label="Arabic headword"]').should("have.value", headword);
       });
     });
   });

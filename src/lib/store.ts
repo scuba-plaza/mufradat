@@ -8,7 +8,7 @@ import { NotFound, Refused } from "./errors";
 import { approvalProblems } from "./validate";
 import type { Tree } from "./anki-collection";
 import { suspensionOrds, wordSuspended } from "./anki-state";
-import type { AnkiEdit, AnkiEditField, AnkiState, Clip, Form, Note, NoteEdit, NewNote, POS, Slot, WorkspaceCheck } from "./types";
+import type { AnkiEdit, AnkiEditField, AnkiState, Clip, Form, Word, WordEdit, NewWord, POS, Slot, WorkspaceCheck } from "./types";
 
 export const SCHEMA_VERSION = 8;
 
@@ -96,10 +96,10 @@ CREATE TABLE IF NOT EXISTS anki_cards (
 );
 `;
 
-interface NoteRow {
+interface StoredWord {
   id: string; lemma: string; english: string; pos: POS; gender: string; root: string;
   verb_form: string; hint: string; hint_ar: string; example: string; example_en: string; example_error: string | null;
-  rank: number; status: Note["status"]; created_at: string; updated_at: string;
+  rank: number; status: Word["status"]; created_at: string; updated_at: string;
 }
 
 interface AnkiNoteRow { note_id: string; modified: number; leech: number; marked: number }
@@ -113,7 +113,7 @@ interface ClipRow {
 
 const EDITED_COLUMNS = [
   ["english", "english"], ["pos", "pos"], ["gender", "gender"], ["root", "root"], ["verbForm", "verb_form"],
-  ["hint", "hint"], ["hintAr", "hint_ar"], ["example", "example"], ["exampleEn", "example_en"],
+  ["hintEn", "hint"], ["hintAr", "hint_ar"], ["example", "example"], ["exampleEn", "example_en"],
 ] as const;
 
 export function openStore(dir: string) {
@@ -144,8 +144,8 @@ export function openStore(dir: string) {
 
   const ankiEdit = (r: AnkiEditRow): AnkiEdit => ({ ord: r.ord, field: r.field, value: r.value, waiting: r.applied === 0 });
 
-  function build(row: NoteRow, forms: Form[], clips: ClipRow[], tags: string[], tagsEditedAt: string | null, anki: AnkiState | null, ankiEdits: AnkiEdit[]): Note {
-    const card = { lemma: row.lemma, example: row.example, forms };
+  function build(row: StoredWord, forms: Form[], clips: ClipRow[], tags: string[], tagsEditedAt: string | null, anki: AnkiState | null, ankiEdits: AnkiEdit[]): Word {
+    const card = { headword: row.lemma, example: row.example, forms };
     const audio: Record<Slot, Clip> = {};
     for (const c of clips) {
       const text = slotText(card, c.slot);
@@ -153,16 +153,16 @@ export function openStore(dir: string) {
       audio[c.slot] = { key: c.key, text: c.text, error: c.error, outdated: c.key !== null && c.text !== text };
     }
     return {
-      id: row.id, lemma: row.lemma, english: row.english, pos: row.pos, gender: row.gender,
-      root: row.root, verbForm: row.verb_form, hint: row.hint, hintAr: row.hint_ar, example: row.example,
+      id: row.id, headword: row.lemma, english: row.english, pos: row.pos, gender: row.gender,
+      root: row.root, verbForm: row.verb_form, hintEn: row.hint, hintAr: row.hint_ar, example: row.example,
       exampleEn: row.example_en, exampleError: row.example_error, rank: row.rank,
       status: row.status, suspended: wordSuspended({ rank: row.rank, anki, ankiEdits }),
-      createdAt: row.created_at, updatedAt: row.updated_at, tagsEditedAt, forms, audio, tags, anki, ankiEdits,
+      createdAt: row.created_at, editedAt: row.updated_at, tagsEditedAt, forms, audio, tags, anki, ankiEdits,
     };
   }
 
-  function getNote(id: string): Note | null {
-    const row = db.prepare("SELECT * FROM notes WHERE id = ?").get(id) as NoteRow | undefined;
+  function getWord(id: string): Word | null {
+    const row = db.prepare("SELECT * FROM notes WHERE id = ?").get(id) as StoredWord | undefined;
     if (!row) return null;
     const forms = db.prepare("SELECT id, label, arabic FROM forms WHERE note_id = ? ORDER BY ord").all(id) as Form[];
     const clips = db.prepare("SELECT slot, key, text, error FROM audio WHERE note_id = ?").all(id) as ClipRow[];
@@ -178,15 +178,15 @@ export function openStore(dir: string) {
     return build(row, forms, clips, tags, edited?.edited_at ?? null, anki, ankiEdits);
   }
 
-  function allNotes(): Note[] {
+  function allWords(): Word[] {
     const group = <T extends { note_id: string }>(rows: T[]) => {
-      const byNote = new Map<string, T[]>();
+      const byWord = new Map<string, T[]>();
       for (const r of rows) {
-        const list = byNote.get(r.note_id);
+        const list = byWord.get(r.note_id);
         if (list) list.push(r);
-        else byNote.set(r.note_id, [r]);
+        else byWord.set(r.note_id, [r]);
       }
-      return byNote;
+      return byWord;
     };
     const forms = group(db.prepare("SELECT note_id, id, label, arabic FROM forms ORDER BY ord").all() as (Form & { note_id: string })[]);
     const clips = group(db.prepare("SELECT note_id, slot, key, text, error FROM audio").all() as (ClipRow & { note_id: string })[]);
@@ -199,7 +199,7 @@ export function openStore(dir: string) {
     const ankiCards = group(db.prepare("SELECT * FROM anki_cards ORDER BY ord").all() as AnkiCardRow[]);
     const ankiEdits = group(db.prepare("SELECT * FROM anki_edits ORDER BY ord, field").all() as AnkiEditRow[]);
     const ankiOutside = group(db.prepare("SELECT note_id, deck FROM anki_outside ORDER BY deck").all() as { note_id: string; deck: string }[]);
-    return (db.prepare("SELECT * FROM notes").all() as NoteRow[]).map((row) =>
+    return (db.prepare("SELECT * FROM notes").all() as StoredWord[]).map((row) =>
       build(
         row,
         (forms.get(row.id) ?? []).map(({ id, label, arabic }) => ({ id, label, arabic })),
@@ -212,45 +212,45 @@ export function openStore(dir: string) {
     );
   }
 
-  function createNote(input: NewNote): Note {
+  function createWord(input: NewWord): Word {
     const existing = db
       .prepare("SELECT 1 FROM notes WHERE lemma = ? AND pos = ?")
-      .get(input.lemma, input.pos);
-    if (existing) throw new Refused(`There is already a card for ${input.lemma} (${input.pos}).`);
+      .get(input.headword, input.pos);
+    if (existing) throw new Refused(`There is already a word ${input.headword} (${input.pos}).`);
     const id = randomUUID();
     const t = now();
     db.transaction(() => {
       db.prepare(
         `INSERT INTO notes (id, lemma, english, pos, gender, root, verb_form, rank, status, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`,
-      ).run(id, input.lemma, input.english, input.pos, input.gender ?? "", input.root ?? "",
+      ).run(id, input.headword, input.english, input.pos, input.gender ?? "", input.root ?? "",
         input.verbForm ?? "", input.rank ?? 0, t, t);
       (input.forms ?? []).forEach((f, i) =>
         db.prepare("INSERT INTO forms (id, note_id, ord, label, arabic) VALUES (?, ?, ?, ?, ?)")
           .run(randomUUID(), id, i, f.label, f.arabic),
       );
     })();
-    return getNote(id)!;
+    return getWord(id)!;
   }
 
   /** Records a change: bumps the timestamp and takes the card back from "approved". */
-  function touch(id: string): Note {
+  function touch(id: string): Word {
     db.prepare("UPDATE notes SET status = 'draft', updated_at = ? WHERE id = ?").run(now(), id);
-    return getNote(id)!;
+    return getWord(id)!;
   }
 
-  function need(id: unknown): Note {
-    const n = typeof id === "string" ? getNote(id) : null;
-    if (!n) throw new NotFound("There is no such card.");
+  function need(id: unknown): Word {
+    const n = typeof id === "string" ? getWord(id) : null;
+    if (!n) throw new NotFound("There is no such word.");
     return n;
   }
 
-  function updateNote(id: string, edit: NoteEdit): Note {
+  function updateWord(id: string, edit: WordEdit): Word {
     const before = need(id);
     db.transaction(() => {
       const set = (column: string, value: string | null) =>
         db.prepare(`UPDATE notes SET ${column} = ? WHERE id = ?`).run(value, id);
-      if (edit.lemma !== undefined && edit.lemma !== before.lemma) set("lemma", edit.lemma);
+      if (edit.headword !== undefined && edit.headword !== before.headword) set("lemma", edit.headword);
       for (const [field, column] of EDITED_COLUMNS) {
         const value = edit[field];
         if (value !== undefined) set(column, value);
@@ -278,27 +278,27 @@ export function openStore(dir: string) {
   }
 
   /** Replaces the tags. A real change is stamped in tags_edited so the export can tell Anki; updated_at and approval stay. */
-  function setTags(id: string, tags: readonly string[]): Note {
+  function setTags(id: string, tags: readonly string[]): Word {
     const before = new Set(need(id).tags);
     const after = [...new Set(tags)];
-    if (after.length === before.size && after.every((tag) => before.has(tag))) return getNote(id)!;
+    if (after.length === before.size && after.every((tag) => before.has(tag))) return getWord(id)!;
     const insert = db.prepare("INSERT INTO note_tags (note_id, tag) VALUES (?, ?)");
     db.transaction(() => {
       db.prepare("DELETE FROM note_tags WHERE note_id = ?").run(id);
       for (const tag of after) insert.run(id, tag);
       db.prepare("INSERT INTO tags_edited (note_id, edited_at) VALUES (?, ?) ON CONFLICT (note_id) DO UPDATE SET edited_at = excluded.edited_at").run(id, now());
     })();
-    return getNote(id)!;
+    return getWord(id)!;
   }
 
-  function needSlot(n: Note, slot: Slot): string {
+  function needSlot(n: Word, slot: Slot): string {
     const text = slotText(n, slot);
-    if (text === undefined) throw new Refused("That audio slot does not belong to this card.");
+    if (text === undefined) throw new Refused("That clip does not belong to this word.");
     return text;
   }
 
   /** Stores a clip for the word, the example or one form. Failures leave the previous clip alone. */
-  function setAudio(id: string, slot: Slot, bytes: Uint8Array): Note {
+  function setAudio(id: string, slot: Slot, bytes: Uint8Array): Word {
     const text = needSlot(need(id), slot);
     const problem = mp3Problem(bytes);
     if (problem) throw new Refused(problem);
@@ -313,7 +313,7 @@ export function openStore(dir: string) {
     return touch(id);
   }
 
-  function removeAudio(id: string, slot: Slot): Note {
+  function removeAudio(id: string, slot: Slot): Word {
     const n = need(id);
     needSlot(n, slot);
     if (!n.audio[slot]?.key) return n;
@@ -322,49 +322,49 @@ export function openStore(dir: string) {
   }
 
   /** Remembers why a generation failed, so the card still shows it later. */
-  function setAudioError(id: string, slot: Slot, message: string): Note {
+  function setAudioError(id: string, slot: Slot, message: string): Word {
     need(id);
     db.prepare(
       `INSERT INTO audio (note_id, slot, error) VALUES (?, ?, ?)
        ON CONFLICT (note_id, slot) DO UPDATE SET error = excluded.error`,
     ).run(id, slot, message);
-    return getNote(id)!;
+    return getWord(id)!;
   }
 
-  function setExampleError(id: string, message: string | null): Note {
+  function setExampleError(id: string, message: string | null): Word {
     need(id);
     db.prepare("UPDATE notes SET example_error = ? WHERE id = ?").run(message, id);
-    return getNote(id)!;
+    return getWord(id)!;
   }
 
   /** Stores a validated example from Mistral. */
-  function applyGeneratedExample(id: string, example: string, exampleEn: string): Note {
+  function applyGeneratedExample(id: string, example: string, exampleEn: string): Word {
     need(id);
     db.prepare("UPDATE notes SET example = ?, example_en = ?, example_error = NULL WHERE id = ?")
       .run(example, exampleEn, id);
     return touch(id);
   }
 
-  function approve(id: string): { ok: true; note: Note } | { ok: false; errors: string[] } {
+  function approve(id: string): { ok: true; note: Word } | { ok: false; errors: string[] } {
     const before = need(id);
-    if (before.suspended) return { ok: false, errors: ["Unsuspend the card before approving it."] };
+    if (before.suspended) return { ok: false, errors: ["Unsuspend the word before approving it."] };
     const errors = approvalProblems(before);
     if (errors.length > 0) return { ok: false, errors };
     db.prepare("UPDATE notes SET status = 'approved', updated_at = ? WHERE id = ?").run(now(), id);
-    return { ok: true, note: getNote(id)! };
+    return { ok: true, note: getWord(id)! };
   }
 
   /** Suspends or unsuspends the word in Anki, one edit per Anki card, which the add-on applies. Nothing about the card itself changes. */
-  function setSuspended(id: string, value: 0 | 1): Note {
+  function setSuspended(id: string, value: 0 | 1): Word {
     const note = need(id);
     db.transaction(() => {
       for (const ord of suspensionOrds(note)) setAnkiEdit(id, ord, "suspended", value);
     })();
-    return getNote(id)!;
+    return getWord(id)!;
   }
 
-  const suspend = (id: string): Note => setSuspended(id, 1);
-  const unsuspend = (id: string): Note => setSuspended(id, 0);
+  const suspend = (id: string): Word => setSuspended(id, 1);
+  const unsuspend = (id: string): Word => setSuspended(id, 0);
 
   /** What the last sync saw: when, and under which root deck. Null before the first. */
   function ankiSync(): { root: string; syncedAt: string } | null {
@@ -376,9 +376,9 @@ export function openStore(dir: string) {
   function replaceAnkiSync(root: string, tree: Tree): number {
     const known = new Set((db.prepare("SELECT id FROM notes").all() as { id: string }[]).map((r) => r.id));
     const matched = new Set<string>();
-    const insertNote = db.prepare("INSERT INTO anki_notes (note_id, modified, leech, marked) VALUES (?, ?, ?, ?)");
+    const insertAnkiNote = db.prepare("INSERT INTO anki_notes (note_id, modified, leech, marked) VALUES (?, ?, ?, ?)");
     const insertOutside = db.prepare("INSERT OR IGNORE INTO anki_outside (note_id, deck) VALUES (?, ?)");
-    const insertCard = db.prepare("INSERT OR REPLACE INTO anki_cards (note_id, ord, flag, suspended, deck) VALUES (?, ?, ?, ?, ?)");
+    const insertAnkiCard = db.prepare("INSERT OR REPLACE INTO anki_cards (note_id, ord, flag, suspended, deck) VALUES (?, ?, ?, ?, ?)");
     db.transaction(() => {
       for (const table of ["anki_outside", "anki_cards", "anki_notes", "anki_sync"]) db.prepare(`DELETE FROM ${table}`).run();
       db.prepare("INSERT INTO anki_sync (id, root, synced_at) VALUES (1, ?, ?)").run(root, now());
@@ -386,10 +386,10 @@ export function openStore(dir: string) {
       for (const c of tree.cards) {
         if (!known.has(c.guid)) continue;
         if (!matched.has(c.guid)) {
-          insertNote.run(c.guid, c.modified, c.leech ? 1 : 0, c.marked ? 1 : 0);
+          insertAnkiNote.run(c.guid, c.modified, c.leech ? 1 : 0, c.marked ? 1 : 0);
           matched.add(c.guid);
         }
-        insertCard.run(c.guid, c.ord, c.flag, c.suspended ? 1 : 0, c.deck);
+        insertAnkiCard.run(c.guid, c.ord, c.flag, c.suspended ? 1 : 0, c.deck);
       }
       // What Anki now shows replaces the edits it has taken, except for a word whose cards are all outside the deck: a sync cannot show those.
       db.prepare("DELETE FROM anki_edits WHERE applied = 1 AND (note_id IN (SELECT note_id FROM anki_notes) OR note_id NOT IN (SELECT note_id FROM anki_outside))").run();
@@ -398,7 +398,7 @@ export function openStore(dir: string) {
   }
 
   /** Sets what Anki should have for a card (or, with ord -1, for the word's leech tag), or takes the edit back with null. It is not a change to the card. */
-  function setAnkiEdit(id: string, ord: number, field: AnkiEditField, value: number | null): Note {
+  function setAnkiEdit(id: string, ord: number, field: AnkiEditField, value: number | null): Word {
     need(id);
     db.transaction(() => {
       db.prepare("DELETE FROM anki_edits WHERE note_id = ? AND ord = ? AND field = ?").run(id, ord, field);
@@ -407,7 +407,7 @@ export function openStore(dir: string) {
           .run(randomUUID(), id, ord, field, value, now());
       }
     })();
-    return getNote(id)!;
+    return getWord(id)!;
   }
 
   /** The edits Anki has yet to take, each under an id that only that edit has; guid is the note's id, which the package carries as its guid. */
@@ -427,7 +427,7 @@ export function openStore(dir: string) {
     return (db.prepare("SELECT DISTINCT deck FROM anki_cards ORDER BY deck").all() as { deck: string }[]).map((r) => r.deck);
   }
 
-  function deleteNote(id: string): void {
+  function deleteWord(id: string): void {
     db.prepare("DELETE FROM notes WHERE id = ?").run(id);
   }
 
@@ -452,8 +452,8 @@ export function openStore(dir: string) {
     return totals(unused);
   }
 
-  function findNote(lemma: string, pos: POS): string | null {
-    const row = db.prepare("SELECT id FROM notes WHERE lemma = ? AND pos = ?").get(lemma, pos) as { id: string } | undefined;
+  function findWord(headword: string, pos: POS): string | null {
+    const row = db.prepare("SELECT id FROM notes WHERE lemma = ? AND pos = ?").get(headword, pos) as { id: string } | undefined;
     return row?.id ?? null;
   }
 
@@ -461,27 +461,27 @@ export function openStore(dir: string) {
     db.prepare("VACUUM INTO ?").run(dest);
   }
 
-  function counts(): { cards: number; approved: number } {
+  function counts(): { words: number; approved: number } {
     return db
-      .prepare("SELECT COUNT(*) AS cards, COALESCE(SUM(status = 'approved'), 0) AS approved FROM notes")
-      .get() as { cards: number; approved: number };
+      .prepare("SELECT COUNT(*) AS words, COALESCE(SUM(status = 'approved'), 0) AS approved FROM notes")
+      .get() as { words: number; approved: number };
   }
 
   function check(): WorkspaceCheck {
     const rows = db
       .prepare(
-        `SELECT a.note_id AS noteId, n.lemma AS lemma, a.slot AS slot, a.key AS key
+        `SELECT a.note_id AS noteId, n.lemma AS headword, a.slot AS slot, a.key AS key
          FROM audio a JOIN notes n ON n.id = a.note_id WHERE a.key IS NOT NULL`,
       )
-      .all() as { noteId: string; lemma: string; slot: Slot; key: string }[];
+      .all() as { noteId: string; headword: string; slot: Slot; key: string }[];
     const missingAudio = rows
       .filter((r) => !fs.existsSync(audioPath(root, r.key)))
-      .map((r) => ({ ...r, slotName: slotLabel(getNote(r.noteId)!.forms, r.slot) }));
+      .map((r) => ({ ...r, slotName: slotLabel(getWord(r.noteId)!.forms, r.slot) }));
     return { ...counts(), integrity: db.pragma("integrity_check", { simple: true }) as string, missingAudio };
   }
 
   return {
-    root, needNote: need, findNote, allNotes, counts, check, exportDatabase, audioKeys, isOpen: () => db.open, close: () => db.close(), getNote, deleteNote, ankiSync, replaceAnkiSync, setAnkiEdit, ankiPending, acknowledgeAnki, ankiDecks, unusedAudio, deleteUnusedAudio, createNote, updateNote, setTags, setAudio, removeAudio, setAudioError, setExampleError,
+    root, needWord: need, findWord, allWords, counts, check, exportDatabase, audioKeys, isOpen: () => db.open, close: () => db.close(), getWord, deleteWord, ankiSync, replaceAnkiSync, setAnkiEdit, ankiPending, acknowledgeAnki, ankiDecks, unusedAudio, deleteUnusedAudio, createWord, updateWord, setTags, setAudio, removeAudio, setAudioError, setExampleError,
     applyGeneratedExample, approve, suspend, unsuspend,
   };
 }

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const PUT = (req: Request, { params }: IdContext) =>
   handle(async () => {
     const { store } = context();
-    const note = store.needNote((await params).id);
+    const note = store.needWord((await params).id);
     const parsed = parseAnkiEdit(note, await readJson(req));
     if ("error" in parsed) return fail(parsed.error);
     const updated = store.setAnkiEdit(note.id, parsed.ord, parsed.field, parsed.value);

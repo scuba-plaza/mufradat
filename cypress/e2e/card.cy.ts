@@ -30,7 +30,7 @@ describe("a word", () => {
   });
 
   it("says Saving… and then Saved when a field is edited", () => {
-    cy.intercept("PUT", "/api/notes/*", (req) => req.continue((res) => {
+    cy.intercept("PUT", "/api/words/*", (req) => req.continue((res) => {
       res.setDelay(600);
     }));
     cy.openWord(8);
@@ -40,7 +40,7 @@ describe("a word", () => {
   });
 
   it("says when a change was not saved, and why", () => {
-    cy.intercept("PUT", "/api/notes/*", { statusCode: 500, body: { error: "The disk is full." } });
+    cy.intercept("PUT", "/api/words/*", { statusCode: 500, body: { error: "The disk is full." } });
     cy.openWord(9);
     cy.get(by("Hint English")).type("a hint").blur();
     cy.get(status).should("contain", "Not saved");
@@ -154,7 +154,7 @@ describe("a word", () => {
       cy.get(status).should("contain", "Saved");
       cy.contains("button", /^Approve$/).click();
       cy.get(alert).should("contain", "The example has no English translation.");
-      cy.request("PUT", `/api/notes/${path.split("/").pop()}`, { exampleEn: "The book is in the bag." }).then((response) => {
+      cy.request("PUT", `/api/words/${path.split("/").pop()}`, { exampleEn: "The book is in the bag." }).then((response) => {
         cy.intercept("POST", "/api/mistral", { body: { note: response.body.note } });
       });
       askForExample();
@@ -255,7 +255,7 @@ describe("a word", () => {
         cy.viewport(width, height);
         cy.openWord(42);
         cy.location("pathname").then((path) => {
-          cy.request("PUT", `/api/notes/${path.split("/").pop()}`, { example: "الْكِتَابُ [فِي] الْحَقِيبَةِ", exampleEn: "The book is in the bag." });
+          cy.request("PUT", `/api/words/${path.split("/").pop()}`, { example: "الْكِتَابُ [فِي] الْحَقِيبَةِ", exampleEn: "The book is in the bag." });
           cy.reload();
           cy.hydrated(by("Hint English"));
         });
@@ -327,7 +327,7 @@ describe("a word", () => {
       cy.document().then((doc) => {
         const before = watched.map((label) => at(doc.querySelector(label)!));
         cy.location("pathname").then((path) => {
-          cy.request("PUT", `/api/notes/${path.split("/").pop()}`, { example: "الْكِتَابُ [فِي] الْحَقِيبَةِ", exampleEn: "The book is in the bag." }).then((response) => {
+          cy.request("PUT", `/api/words/${path.split("/").pop()}`, { example: "الْكِتَابُ [فِي] الْحَقِيبَةِ", exampleEn: "The book is in the bag." }).then((response) => {
             cy.intercept("POST", "/api/mistral", { delay: 300, body: { note: response.body.note } });
           });
         });
@@ -372,7 +372,7 @@ describe("a word", () => {
     cy.openWord(60);
     cy.location("pathname").then((card) => {
       cy.contains("button", /^Approve$/).click();
-      cy.location("pathname").should("not.eq", card).and("match", /^\/cards\/[0-9a-f-]{36}$/);
+      cy.location("pathname").should("not.eq", card).and("match", /^\/words\/[0-9a-f-]{36}$/);
       cy.visit(card);
       cy.get(bar).should("contain", "approved");
       cy.contains("button", /^Approve$/).should("not.exist");
@@ -391,7 +391,7 @@ describe("a word", () => {
   });
 
   it("shows a friendly page for a card that does not exist", () => {
-    cy.visit("/cards/nope", { failOnStatusCode: false });
+    cy.visit("/words/nope", { failOnStatusCode: false });
     cy.contains("There is nothing at this address.");
     cy.contains("a", "Back to the word list").should("have.attr", "href", "/");
   });

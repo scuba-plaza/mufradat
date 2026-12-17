@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { context } from "@/lib/server";
 import { tempWorkspace, withParams } from "@/lib/testing/workspace";
-import { openCard } from "@/lib/words";
+import { openWord } from "@/lib/words";
 import * as audio from "./audio/[id]/[slot]/route";
 import * as mistral from "./mistral/route";
-import * as word from "./notes/[id]/route";
-import * as anki from "./notes/[id]/anki/route";
-import * as approve from "./notes/[id]/approve/route";
-import * as suspend from "./notes/[id]/suspend/route";
-import * as tags from "./notes/[id]/tags/route";
+import * as word from "./words/[id]/route";
+import * as anki from "./words/[id]/anki/route";
+import * as approve from "./words/[id]/approve/route";
+import * as suspend from "./words/[id]/suspend/route";
+import * as tags from "./words/[id]/tags/route";
 import * as tts from "./tts/route";
 
 const json = (method: string, body: unknown) => new Request("http://127.0.0.1/api", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const bytes = (method: string) => new Request("http://127.0.0.1/api", { method, body: new Uint8Array([0xff, 0xfb, 0x90, 0x00]) });
 const plain = (method: string) => new Request("http://127.0.0.1/api", { method });
 
-const NO_SUCH = { error: "There is no such card." };
+const NO_SUCH = { error: "There is no such word." };
 
 /** Every route that is about one word, called for a word that does not exist. */
 const asking = (id: string): [string, () => Promise<Response>][] => [
@@ -57,7 +57,7 @@ describe("a route about one word, for a word that does not exist", () => {
   });
 
   it("answers 404 for a word that exists but has no such clip", async () => {
-    const id = openCard(context().store, { rank: 10 })!;
+    const id = openWord(context().store, { rank: 10 })!;
     const res = await audio.GET(plain("GET"), withParams({ id, slot: "word" }));
     expect([res.status, await res.json()]).toEqual([404, { error: "There is no audio for that field." }]);
   });

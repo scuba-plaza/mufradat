@@ -1,14 +1,14 @@
-import type { Note, WordStatus } from "./types";
+import type { Word, WordStatus } from "./types";
 import { splitExample } from "./validate";
 
-export function wordStatus(n: Note): Exclude<WordStatus, "todo"> {
+export function wordStatus(n: Word): Exclude<WordStatus, "todo"> {
   if (n.suspended) return "suspended";
   if (n.status === "approved") return "approved";
   return missingParts(n).length === 0 ? "ready" : "progress";
 }
 
 /** What a card still lacks, in words for the person making it; empty once it has all of it. */
-export function missingParts(n: Note): string[] {
+export function missingParts(n: Word): string[] {
   const missing: string[] = [];
   if (n.example.trim() === "") missing.push("an example");
   else {

@@ -13,7 +13,7 @@ export interface Field {
 export const SORT_KEYS = {
   rank: (row: WordRow) => row.rank,
   edited: (row: WordRow) => row.edited,
-  arabic: (row: WordRow) => fold(row.lemma),
+  arabic: (row: WordRow) => fold(row.headword),
   english: (row: WordRow) => row.english.toLowerCase(),
 } satisfies Record<string, (row: WordRow) => string | number | null>;
 

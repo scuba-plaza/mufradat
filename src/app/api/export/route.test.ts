@@ -6,7 +6,7 @@ import { audioKey, audioPath } from "@/lib/audio";
 import { deckGuids, unzip } from "@/lib/testing/deck";
 import { context } from "@/lib/server";
 import type { Store } from "@/lib/store";
-import { openCard } from "@/lib/words";
+import { openWord } from "@/lib/words";
 import { mp3, tempWorkspace } from "@/lib/testing/workspace";
 import { GET } from "./route";
 
@@ -32,7 +32,7 @@ function decksOf(apkg: Buffer): Record<string, string[]> {
 }
 
 function card(store: Store, rank: number, tags: string[], approved: boolean): string {
-  const id = openCard(store, { rank })!;
+  const id = openWord(store, { rank })!;
   store.setAudio(id, "word", mp3);
   if (approved) expect(store.approve(id).ok).toBe(true);
   store.setTags(id, tags);
@@ -49,7 +49,7 @@ describe("exporting through the API", () => {
     const res = await GET(request());
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({
-      error: `The audio for ${store.getNote(id)!.lemma} (word) is missing from the workspace. Generate or upload it again on the card.`,
+      error: `The audio for ${store.getWord(id)!.headword} (word) is missing from the workspace. Generate or upload it again on the word.`,
     });
   });
 
@@ -68,7 +68,7 @@ describe("exporting through the API", () => {
     context();
     const res = await GET(request());
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "There are no approved cards to export." });
+    expect(await res.json()).toEqual({ error: "There are no approved words to export." });
   });
 
   it("exports only the approved cards the search matches", async () => {
@@ -119,7 +119,7 @@ describe("exporting through the API", () => {
     expect(deckGuids(Buffer.from(await res.arrayBuffer()))).toEqual([kept]);
     const refused = await GET(request("status:suspended"));
     expect(refused.status).toBe(400);
-    expect(await refused.json()).toEqual({ error: "No approved card matches this search." });
+    expect(await refused.json()).toEqual({ error: "No approved word matches this search." });
   });
 
   it("leaves out a word whose cards are suspended in Anki, approved as it is, and exports it again once it is unsuspended", async () => {
@@ -142,16 +142,16 @@ describe("exporting through the API", () => {
     for (const q of ["tag:none_such", "tag:lesson_2"]) {
       const res = await GET(request(q));
       expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({ error: "No approved card matches this search." });
+      expect(await res.json()).toEqual({ error: "No approved word matches this search." });
     }
   });
 
   it("numbers the cards without a rank by the whole workspace, so a filtered export keeps their due", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const { store } = context();
-    const make = (lemma: string, at: string, approved: boolean) => {
+    const make = (headword: string, at: string, approved: boolean) => {
       vi.setSystemTime(new Date(at));
-      const n = store.createNote({ lemma, english: "x", pos: "noun", rank: 0 });
+      const n = store.createWord({ headword, english: "x", pos: "noun", rank: 0 });
       store.setAudio(n.id, "word", mp3);
       if (approved) expect(store.approve(n.id).ok).toBe(true);
       store.setTags(n.id, approved ? ["wanted"] : []);

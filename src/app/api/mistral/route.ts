@@ -8,7 +8,7 @@ export const POST = (req: Request) =>
   handle(async () => {
     const { id } = await readJson(req);
     const { cfg, store } = context();
-    const note = store.needNote(id);
+    const note = store.needWord(id);
     try {
       const { example, exampleEn } = await generateExample(note, cfg);
       return NextResponse.json({ note: store.applyGeneratedExample(note.id, example, exampleEn) });

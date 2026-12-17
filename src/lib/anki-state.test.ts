@@ -63,10 +63,10 @@ describe("reading a request to change a card in Anki", () => {
     expect(error({ field: "flag", ord: 0, value: true })).toBe("A flag is a whole number from 0 to 7.");
     expect(error({ field: "suspended", ord: 0, value: true })).toBe("field must be flag or leech.");
     expect(error({ field: "leech", value: "yes" })).toBe("leech must be true or false.");
-    expect(error({ field: "flag", ord: 2, value: 1 })).toBe("This word has no such card in Anki.");
-    expect(error({ field: "flag", ord: 1, value: 1 }, { rank: 5000 })).toBe("This word has no such card in Anki.");
-    expect(error({ field: "flag", value: 1 })).toBe("This word has no such card in Anki.");
-    expect(error({ field: "leech", ord: 0, value: true })).toBe("leech belongs to the word, not to one of its cards.");
+    expect(error({ field: "flag", ord: 2, value: 1 })).toBe("This word has no such Anki card.");
+    expect(error({ field: "flag", ord: 1, value: 1 }, { rank: 5000 })).toBe("This word has no such Anki card.");
+    expect(error({ field: "flag", value: 1 })).toBe("This word has no such Anki card.");
+    expect(error({ field: "leech", ord: 0, value: true })).toBe("leech belongs to the word, not to one of its Anki cards.");
   });
 });
 
@@ -116,7 +116,7 @@ describe("when a word is suspended", () => {
 
 describe("naming a card of the word", () => {
   it("is Recognition and Production, then a number for any other", () => {
-    expect([cardName(0), cardName(1), cardName(2)]).toEqual(["Recognition", "Production", "Card 3"]);
+    expect([cardName(0), cardName(1), cardName(2)]).toEqual(["Recognition", "Production", "Anki card 3"]);
   });
 });
 

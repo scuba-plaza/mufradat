@@ -66,7 +66,7 @@ function infoOf(id: string, manifest: Manifest, dbBytes: number): SnapshotInfo {
     reason: manifest.reason,
     createdAt: manifest.createdAt,
     schema: manifest.schema,
-    cards: manifest.cards,
+    words: manifest.cards,
     approved: manifest.approved,
     clips: manifest.audioKeys.length,
     unavailable: manifest.unavailable,
@@ -106,7 +106,8 @@ function writeSnapshot(store: Store, reason: SnapshotReason, now: Date, id: stri
       schema: SCHEMA_VERSION,
       createdAt: now.toISOString(),
       reason,
-      ...store.counts(),
+      cards: store.counts().words,
+      approved: store.counts().approved,
       audioKeys: present,
       unavailable: keys.length - present.length,
     };
@@ -118,9 +119,9 @@ export function localDay(date: Date): string {
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 }
 
-export function dailyDue(snapshots: Pick<SnapshotInfo, "reason" | "createdAt">[], now: Date, cards: number): boolean {
+export function dailyDue(snapshots: Pick<SnapshotInfo, "reason" | "createdAt">[], now: Date, words: number): boolean {
   const today = localDay(now);
-  return cards > 0 && !snapshots.some((s) => s.reason === "daily" && localDay(new Date(s.createdAt)) === today);
+  return words > 0 && !snapshots.some((s) => s.reason === "daily" && localDay(new Date(s.createdAt)) === today);
 }
 
 function pruneQuietly(root: string, limits?: Limits): void {
@@ -142,7 +143,7 @@ const wrongSchema = (found: number) => `This backup has schema ${found}; this Mu
 const DAMAGED = "The backup's database is damaged.";
 const CLIPS_GONE = "The backup is missing or has damaged audio clips.";
 
-function inspectDatabase(file: string): { cards: number; approved: number; version: number } | null {
+function inspectDatabase(file: string): { words: number; approved: number; version: number } | null {
   try {
     const db = new Database(file, { readonly: true, fileMustExist: true });
     try {
@@ -150,8 +151,8 @@ function inspectDatabase(file: string): { cards: number; approved: number; versi
       const extras = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type IN ('trigger', 'view')").get() as { n: number };
       if (extras.n > 0) return null;
       const counts = db
-        .prepare("SELECT COUNT(*) AS cards, COALESCE(SUM(status = 'approved'), 0) AS approved FROM notes")
-        .get() as { cards: number; approved: number };
+        .prepare("SELECT COUNT(*) AS words, COALESCE(SUM(status = 'approved'), 0) AS approved FROM notes")
+        .get() as { words: number; approved: number };
       return { ...counts, version: db.pragma("user_version", { simple: true }) as number };
     } finally {
       db.close();
@@ -280,7 +281,7 @@ function openable(dir: string): boolean {
   try {
     const store = openStore(dir);
     try {
-      store.allNotes();
+      store.allWords();
       store.check();
       return true;
     } finally {
@@ -331,7 +332,7 @@ function importFrom(root: string, backup: BackupZip, options: SnapshotOptions): 
         schema: incoming.schema,
         createdAt: now.toISOString(),
         reason: "imported",
-        cards: inspected.cards,
+        cards: inspected.words,
         approved: inspected.approved,
         audioKeys: incoming.audioKeys,
         unavailable: incoming.unavailable,

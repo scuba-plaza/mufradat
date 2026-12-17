@@ -1,15 +1,15 @@
 "use client";
-import type { Note } from "@/lib/types";
+import type { Word } from "@/lib/types";
 import Clip from "./Clip";
 import InlineText from "./InlineText";
 import Modal from "./Modal";
 
 export default function FormsDialog(props: {
-  note: Note;
+  note: Word;
   open: boolean;
   onClose: () => void;
   save: (patch: Record<string, unknown>) => void;
-  onNote: (n: Note) => void;
+  onWord: (n: Word) => void;
 }) {
   const { note, save } = props;
 
@@ -20,9 +20,9 @@ export default function FormsDialog(props: {
     <Modal open={props.open} onClose={props.onClose} labelledBy="forms-title" className="max-h-[90vh] max-w-column overflow-y-auto p-0">
       <div className="p-6">
         <h2 id="forms-title" className="flex items-baseline gap-3 text-xl font-semibold tracking-title">
-          Forms of <span className="ar text-ar-sm" lang="ar" dir="rtl">{note.lemma}</span>
+          Forms of <span className="ar text-ar-sm" lang="ar" dir="rtl">{note.headword}</span>
         </h2>
-        <p className="mt-1 text-sm text-quiet">Each form appears on the card with its own audio. Changes save when you leave a field.</p>
+        <p className="mt-1 text-sm text-quiet">Each form appears on the word with its own clip. Changes save when you leave a field.</p>
         {note.forms.length === 0 ? (
           <p className="mt-6 text-sm text-quiet">This word has no forms yet.</p>
         ) : (
@@ -35,7 +35,7 @@ export default function FormsDialog(props: {
                 <div className="w-48 min-w-0 shrink">
                   <InlineText label={`Arabic of form ${i + 1}`} value={f.arabic} arabic className="text-ar-sm" onSave={(arabic) => setForm(i, { arabic })} />
                 </div>
-                <Clip inline note={note} slot={f.id} name={f.label} text={f.arabic} onNote={props.onNote} extra={{ label: `Remove form ${i + 1}`, icon: "removeForm", onSelect: () => save({ forms: note.forms.filter((_, j) => j !== i) }) }} />
+                <Clip inline note={note} slot={f.id} name={f.label} text={f.arabic} onWord={props.onWord} extra={{ label: `Remove form ${i + 1}`, icon: "removeForm", onSelect: () => save({ forms: note.forms.filter((_, j) => j !== i) }) }} />
               </li>
             ))}
           </ul>

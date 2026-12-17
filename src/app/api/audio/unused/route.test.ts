@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { audioKey, audioPath } from "@/lib/audio";
 import { context } from "@/lib/server";
-import { openCard } from "@/lib/words";
+import { openWord } from "@/lib/words";
 import { tempWorkspace, withParams } from "@/lib/testing/workspace";
 import { GET as playClip } from "../[id]/[slot]/route";
 import { DELETE, GET } from "./route";
@@ -14,8 +14,8 @@ describe("the audio files that no clip uses, through the API", () => {
 
   function oneUsedAndOneUnused() {
     const { store } = context();
-    const kept = openCard(store, { rank: 10 })!;
-    const gone = openCard(store, { rank: 11 })!;
+    const kept = openWord(store, { rank: 10 })!;
+    const gone = openWord(store, { rank: 11 })!;
     store.setAudio(kept, "word", bytes(1));
     store.setAudio(gone, "word", bytes(2));
     store.removeAudio(gone, "word");

@@ -40,13 +40,13 @@ describe("suspending a word", () => {
   it("suspends a word from its details and keeps it in the list, marked, where a search finds it", () => {
     openWord(30);
     cy.get('[aria-label="Arabic headword"]').invoke("val").then((value) => {
-      const lemma = String(value);
+      const headword = String(value);
       setSuspended(true);
       cy.get(pill).should("be.visible");
       cy.visit("/?q=rank%3A30");
-      cy.get(rows).should("have.length", 1).first().should("contain", lemma).and("contain", "suspended");
+      cy.get(rows).should("have.length", 1).first().should("contain", headword).and("contain", "suspended");
       cy.visit("/?q=status%3Asuspended");
-      cy.get(rows).contains(lemma).should("exist");
+      cy.get(rows).contains(headword).should("exist");
     });
   });
 
@@ -73,10 +73,10 @@ describe("suspending a word", () => {
   });
 
   it("keeps the approval, asks nothing, and tells Anki to suspend both of its cards", () => {
-    cy.finishCard(32);
+    cy.finishWord(32);
     cy.location("pathname").then((card) => {
       const id = card.split("/").pop()!;
-      cy.request("POST", `/api/notes/${id}/approve`, {});
+      cy.request("POST", `/api/words/${id}/approve`, {});
       cy.visit(card);
       cy.hydrated(tagsButton);
       cy.get(tagsButton).click();

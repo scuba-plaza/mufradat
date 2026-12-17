@@ -1,4 +1,4 @@
-import { POS_VALUES, type Note } from "./types";
+import { POS_VALUES, type Word } from "./types";
 
 const ARABIC = /[؀-ۿݐ-ݿ]/;
 const LATIN = /[A-Za-z]/;
@@ -145,9 +145,9 @@ export function markSelection(draft: string, start: number, end: number): string
 }
 
 /** What stops a card from being approved. */
-export function approvalProblems(n: Note): string[] {
+export function approvalProblems(n: Word): string[] {
   const problems: string[] = [];
-  if (!hasArabic(n.lemma)) problems.push("The headword must be Arabic text.");
+  if (!hasArabic(n.headword)) problems.push("The headword must be Arabic text.");
   if (n.english.trim() === "") problems.push("The English meaning is empty.");
   if (!POS_VALUES.includes(n.pos)) problems.push("The part of speech is not valid.");
   for (const f of n.forms) {

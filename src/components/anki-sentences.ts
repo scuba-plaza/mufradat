@@ -1,6 +1,6 @@
 import type { SyncSummary } from "@/lib/anki-sync";
 import { ankiDeck, deckKey } from "@/lib/subdeck";
-import { flagOf, type Note } from "@/lib/types";
+import { flagOf, type Word } from "@/lib/types";
 import { plural, when } from "./format";
 
 /*
@@ -13,7 +13,7 @@ const be = (count: number) => (count === 1 ? "is" : "are");
 
 /** One sentence per thing worth knowing from a sync; a count of nothing says nothing. */
 export function syncSentences(s: SyncSummary): string[] {
-  const lines = [`${s.notes} ${plural(s.notes, "word")} ${be(s.notes)} in Anki, as ${s.cards} Anki ${plural(s.cards, "card")}: each word has a Recognition card, and the commonest also a Production card.`];
+  const lines = [`${s.notes} ${plural(s.notes, "word")} ${be(s.notes)} in Anki, as ${s.cards} ${plural(s.cards, "Anki card")}: each word has a Recognition card, and the commonest also a Production card.`];
   if (s.flags.length > 0) {
     const kinds = s.flags.map((f) => `${f.cards} ${flagOf(f.number)?.fix ? f.label : `${f.colour} (free)`}`);
     lines.push(`Flagged Anki cards: ${kinds.join(", ")}.`);
@@ -27,8 +27,8 @@ export function syncSentences(s: SyncSummary): string[] {
   if (s.halfSuspended > 0) lines.push(`${s.halfSuspended} ${plural(s.halfSuspended, "word")} ${s.halfSuspended === 1 ? "has" : "have"} only some of ${s.halfSuspended === 1 ? "its" : "their"} Anki cards suspended.`);
   if (s.changed > 0) lines.push(`${s.changed} ${plural(s.changed, "word")} changed in Mufradat since Anki had ${s.changed === 1 ? "it" : "them"}: export again to update.`);
   if (s.notInAnki > 0) lines.push(`${s.notInAnki} approved ${plural(s.notInAnki, "word")} ${be(s.notInAnki)} not in Anki yet.`);
-  if (s.outside.cards > 0) lines.push(`${s.outside.cards} Anki ${plural(s.outside.cards, "card")} of your words ${be(s.outside.cards)} outside ${ankiDeck(s.root)}, in ${s.outside.decks.join(", ")}.`);
-  if (s.strangers > 0) lines.push(`${s.strangers} ${plural(s.strangers, "note")} in ${ankiDeck(s.root)} ${be(s.strangers)} not ${s.strangers === 1 ? "a word" : "words"} in Mufradat.`);
+  if (s.outside.cards > 0) lines.push(`${s.outside.cards} ${plural(s.outside.cards, "Anki card")} of your words ${be(s.outside.cards)} outside ${ankiDeck(s.root)}, in ${s.outside.decks.join(", ")}.`);
+  if (s.strangers > 0) lines.push(`${s.strangers} ${plural(s.strangers, "Anki note")} in ${ankiDeck(s.root)} ${be(s.strangers)} not ${s.strangers === 1 ? "a word" : "words"} in Mufradat.`);
   return lines;
 }
 
@@ -40,14 +40,14 @@ interface ExportSettings {
 /** What the export will do with each card, from what the last sync found of Anki; target is the deck the new cards go to. */
 export function exportSentences(settings: ExportSettings, target: string, count: number, known: number): string[] {
   if (settings.syncedAt === null) {
-    return [`Mufradat has not synced with Anki yet, so every card goes to ${ankiDeck(target)}. Anki keeps a card it already has where it is, and an empty deck may appear.`];
+    return [`Mufradat has not synced with Anki yet, so every word goes to ${ankiDeck(target)}. Anki keeps an Anki card it already has where it is, and an empty deck may appear.`];
   }
   const fresh = count - known;
   const lines: string[] = [];
-  if (fresh > 0) lines.push(`${fresh} ${plural(fresh, "card")} ${be(fresh)} new to Anki and ${fresh === 1 ? "goes" : "go"} to ${ankiDeck(target)}.`);
-  if (known > 0) lines.push(`${known} ${plural(known, "card")} ${be(known)} already in Anki and ${known === 1 ? "stays where it is" : "stay where they are"}.`);
+  if (fresh > 0) lines.push(`${fresh} ${plural(fresh, "word")} ${be(fresh)} new to Anki and ${fresh === 1 ? "goes" : "go"} to ${ankiDeck(target)}.`);
+  if (known > 0) lines.push(`${known} ${plural(known, "word")} ${be(known)} already in Anki and ${known === 1 ? "stays where it is" : "stay where they are"}.`);
   if (known > 0 && deckKey(target) !== deckKey(settings.root)) {
-    lines.push("An import never moves a card Anki has. To move cards into a subdeck, select them in Anki's browser and use Change Deck.");
+    lines.push("An import never moves an Anki card. To move Anki cards into a subdeck, select them in Anki's browser and use Change Deck.");
   }
   lines.push(`Last synced ${when(settings.syncedAt)}.`);
   return lines;
@@ -58,7 +58,7 @@ export const subdeckHint = (root: string | null): string =>
   `Inside ${root === null ? "the Anki deck" : ankiDeck(root)}. Leave it blank to use that deck itself; write :: for a deeper level.`;
 
 /** Where a word is in Anki, when it is not in the Anki deck that is synced; null when it is. A suspended word is left out of an export. */
-export function ankiStatus(anki: Note["anki"], approved: boolean, suspended: boolean): string | null {
+export function ankiStatus(anki: Word["anki"], approved: boolean, suspended: boolean): string | null {
   if (anki === null) return "Not synced yet. Choose Sync with Anki in the menu.";
   if (anki.inDeck) return null;
   if (anki.elsewhere.length > 0) return `In Anki, but outside the Anki deck that Mufradat syncs, in ${anki.elsewhere.join(", ")}.`;

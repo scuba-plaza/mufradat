@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, type ReactNode } from "react";
 import { missingParts, wordStatus } from "@/lib/missing";
-import type { Note } from "@/lib/types";
+import type { Word } from "@/lib/types";
 import StatusMark from "./StatusMark";
 
 /** The one place for what to do with a card, kept at the bottom of the window: where it stands, and how to go on. */
 export default function ActionBar(props: {
-  note: Note;
+  note: Word;
   problems: string[];
   leaving: boolean;
   onApprove: () => void;
@@ -47,7 +47,7 @@ export default function ActionBar(props: {
             {props.problems.map((p) => <li key={p}>{p}</li>)}
           </ul>
         )}
-        <div role="toolbar" aria-label="Card actions" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+        <div role="toolbar" aria-label="Word actions" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
           <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-quiet">
             <StatusMark status={wordStatus(note)} />
             {!approved && !suspended && <span>{missing.length > 0 ? `Still needs ${missing.join(", ")}` : "Ready to approve"}</span>}
