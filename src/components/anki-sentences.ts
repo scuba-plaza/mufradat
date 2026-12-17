@@ -1,5 +1,5 @@
 import type { SyncSummary } from "@/lib/anki-sync";
-import { ankiDeck } from "@/lib/subdeck";
+import { ankiDeck, deckKey } from "@/lib/subdeck";
 import { flagOf, type Note } from "@/lib/types";
 import { plural, when } from "./format";
 
@@ -46,6 +46,9 @@ export function exportSentences(settings: ExportSettings, target: string, count:
   const lines: string[] = [];
   if (fresh > 0) lines.push(`${fresh} ${plural(fresh, "card")} ${be(fresh)} new to Anki and ${fresh === 1 ? "goes" : "go"} to ${ankiDeck(target)}.`);
   if (known > 0) lines.push(`${known} ${plural(known, "card")} ${be(known)} already in Anki and ${known === 1 ? "stays where it is" : "stay where they are"}.`);
+  if (known > 0 && deckKey(target) !== deckKey(settings.root)) {
+    lines.push("An import never moves a card Anki has. To move cards into a subdeck, select them in Anki's browser and use Change Deck.");
+  }
   lines.push(`Last synced ${when(settings.syncedAt)}.`);
   return lines;
 }

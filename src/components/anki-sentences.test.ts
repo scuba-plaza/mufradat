@@ -47,8 +47,14 @@ describe("what the export dialog says", () => {
 
   it("says where the new cards go, with the deck named as an Anki deck, and which cards stay", () => {
     const lines = exportSentences(synced, "Arabic::Lec 3", 12, 4);
-    expect(lines.slice(0, 2)).toEqual(["8 cards are new to Anki and go to the Anki deck “Arabic::Lec 3”.", "4 cards are already in Anki and stay where they are."]);
-    expect(lines[2]).toMatch(/^Last synced /);
+    expect(lines.slice(0, 3)).toEqual([
+      "8 cards are new to Anki and go to the Anki deck “Arabic::Lec 3”.",
+      "4 cards are already in Anki and stay where they are.",
+      "An import never moves a card Anki has. To move cards into a subdeck, select them in Anki's browser and use Change Deck.",
+    ]);
+    expect(lines[3]).toMatch(/^Last synced /);
+    expect(exportSentences(synced, "arabic", 4, 4).join(" ")).not.toContain("Change Deck");
+    expect(exportSentences(synced, "Arabic::Lec 3", 4, 0).join(" ")).not.toContain("Change Deck");
     expect(exportSentences(synced, "Arabic", 1, 0)[0]).toBe("1 card is new to Anki and goes to the Anki deck “Arabic”.");
     expect(exportSentences(synced, "Arabic", 1, 1)[0]).toBe("1 card is already in Anki and stays where it is.");
     expect(exportSentences(synced, "Arabic", 3, 3).slice(0, -1)).toEqual(["3 cards are already in Anki and stay where they are."]);

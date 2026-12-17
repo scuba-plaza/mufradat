@@ -10,14 +10,14 @@ function openMenu() {
 }
 
 describe("the menu", () => {
-  it("opens from the ⋯ button in the header and lists Sync with Anki, Backups, Prune audio and Keyboard shortcuts in that order, none of them on the page", () => {
+  it("opens from the ⋯ button in the header and lists Sync with Anki, Backups, Prune audio, Settings and Keyboard shortcuts in that order, none of them on the page", () => {
     cy.visit("/");
     cy.hydrated(trigger);
     cy.get(popover).should("not.be.visible");
     cy.get(trigger).click();
     cy.get(popover).should("be.visible");
     cy.get(`${popover} .options-item`).then(($items) => {
-      expect([...$items].map((item) => item.textContent)).to.deep.equal(["Sync with Anki", "Backups", "Prune audio", "Keyboard shortcuts"]);
+      expect([...$items].map((item) => item.textContent)).to.deep.equal(["Sync with Anki", "Backups", "Prune audio", "Settings", "Keyboard shortcuts"]);
     });
     cy.get("main").should("not.contain", "Backups").and("not.contain", "Prune audio");
     cy.axe("header");

@@ -10,7 +10,6 @@ export default function ActionBar(props: {
   problems: string[];
   leaving: boolean;
   onApprove: () => void;
-  onUnsuspend: () => void;
 }) {
   const { note } = props;
   const box = useRef<HTMLDivElement>(null);
@@ -34,12 +33,10 @@ export default function ActionBar(props: {
 
   const approved = note.status === "approved";
   const suspended = note.suspended;
-  const waitingForAnki = note.ankiEdits.some((e) => e.field === "suspended" && e.waiting);
   const missing = missingParts(note);
   const mainClass = "action-main col-start-2 w-full sm:w-44";
   let main: ReactNode;
-  if (suspended) main = <button className={mainClass} onClick={props.onUnsuspend}>Unsuspend</button>;
-  else if (approved) main = <a href="/next" className={mainClass}>Next</a>;
+  if (suspended || approved) main = <a href="/next" className={mainClass}>Next</a>;
   else main = <button className={mainClass} disabled={props.leaving} onClick={props.onApprove}>Approve</button>;
 
   return (
@@ -53,7 +50,6 @@ export default function ActionBar(props: {
         <div role="toolbar" aria-label="Card actions" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
           <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-quiet">
             <StatusMark status={wordStatus(note)} />
-            {suspended && <span>Suspended: Continue, the arrows and the export skip it.{waitingForAnki && " Its Anki cards are suspended once the add-on in Anki has applied it."}</span>}
             {!approved && !suspended && <span>{missing.length > 0 ? `Still needs ${missing.join(", ")}` : "Ready to approve"}</span>}
           </p>
           <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">{main}</div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSubdeck, subdeckSlug, subdecksOf } from "./subdeck";
+import { deckPath, parseSubdeck, subdeckSlug, subdecksOf } from "./subdeck";
 
 const ROOT = "Arabic MSA Core";
 const parse = (raw: string, root = ROOT) => parseSubdeck(raw, root);
@@ -75,5 +75,15 @@ describe("the subdecks of the root among the decks Anki has", () => {
     expect(subdecksOf(ROOT.toUpperCase(), [`${ROOT}::Lec 3`])).toEqual(["Lec 3"]);
     expect(subdecksOf("Café", ["Cafe\u0301::Lec 3"])).toEqual(["Lec 3"]);
     expect(subdecksOf("Languages::Arabic", ["Languages::Arabic::Lec 3", "Languages::Arabic", "Languages::French::Lec 1"])).toEqual(["Lec 3"]);
+  });
+});
+
+describe("a deck name as Anki makes it", () => {
+  it("is normalised, with each part between :: trimmed, and none when a part is empty", () => {
+    expect(deckPath("Languages :: Arabic")).toBe("Languages::Arabic");
+    expect(deckPath("Café")).toBe("Café");
+    expect(deckPath("Arabic::")).toBeNull();
+    expect(deckPath("::Arabic")).toBeNull();
+    expect(deckPath("A::  ::B")).toBeNull();
   });
 });

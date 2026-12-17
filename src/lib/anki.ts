@@ -17,8 +17,6 @@ const UNRANKED_BASE = 5000;
 const TEMPLATES_REVISED = Date.UTC(2026, 11, 11, 12, 0, 0);
 /** The collection's creation date, and the earliest modification time a package has. */
 const CREATED = 1_700_000_000_001;
-const DESCRIPTION =
-  "The most common Modern Standard Arabic words in frequency order, with fully vowelled examples.";
 
 const FIELDS = [
   "Arabic", "English", "Hint", "HintArabic", "Forms", "Example", "ExampleEnglish", "WordAudio", "FormsAudio",
@@ -29,6 +27,8 @@ type Field = (typeof FIELDS)[number];
 interface ExportOptions {
   /** The root deck: every card goes in it or in a deck inside it. */
   deckName: string;
+  /** What Anki shows for the root deck. An Anki deck that exists keeps its own. */
+  deckDescription: string;
   modelId: number;
   /** Where cards that are new to Anki go, inside the root; none for the root itself. */
   subdeck?: string | null;
@@ -221,7 +221,7 @@ export function buildApkg(notes: Note[], readAudio: (key: string, place: ClipPla
     JSON.stringify({
       "1": deckJson(1, "Default", "", sec),
       ...Object.fromEntries(
-        [...new Set(rows.map((r) => r.deck))].sort().map((name) => [deckIdFor(name), deckJson(deckIdFor(name), name, name === opts.deckName ? DESCRIPTION : "", sec)]),
+        [...new Set(rows.map((r) => r.deck))].sort().map((name) => [deckIdFor(name), deckJson(deckIdFor(name), name, name === opts.deckName ? opts.deckDescription : "", sec)]),
       ),
     }),
     JSON.stringify(DECK_CONFIG),

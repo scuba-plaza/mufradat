@@ -3,6 +3,12 @@ export const deckKey = (name: string): string => name.normalize("NFC").toLowerCa
 
 const MAX_LENGTH = 200;
 
+/** A deck name as Anki makes it: Unicode-normalised, with each part between :: trimmed. Null when a part is empty. */
+export function deckPath(raw: string): string | null {
+  const parts = raw.normalize("NFC").split("::").map((part) => part.trim());
+  return parts.some((part) => part === "") ? null : parts.join("::");
+}
+
 export type Subdeck = { sub: string | null } | { error: string };
 
 /**
@@ -12,9 +18,8 @@ export type Subdeck = { sub: string | null } | { error: string };
 export function parseSubdeck(raw: string, root: string): Subdeck {
   const typed = raw.trim();
   if (typed === "") return { sub: null };
-  const parts = typed.normalize("NFC").split("::").map((part) => part.trim());
-  if (parts.some((part) => part === "")) return { error: "A subdeck name cannot have an empty part between ::." };
-  const sub = parts.join("::");
+  const sub = deckPath(typed);
+  if (sub === null) return { error: "A subdeck name cannot have an empty part between ::." };
   if (/\p{Cc}/u.test(sub)) return { error: "A subdeck name cannot hold control characters." };
   if ([...sub].length > MAX_LENGTH) return { error: `A subdeck name is at most ${MAX_LENGTH} characters.` };
   if (deckKey(sub) === deckKey(root) || deckKey(sub).startsWith(`${deckKey(root)}::`)) {

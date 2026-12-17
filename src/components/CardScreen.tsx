@@ -36,7 +36,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
   const [formsOpen, setFormsOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(false);
-  const [dialogFocus, setDialogFocus] = useState<"tags" | "anki">("tags");
+  const [dialogFocus, setDialogFocus] = useState<"tags" | "anki" | "suspension">("tags");
   const [tagProblem, setTagProblem] = useState("");
   const [wordMessage, setWordMessage] = useState("");
   const [leaving, setLeaving] = useState(false);
@@ -183,7 +183,7 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
 
   const forms = formsAudio(note);
   const glance = ankiGlance(note);
-  const openDialog = (focus: "tags" | "anki") => {
+  const openDialog = (focus: "tags" | "anki" | "suspension") => {
     opener.current = document.activeElement;
     setTagProblem("");
     setDialogFocus(focus);
@@ -206,26 +206,19 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
               <path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" />
             </svg>
           </button>
-          <button
-            className="action-quiet min-w-control-sm px-2"
-            title={note.suspended ? "Unsuspend word" : "Suspend word"}
-            onClick={note.suspended ? unsuspend : suspend}
-          >
-            {note.suspended ? (
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="currentColor" stroke="none">
-                <path d="M8 5l11 7-11 7z" />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M9 5v14M15 5v14" />
-              </svg>
-            )}
-          </button>
           <button ref={tagsButton} className="action-quiet min-w-control-sm px-2" title="Tags and details" aria-haspopup="dialog" onClick={() => openDialog("tags")}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><path d="M7 7h.01" />
             </svg>
           </button>
+          {note.suspended && (
+            <button className="action-quiet gap-1.5 border border-rule-strong px-2.5 text-ink" title="Suspended: change it in the details" aria-haspopup="dialog" onClick={() => openDialog("suspension")}>
+              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">
+                <path d="M4 2.5v7M8 2.5v7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+              Suspended
+            </button>
+          )}
           {glance && (
             <button className="action-quiet min-w-control-sm gap-1 px-2" title={`In Anki: ${glance.text}`} aria-haspopup="dialog" onClick={() => openDialog("anki")}>
               {glance.flags.map((f) => <FlagGlyph key={f.number} flag={f} />)}
@@ -285,10 +278,10 @@ export default function CardScreen({ initial, total, q }: { initial: Note; total
         </Clip>
       </div>
 
-      <TagsAndDetailsDialog note={note} open={tagsOpen} focus={dialogFocus} onClose={closeDialog} save={save} saveTags={saveTags} editAnki={editAnki} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
+      <TagsAndDetailsDialog note={note} open={tagsOpen} focus={dialogFocus} onClose={closeDialog} save={save} saveTags={saveTags} editAnki={editAnki} setSuspended={(on) => (on ? suspend() : unsuspend())} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
       <FormsDialog note={note} open={formsOpen} onClose={() => setFormsOpen(false)} save={save} onNote={setNote} />
       <ResetDialog note={note} open={resetOpen} busy={leaving} onClose={() => setResetOpen(false)} onReset={reset} />
-      <ActionBar note={note} problems={problems} leaving={leaving} onApprove={approve} onUnsuspend={unsuspend} />
+      <ActionBar note={note} problems={problems} leaving={leaving} onApprove={approve} />
     </div>
   );
 }

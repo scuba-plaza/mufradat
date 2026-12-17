@@ -47,6 +47,14 @@ export default defineConfig({
           else fs.writeFileSync(file, JSON.stringify({ applied: ids }));
           return null;
         },
+        // What the app has written into its config file, or null when it has written none.
+        configFile() {
+          return fs.existsSync(config.env.APP_CONFIG) ? fs.readFileSync(config.env.APP_CONFIG, "utf8") : null;
+        },
+        removeConfigFile() {
+          fs.rmSync(config.env.APP_CONFIG, { force: true });
+          return null;
+        },
         removeAudio(key) {
           fs.rmSync(path.join(config.env.WORKSPACE, "audio", key.slice(0, 2), `${key}.mp3`), { force: true });
           return null;

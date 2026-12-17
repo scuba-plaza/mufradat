@@ -27,7 +27,8 @@ function collection(apkg: Buffer) {
 }
 
 const ROOT = "Arabic MSA Core";
-const options = { deckName: ROOT, modelId: 1_700_000_000_456 };
+const DESCRIPTION = "Frequent words, fully vowelled.";
+const options = { deckName: ROOT, deckDescription: DESCRIPTION, modelId: 1_700_000_000_456 };
 
 function approvedStore() {
   const s = openStore(":memory:");
@@ -247,7 +248,9 @@ describe("the decks of a package", () => {
     const c = collection(buildApkg([get(inRoot), get(inSub), get(fresh)], read(s), options));
     expect(deckNames(c)).toEqual([ROOT, "Default"]);
     expect(c.cards.every((x) => x.did === deckIdFor(ROOT))).toBe(true);
-    expect(c.decks.find((d) => d.name === ROOT)!.desc).toContain("frequency order");
+    expect(c.decks.find((d) => d.name === ROOT)!.desc).toBe(DESCRIPTION);
+    const other = collection(buildApkg([get(inRoot)], read(s), { ...options, deckDescription: "Another one" }));
+    expect(other.decks.find((d) => d.name === ROOT)!.desc).toBe("Another one");
     const blank = collection(buildApkg([get(inRoot), get(inSub), get(fresh)], read(s), { ...options, subdeck: null }));
     expect(blank.files.get("collection.anki2")).toEqual(c.files.get("collection.anki2"));
   });

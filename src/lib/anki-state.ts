@@ -55,7 +55,7 @@ export type AnkiGlance = { flags: Flag[]; half: boolean; text: string };
 
 /**
  * What the card screen shows of Anki without opening anything: each flag the word's cards will have, once, and whether only some of
- * its Anki cards are suspended. A word that is suspended altogether is shown by the Suspend word button; null when there is nothing to show.
+ * its Anki cards are suspended. A word that is suspended altogether is shown by the Suspended mark of the card screen; null when there is nothing to show.
  */
 export function ankiGlance(n: Seen & Pick<Note, "rank">): AnkiGlance | null {
   const ords = cardOrds(n);
@@ -75,7 +75,7 @@ export const effectiveLeech = (n: Seen): boolean => {
   return edit ? edit.value === 1 : n.anki?.inDeck === true && n.anki.leech;
 };
 
-/** What a person edits in Anki from the card: a card's flag, or the word's leech tag. Suspension is the word's, changed by Suspend word. */
+/** What a person edits in Anki from the card: a card's flag, or the word's leech tag. Suspension is the word's, changed by the Suspended switch in its details. */
 type EditableField = "flag" | "leech";
 
 /** The body of a request to set one flag or the leech tag; a null value takes the edit back. */

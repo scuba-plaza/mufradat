@@ -67,6 +67,11 @@ for (let i = 0; !(await alive()); i++) {
 const cypress = spawn("pnpm", ["exec", "cypress", mode, "--e2e", "--browser", browser, "--config", `baseUrl=${baseUrl}`, ...extra], {
   cwd: root,
   stdio: "inherit",
-  env: { ...process.env, CYPRESS_WORKSPACE: env.MUFRADAT_WORKSPACE, CYPRESS_ANKI_COLLECTION: env.MUFRADAT_ANKI_COLLECTION },
+  env: {
+    ...process.env,
+    CYPRESS_WORKSPACE: env.MUFRADAT_WORKSPACE,
+    CYPRESS_ANKI_COLLECTION: env.MUFRADAT_ANKI_COLLECTION,
+    CYPRESS_APP_CONFIG: path.join(env.XDG_CONFIG_HOME, "mufradat", "config.toml"),
+  },
 });
 cypress.on("exit", (code) => finish(code ?? 1));

@@ -227,11 +227,10 @@ describe("Anki", () => {
     sync();
     cy.get(dialog).contains("button", "Close").click();
     cy.visit(`/cards/${ids[ranks.quiet]}`);
-    cy.hydrated('[title="Suspend word"]');
-    cy.get('[title="Suspend word"]').click();
-    cy.get('[title="Unsuspend word"]').should("be.visible");
-    cy.get(glance).should("not.exist");
     openAnki();
+    cy.contains(`${dialog} label`, "Suspended").find("input").check();
+    cy.get('[title^="Suspended"]').should("exist");
+    cy.get(glance).should("not.exist");
     cy.get(panel).should("contain", "Suspension waiting for Anki");
     cy.task("ankiChanges").then((file) => {
       const { changes } = file as { changes: { guid: string; ord: number; field: string; value: number }[] };

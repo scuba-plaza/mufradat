@@ -31,7 +31,7 @@ export const GET = (req: Request) =>
     };
     let apkg: Buffer<ArrayBuffer>;
     try {
-      apkg = buildApkg(notes, read, { deckName: cfg.deckName, modelId: cfg.modelId, subdeck: subdeck.sub }, everyCard);
+      apkg = buildApkg(notes, read, { deckName: cfg.deckName, deckDescription: cfg.deckDescription, modelId: cfg.modelId, subdeck: subdeck.sub }, everyCard);
     } catch (e) {
       if (e instanceof MissingClipError) return fail(e.message);
       throw e;

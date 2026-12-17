@@ -10,12 +10,13 @@ import Tags from "./Tags";
 export default function TagsAndDetailsDialog(props: {
   note: Note;
   open: boolean;
-  /** What to bring to hand when it opens: the tag field, or the In Anki section. */
-  focus: "tags" | "anki";
+  /** What to bring to hand when it opens: the tag field, the In Anki section, or the Suspended switch. */
+  focus: "tags" | "anki" | "suspension";
   onClose: () => void;
   save: (patch: Record<string, unknown>) => void;
   saveTags: (change: (tags: string[]) => string[]) => Promise<boolean>;
   editAnki: (requests: AnkiEditRequest[]) => void;
+  setSuspended: (suspended: boolean) => void;
   tagProblem: string;
   clearTagProblem: () => void;
   problems: string[];
@@ -23,6 +24,7 @@ export default function TagsAndDetailsDialog(props: {
   const { note } = props;
   const input = useRef<HTMLInputElement>(null);
   const anki = useRef<HTMLElement>(null);
+  const suspension = useRef<HTMLInputElement>(null);
 
   /**
    * The tag field takes the focus only where a keyboard is at hand, as it would raise one on a phone; a select raises none.
@@ -32,6 +34,9 @@ export default function TagsAndDetailsDialog(props: {
     if (props.focus === "anki") {
       if (!window.matchMedia("(min-width: 1024px)").matches) anki.current?.scrollIntoView({ block: "start" });
       anki.current?.querySelector("select")?.focus({ preventScroll: true });
+    } else if (props.focus === "suspension") {
+      suspension.current?.scrollIntoView({ block: "center" });
+      suspension.current?.focus({ preventScroll: true });
     } else if (window.matchMedia("(pointer: fine)").matches) {
       input.current?.focus();
     }
@@ -58,7 +63,13 @@ export default function TagsAndDetailsDialog(props: {
               </div>
             </section>
             <section aria-labelledby="details-heading" className="mt-6">
-              <h3 id="details-heading" className="text-sm font-medium text-quiet">Details</h3>
+              <div className="flex items-center justify-between gap-3">
+                <h3 id="details-heading" className="text-sm font-medium text-quiet">Details</h3>
+                <label className="toggle text-sm" title="Skipped by Continue, the arrows and the export; the add-on in Anki suspends its Anki cards.">
+                  <input ref={suspension} type="checkbox" checked={note.suspended} onChange={(e) => props.setSuspended(e.target.checked)} />
+                  Suspended
+                </label>
+              </div>
               <div className="mt-3">
                 <Details note={note} save={props.save} />
               </div>
