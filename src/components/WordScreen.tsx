@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ankiGlance, type AnkiEditRequest } from "@/lib/anki/state";
+import { ankiGlance, type AnkiRequest } from "@/lib/anki/state";
 import { listPath } from "@/lib/paging";
 import type { Word } from "@/lib/types";
 import { plainExample } from "@/lib/validate";
@@ -130,7 +130,7 @@ export default function WordScreen({ initial, total, q }: { initial: Word; total
     });
   }
 
-  function editAnki(requests: AnkiEditRequest[]) {
+  function editAnki(requests: AnkiRequest[]) {
     later(async () => {
       try {
         for (const request of requests) setWord((await put<{ note: Word }>(`/api/words/${note.id}/anki`, request)).note);
@@ -140,18 +140,7 @@ export default function WordScreen({ initial, total, q }: { initial: Word; total
     });
   }
 
-  function setSuspended(request: () => Promise<{ note: Word }>) {
-    later(async () => {
-      try {
-        setWord((await request()).note);
-      } catch (e) {
-        setProblems([(e as Error).message]);
-      }
-    });
-  }
-
-  const suspend = () => setSuspended(() => post(`/api/words/${note.id}/suspend`, {}));
-  const unsuspend = () => setSuspended(() => api(`/api/words/${note.id}/suspend`, { method: "DELETE" }));
+  const setSuspended = (suspended: boolean) => editAnki([{ field: "suspended", value: suspended }]);
 
   useEffect(() => {
     const play = (name: string) => document.querySelector<HTMLButtonElement>(`button[title="Play ${name}"], button[title="Playing ${name}"]`)?.click();
@@ -278,7 +267,7 @@ export default function WordScreen({ initial, total, q }: { initial: Word; total
         </Clip>
       </div>
 
-      <TagsAndDetailsDialog note={note} open={tagsOpen} focus={dialogFocus} onClose={closeDialog} save={save} saveTags={saveTags} editAnki={editAnki} setSuspended={(on) => (on ? suspend() : unsuspend())} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
+      <TagsAndDetailsDialog note={note} open={tagsOpen} focus={dialogFocus} onClose={closeDialog} save={save} saveTags={saveTags} editAnki={editAnki} setSuspended={setSuspended} tagProblem={tagProblem} clearTagProblem={() => setTagProblem("")} problems={problems} />
       <FormsDialog note={note} open={formsOpen} onClose={() => setFormsOpen(false)} save={save} onWord={setWord} />
       <ResetDialog note={note} open={resetOpen} busy={leaving} onClose={() => setResetOpen(false)} onReset={reset} />
       <ActionBar note={note} problems={problems} leaving={leaving} onApprove={approve} />

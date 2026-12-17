@@ -14,7 +14,7 @@ const MAX_APPLIED_BYTES = 16 * 1024 * 1024;
 export function writeChanges(store: Store): void {
   const file = path.join(store.root, CHANGES_FILE);
   const temporary = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify({ version: 1, changes: store.ankiPending() }));
+  fs.writeFileSync(temporary, JSON.stringify({ version: 1, changes: store.pendingAnkiChanges() }));
   fs.renameSync(temporary, file);
 }
 
@@ -34,7 +34,7 @@ export function readApplied(root: string): string[] {
 
 /** Takes the edits the add-on has applied off the list; returns how many were still waiting. */
 export function ingestAcks(store: Store): number {
-  const taken = store.acknowledgeAnki(readApplied(store.root));
+  const taken = store.markAnkiApplied(readApplied(store.root));
   if (taken > 0) writeChanges(store);
   return taken;
 }

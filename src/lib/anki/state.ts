@@ -1,4 +1,5 @@
-import { FLAGS, flagTitle, type AnkiEdit, type AnkiEditField, type Flag, type Word } from "../types";
+import { type AnkiChange, type AnkiChangeField, type Word } from "../types";
+import { FLAGS, flagTitle, type Flag } from "./flags";
 
 /** The commonest words have a production card as well as a recognition card. */
 export const PRODUCTION_TOP = 1000;
@@ -17,18 +18,18 @@ export const cardOrds = (n: Pick<Word, "rank">): number[] => (n.rank > 0 && n.ra
 export const inAnki = (anki: { inDeck: true } | { inDeck: false; elsewhere: readonly string[] } | null): boolean =>
   anki !== null && (anki.inDeck || anki.elsewhere.length > 0);
 
-type Seen = Pick<Word, "anki" | "ankiEdits">;
+type Seen = Pick<Word, "anki" | "ankiChanges">;
 
-const editOf = (n: Seen, field: AnkiEditField, ord: number): AnkiEdit | undefined =>
-  n.ankiEdits.find((e) => e.field === field && e.ord === ord);
+const changeOf = (n: Seen, field: AnkiChangeField, ord: number): AnkiChange | undefined =>
+  n.ankiChanges.find((e) => e.field === field && e.ord === ord);
 
 const observed = (n: Seen, ord: number) => (n.anki?.inDeck ? n.anki.cards.find((c) => c.ord === ord) : undefined);
 
 /** What a card has: what the edits made in Mufradat say, else what Anki showed at the last sync. */
-export const effectiveFlag = (n: Seen, ord: number): number => editOf(n, "flag", ord)?.value ?? observed(n, ord)?.flag ?? 0;
+export const effectiveFlag = (n: Seen, ord: number): number => changeOf(n, "flag", ord)?.value ?? observed(n, ord)?.flag ?? 0;
 
 export const effectiveSuspended = (n: Seen, ord: number): boolean => {
-  const edit = editOf(n, "suspended", ord);
+  const edit = changeOf(n, "suspended", ord);
   return edit ? edit.value === 1 : (observed(n, ord)?.suspended ?? false);
 };
 
@@ -71,35 +72,35 @@ export function ankiGlance(n: Seen & Pick<Word, "rank">): AnkiGlance | null {
 }
 
 export const effectiveLeech = (n: Seen): boolean => {
-  const edit = editOf(n, "leech", LEECH_ORD);
+  const edit = changeOf(n, "leech", LEECH_ORD);
   return edit ? edit.value === 1 : n.anki?.inDeck === true && n.anki.leech;
 };
 
-/** What a person edits in Anki from the card: a card's flag, or the word's leech tag. Suspension is the word's, changed by the Suspended switch in its details. */
-type EditableField = "flag" | "leech";
+/** What Mufradat can ask of Anki: the flag of an Anki card, and the leech tag and the suspension of the word. */
+type EditableField = "flag" | "leech" | "suspended";
 
-/** The body of a request to set one flag or the leech tag; a null value takes the edit back. */
-export type AnkiEditRequest = { field: EditableField; ord?: number; value: number | boolean | null };
+/** The body of a request to set one flag, the leech tag or the suspension; a null value takes the edit back. */
+export type AnkiRequest = { field: EditableField; ord?: number; value: number | boolean | null };
 
-export type ParsedEdit = { field: EditableField; ord: number; value: number | null } | { error: string };
+export type ParsedAnkiRequest = { field: EditableField; ord: number; value: number | null } | { error: string };
 
 const NO_CARD = "This word has no such Anki card.";
 
-/** Reads the body of a request to set the flag of one Anki card, or the leech tag of the word. A null value takes the edit back. */
-export function parseAnkiEdit(note: Pick<Word, "rank">, body: Record<string, unknown>): ParsedEdit {
+/** Reads the body of a request to set the flag of one Anki card, or the leech tag or the suspension of the word. A null value takes the edit back. */
+export function parseAnkiRequest(note: Pick<Word, "rank">, body: Record<string, unknown>): ParsedAnkiRequest {
   const { field, ord, value } = body;
-  if (field !== "flag" && field !== "leech") return { error: "field must be flag or leech." };
-  if (field === "leech") {
-    if (ord !== undefined) return { error: "leech belongs to the word, not to one of its Anki cards." };
+  if (field !== "flag" && field !== "leech" && field !== "suspended") return { error: "field must be flag, leech or suspended." };
+  if (field !== "flag") {
+    if (ord !== undefined) return { error: `${field} belongs to the word, not to one of its Anki cards.` };
   } else if (typeof ord !== "number" || !cardOrds(note).includes(ord)) {
     return { error: NO_CARD };
   }
-  const at = field === "leech" ? LEECH_ORD : (ord as number);
+  const at = field === "flag" ? (ord as number) : LEECH_ORD;
   if (value === null) return { field, ord: at, value: null };
   if (field === "flag") {
     if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 7) return { error: "A flag is a whole number from 0 to 7." };
     return { field, ord: at, value };
   }
-  if (typeof value !== "boolean") return { error: "leech must be true or false." };
+  if (typeof value !== "boolean") return { error: `${field} must be true or false.` };
   return { field, ord: at, value: value ? 1 : 0 };
 }

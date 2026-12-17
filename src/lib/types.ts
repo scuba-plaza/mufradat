@@ -56,15 +56,15 @@ export interface Word {
   /** What the last sync saw of the card in Anki: null before any sync. */
   anki: AnkiState | null;
   /** Changes made in Mufradat to the word's Anki cards; they win over what the sync saw until Anki has taken them. */
-  ankiEdits: AnkiEdit[];
+  ankiChanges: AnkiChange[];
 }
 
-export type AnkiEditField = "flag" | "suspended" | "leech";
+export type AnkiChangeField = "flag" | "suspended" | "leech";
 
 /** A flag (0 to 7), a suspension (0 or 1) or the leech tag (0 or 1) set in Mufradat for an Anki card; ord is -1 for the leech, which belongs to the word. */
-export interface AnkiEdit {
+export interface AnkiChange {
   ord: number;
-  field: AnkiEditField;
+  field: AnkiChangeField;
   value: number;
   /** True until the add-on in Anki has applied it. */
   waiting: boolean;
@@ -84,31 +84,6 @@ export interface AnkiCard {
 export type AnkiState =
   | { inDeck: false; elsewhere: string[] }
   | { inDeck: true; modified: number; leech: boolean; marked: boolean; cards: AnkiCard[] };
-
-/** One of Anki's seven flags. Six are reserved in Mufradat for a kind of error each; `fix` is the word the search takes for it. */
-export interface Flag {
-  number: number;
-  colour: string;
-  fix: string | null;
-  label: string;
-  meaning: string;
-}
-
-/** In the order they are offered. The colours and numbers are Anki's own. */
-export const FLAGS: readonly Flag[] = [
-  { number: 7, colour: "purple", fix: "hint", label: "Hint missing", meaning: "a similar word exists and the English hint that tells them apart is missing" },
-  { number: 1, colour: "red", fix: "audio", label: "Audio wrong", meaning: "the audio is missing or wrong" },
-  { number: 2, colour: "orange", fix: "arabic", label: "Arabic wrong", meaning: "the vowel marks or the spelling are wrong" },
-  { number: 4, colour: "blue", fix: "english", label: "English wrong", meaning: "the English meaning or the example translation is wrong" },
-  { number: 3, colour: "green", fix: "example", label: "Example poor", meaning: "the example sentence is unnatural or does not make the word clear" },
-  { number: 5, colour: "pink", fix: "forms", label: "Forms/details wrong", meaning: "a plural, masdar, root, gender, verb form or part of speech is wrong" },
-  { number: 6, colour: "turquoise", fix: null, label: "Free", meaning: "free for your own use" },
-];
-
-export const flagOf = (number: number): Flag | undefined => FLAGS.find((f) => f.number === number);
-
-/** The colour and, for a reserved flag, the error it stands for. */
-export const flagTitle = (f: Flag): string => `${f.colour[0].toUpperCase()}${f.colour.slice(1)} flag${f.fix ? `: ${f.label}` : ""}`;
 
 export interface NewWord {
   headword: string;

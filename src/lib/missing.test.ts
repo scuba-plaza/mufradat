@@ -7,7 +7,7 @@ const clip = (over: Partial<Clip> = {}): Clip => ({ key: "abc", text: "", error:
 const bare: Word = {
   id: "1", headword: "كِتَاب", english: "book", pos: "noun", gender: "", root: "", verbForm: "", hintEn: "", hintAr: "",
   example: "", exampleEn: "", exampleError: null, rank: 120, status: "draft", suspended: false,
-  createdAt: "", editedAt: "", tagsEditedAt: null, forms: [], audio: {}, tags: [], anki: null, ankiEdits: [],
+  createdAt: "", editedAt: "", tagsEditedAt: null, forms: [], audio: {}, tags: [], anki: null, ankiChanges: [],
 };
 
 describe("what a card is", () => {

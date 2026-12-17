@@ -18,14 +18,14 @@ describe("telling the add-on what to change in Anki", () => {
     const s = openStore(dir);
     const a = s.createWord(card);
     const b = s.createWord({ ...card, headword: "قَلَم", english: "pen" });
-    s.setAnkiEdit(a.id, 1, "flag", 7);
-    s.setAnkiEdit(b.id, -1, "leech", 1);
-    s.setAnkiEdit(b.id, 0, "suspended", 0);
+    s.requestAnkiChange(a.id, 1, "flag", 7);
+    s.requestAnkiChange(b.id, -1, "leech", 1);
+    s.requestAnkiChange(b.id, 0, "suspended", 0);
     writeChanges(s);
     const file = changes();
     expect(file.version).toBe(1);
     expect(file.changes).toHaveLength(3);
-    expect(file.changes).toEqual(s.ankiPending());
+    expect(file.changes).toEqual(s.pendingAnkiChanges());
     expect(file.changes.find((c: { guid: string; field: string }) => c.guid === a.id)).toMatchObject({ ord: 1, field: "flag", value: 7 });
     expect(fs.readdirSync(dir).filter((f) => f.includes("tmp"))).toEqual([]);
   });
@@ -33,10 +33,10 @@ describe("telling the add-on what to change in Anki", () => {
   it("lists nothing once every edit has been taken or taken back", () => {
     const s = openStore(dir);
     const a = s.createWord(card);
-    s.setAnkiEdit(a.id, 0, "flag", 7);
-    s.setAnkiEdit(a.id, 1, "flag", 7);
-    s.acknowledgeAnki(s.ankiPending().filter((p) => p.ord === 0).map((p) => p.id));
-    s.setAnkiEdit(a.id, 1, "flag", null);
+    s.requestAnkiChange(a.id, 0, "flag", 7);
+    s.requestAnkiChange(a.id, 1, "flag", 7);
+    s.markAnkiApplied(s.pendingAnkiChanges().filter((p) => p.ord === 0).map((p) => p.id));
+    s.requestAnkiChange(a.id, 1, "flag", null);
     writeChanges(s);
     expect(changes()).toEqual({ version: 1, changes: [] });
   });
@@ -63,25 +63,25 @@ describe("hearing back from the add-on", () => {
   it("marks the edits it has applied as taken and stops asking for them, and no other", () => {
     const s = openStore(dir);
     const a = s.createWord(card);
-    s.setAnkiEdit(a.id, 0, "flag", 7);
-    s.setAnkiEdit(a.id, 1, "flag", 1);
+    s.requestAnkiChange(a.id, 0, "flag", 7);
+    s.requestAnkiChange(a.id, 1, "flag", 1);
     writeChanges(s);
-    const [first, second] = s.ankiPending();
+    const [first, second] = s.pendingAnkiChanges();
     applied({ applied: [first.id, "an-id-nobody-knows"] });
     expect(ingestAcks(s)).toBe(1);
     expect(changes().changes).toEqual([second]);
-    expect(s.getWord(a.id)!.ankiEdits.map((e) => [e.ord, e.waiting])).toEqual([[0, false], [1, true]]);
+    expect(s.getWord(a.id)!.ankiChanges.map((e) => [e.ord, e.waiting])).toEqual([[0, false], [1, true]]);
     expect(ingestAcks(s)).toBe(0);
   });
 
   it("does not let an old id take a newer edit of the same thing", () => {
     const s = openStore(dir);
     const a = s.createWord(card);
-    s.setAnkiEdit(a.id, 0, "flag", 7);
-    const [old] = s.ankiPending();
-    s.setAnkiEdit(a.id, 0, "flag", 2);
+    s.requestAnkiChange(a.id, 0, "flag", 7);
+    const [old] = s.pendingAnkiChanges();
+    s.requestAnkiChange(a.id, 0, "flag", 2);
     applied({ applied: [old.id] });
     expect(ingestAcks(s)).toBe(0);
-    expect(s.getWord(a.id)!.ankiEdits).toEqual([{ ord: 0, field: "flag", value: 2, waiting: true }]);
+    expect(s.getWord(a.id)!.ankiChanges).toEqual([{ ord: 0, field: "flag", value: 2, waiting: true }]);
   });
 });

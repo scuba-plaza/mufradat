@@ -1,6 +1,6 @@
 "use client";
 import { useRef } from "react";
-import type { AnkiEditRequest } from "@/lib/anki/state";
+import type { AnkiRequest } from "@/lib/anki/state";
 import type { Word } from "@/lib/types";
 import AnkiSection from "./AnkiSection";
 import Details from "./Details";
@@ -15,7 +15,7 @@ export default function TagsAndDetailsDialog(props: {
   onClose: () => void;
   save: (patch: Record<string, unknown>) => void;
   saveTags: (change: (tags: string[]) => string[]) => Promise<boolean>;
-  editAnki: (requests: AnkiEditRequest[]) => void;
+  editAnki: (requests: AnkiRequest[]) => void;
   setSuspended: (suspended: boolean) => void;
   tagProblem: string;
   clearTagProblem: () => void;

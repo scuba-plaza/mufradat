@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLAGS, flagOf, flagTitle } from "./types";
+import { FLAGS, flagOf, flagTitle } from "./anki/flags";
 
 describe("the Anki flags", () => {
   it("number the colours as Anki does", () => {

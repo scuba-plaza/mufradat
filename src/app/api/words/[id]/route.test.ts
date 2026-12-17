@@ -34,7 +34,7 @@ describe("a card through the API", () => {
     const id = openWord(store, { rank: 10 })!;
     const other = openWord(store, { rank: 11 })!;
     store.suspend(id);
-    store.setAnkiEdit(other, 0, "flag", 7);
+    store.requestAnkiChange(other, 0, "flag", 7);
     writeChanges(store);
     const listed = () => (JSON.parse(fs.readFileSync(path.join(store.root, CHANGES_FILE), "utf8")).changes as { guid: string }[]).map((c) => c.guid);
     expect(new Set(listed())).toEqual(new Set([id, other]));

@@ -8,7 +8,7 @@ import { NotFound, Refused } from "./errors";
 import { approvalProblems } from "./validate";
 import type { Tree } from "./anki/collection";
 import { suspensionOrds, wordSuspended } from "./anki/state";
-import type { AnkiEdit, AnkiEditField, AnkiState, Clip, Form, Word, WordEdit, NewWord, POS, Slot, WorkspaceCheck } from "./types";
+import type { AnkiChange, AnkiChangeField, AnkiState, Clip, Form, Word, WordEdit, NewWord, POS, Slot, WorkspaceCheck } from "./types";
 
 export const SCHEMA_VERSION = 8;
 
@@ -105,7 +105,7 @@ interface StoredWord {
 interface AnkiNoteRow { note_id: string; modified: number; leech: number; marked: number }
 interface AnkiCardRow { note_id: string; ord: number; flag: number; suspended: number; deck: string }
 
-interface AnkiEditRow { note_id: string; ord: number; field: AnkiEditField; value: number; applied: number }
+interface AnkiChangeRow { note_id: string; ord: number; field: AnkiChangeField; value: number; applied: number }
 
 interface ClipRow {
   slot: string; key: string | null; text: string; error: string | null;
@@ -142,9 +142,9 @@ export function openStore(dir: string) {
     };
   };
 
-  const ankiEdit = (r: AnkiEditRow): AnkiEdit => ({ ord: r.ord, field: r.field, value: r.value, waiting: r.applied === 0 });
+  const ankiChange = (r: AnkiChangeRow): AnkiChange => ({ ord: r.ord, field: r.field, value: r.value, waiting: r.applied === 0 });
 
-  function build(row: StoredWord, forms: Form[], clips: ClipRow[], tags: string[], tagsEditedAt: string | null, anki: AnkiState | null, ankiEdits: AnkiEdit[]): Word {
+  function build(row: StoredWord, forms: Form[], clips: ClipRow[], tags: string[], tagsEditedAt: string | null, anki: AnkiState | null, ankiChanges: AnkiChange[]): Word {
     const card = { headword: row.lemma, example: row.example, forms };
     const audio: Record<Slot, Clip> = {};
     for (const c of clips) {
@@ -156,8 +156,8 @@ export function openStore(dir: string) {
       id: row.id, headword: row.lemma, english: row.english, pos: row.pos, gender: row.gender,
       root: row.root, verbForm: row.verb_form, hintEn: row.hint, hintAr: row.hint_ar, example: row.example,
       exampleEn: row.example_en, exampleError: row.example_error, rank: row.rank,
-      status: row.status, suspended: wordSuspended({ rank: row.rank, anki, ankiEdits }),
-      createdAt: row.created_at, editedAt: row.updated_at, tagsEditedAt, forms, audio, tags, anki, ankiEdits,
+      status: row.status, suspended: wordSuspended({ rank: row.rank, anki, ankiChanges }),
+      createdAt: row.created_at, editedAt: row.updated_at, tagsEditedAt, forms, audio, tags, anki, ankiChanges,
     };
   }
 
@@ -174,8 +174,8 @@ export function openStore(dir: string) {
       db.prepare("SELECT * FROM anki_cards WHERE note_id = ? ORDER BY ord").all(id) as AnkiCardRow[],
       (db.prepare("SELECT deck FROM anki_outside WHERE note_id = ? ORDER BY deck").all(id) as { deck: string }[]).map((r) => r.deck),
     );
-    const ankiEdits = (db.prepare("SELECT * FROM anki_edits WHERE note_id = ? ORDER BY ord, field").all(id) as AnkiEditRow[]).map(ankiEdit);
-    return build(row, forms, clips, tags, edited?.edited_at ?? null, anki, ankiEdits);
+    const ankiChanges = (db.prepare("SELECT * FROM anki_edits WHERE note_id = ? ORDER BY ord, field").all(id) as AnkiChangeRow[]).map(ankiChange);
+    return build(row, forms, clips, tags, edited?.edited_at ?? null, anki, ankiChanges);
   }
 
   function allWords(): Word[] {
@@ -197,7 +197,7 @@ export function openStore(dir: string) {
     const synced = db.prepare("SELECT 1 FROM anki_sync").get() !== undefined;
     const ankiNotes = new Map((db.prepare("SELECT * FROM anki_notes").all() as AnkiNoteRow[]).map((r) => [r.note_id, r]));
     const ankiCards = group(db.prepare("SELECT * FROM anki_cards ORDER BY ord").all() as AnkiCardRow[]);
-    const ankiEdits = group(db.prepare("SELECT * FROM anki_edits ORDER BY ord, field").all() as AnkiEditRow[]);
+    const ankiChanges = group(db.prepare("SELECT * FROM anki_edits ORDER BY ord, field").all() as AnkiChangeRow[]);
     const ankiOutside = group(db.prepare("SELECT note_id, deck FROM anki_outside ORDER BY deck").all() as { note_id: string; deck: string }[]);
     return (db.prepare("SELECT * FROM notes").all() as StoredWord[]).map((row) =>
       build(
@@ -207,7 +207,7 @@ export function openStore(dir: string) {
         (tags.get(row.id) ?? []).map((t) => t.tag),
         tagsEdited.get(row.id) ?? null,
         ankiState(synced, ankiNotes.get(row.id), ankiCards.get(row.id) ?? [], (ankiOutside.get(row.id) ?? []).map((r) => r.deck)),
-        (ankiEdits.get(row.id) ?? []).map(ankiEdit),
+        (ankiChanges.get(row.id) ?? []).map(ankiChange),
       ),
     );
   }
@@ -355,10 +355,10 @@ export function openStore(dir: string) {
   }
 
   /** Suspends or unsuspends the word in Anki, one edit per Anki card, which the add-on applies. Nothing about the card itself changes. */
-  function setSuspended(id: string, value: 0 | 1): Word {
+  function setSuspended(id: string, value: number | null): Word {
     const note = need(id);
     db.transaction(() => {
-      for (const ord of suspensionOrds(note)) setAnkiEdit(id, ord, "suspended", value);
+      for (const ord of suspensionOrds(note)) requestAnkiChange(id, ord, "suspended", value);
     })();
     return getWord(id)!;
   }
@@ -398,7 +398,7 @@ export function openStore(dir: string) {
   }
 
   /** Sets what Anki should have for a card (or, with ord -1, for the word's leech tag), or takes the edit back with null. It is not a change to the card. */
-  function setAnkiEdit(id: string, ord: number, field: AnkiEditField, value: number | null): Word {
+  function requestAnkiChange(id: string, ord: number, field: AnkiChangeField, value: number | null): Word {
     need(id);
     db.transaction(() => {
       db.prepare("DELETE FROM anki_edits WHERE note_id = ? AND ord = ? AND field = ?").run(id, ord, field);
@@ -411,13 +411,13 @@ export function openStore(dir: string) {
   }
 
   /** The edits Anki has yet to take, each under an id that only that edit has; guid is the note's id, which the package carries as its guid. */
-  function ankiPending(): { id: string; guid: string; ord: number; field: AnkiEditField; value: number }[] {
+  function pendingAnkiChanges(): { id: string; guid: string; ord: number; field: AnkiChangeField; value: number }[] {
     return db.prepare("SELECT id, note_id AS guid, ord, field, value FROM anki_edits WHERE applied = 0 ORDER BY note_id, ord, field").all() as
-      { id: string; guid: string; ord: number; field: AnkiEditField; value: number }[];
+      { id: string; guid: string; ord: number; field: AnkiChangeField; value: number }[];
   }
 
   /** Marks the edits with these ids as taken by Anki; returns how many were still waiting. An id of an edit since replaced takes nothing. */
-  function acknowledgeAnki(ids: readonly string[]): number {
+  function markAnkiApplied(ids: readonly string[]): number {
     const take = db.prepare("UPDATE anki_edits SET applied = 1 WHERE id = ? AND applied = 0");
     return db.transaction(() => ids.reduce((sum, id) => sum + take.run(id).changes, 0))();
   }
@@ -481,8 +481,8 @@ export function openStore(dir: string) {
   }
 
   return {
-    root, needWord: need, findWord, allWords, counts, check, exportDatabase, audioKeys, isOpen: () => db.open, close: () => db.close(), getWord, deleteWord, ankiSync, replaceAnkiSync, setAnkiEdit, ankiPending, acknowledgeAnki, ankiDecks, unusedAudio, deleteUnusedAudio, createWord, updateWord, setTags, setAudio, removeAudio, setAudioError, setExampleError,
-    applyGeneratedExample, approve, suspend, unsuspend,
+    root, needWord: need, findWord, allWords, counts, check, exportDatabase, audioKeys, isOpen: () => db.open, close: () => db.close(), getWord, deleteWord, ankiSync, replaceAnkiSync, requestAnkiChange, pendingAnkiChanges, markAnkiApplied, ankiDecks, unusedAudio, deleteUnusedAudio, createWord, updateWord, setTags, setAudio, removeAudio, setAudioError, setExampleError,
+    applyGeneratedExample, approve, suspend, unsuspend, setSuspended,
   };
 }
 

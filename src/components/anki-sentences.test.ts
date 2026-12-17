@@ -3,7 +3,7 @@ import type { SyncSummary } from "@/lib/anki/sync";
 import { ankiStatus, exportSentences, subdeckHint, syncSentences } from "./anki-sentences";
 
 const summary = (over: Partial<SyncSummary> = {}): SyncSummary => ({
-  root: "Arabic", syncedAt: "2026-12-16T17:33:07.393Z", notes: 447, cards: 749, flags: [], suspended: 0, halfSuspended: 0, leeches: 0, marked: 0,
+  root: "Arabic", syncedAt: "2026-12-16T17:33:07.393Z", notes: 447, cards: 749, flags: [], suspended: 0, halfSuspended: 0, leeches: 0, marked: 0, waiting: 0,
   changed: 0, notInAnki: 0, outside: { cards: 0, decks: [] }, strangers: 0, ...over,
 });
 const PAIR = "each word has a Recognition card, and the commonest also a Production card.";
@@ -23,6 +23,8 @@ describe("what the sync dialog says", () => {
     expect(syncSentences(summary({ suspended: 1, marked: 1 })).slice(1)).toEqual(["1 word suspended, 1 word with the marked tag."]);
     expect(syncSentences(summary({ halfSuspended: 2 })).slice(1)).toEqual(["2 words have only some of their Anki cards suspended."]);
     expect(syncSentences(summary({ halfSuspended: 1 })).slice(1)).toEqual(["1 word has only some of its Anki cards suspended."]);
+    expect(syncSentences(summary({ waiting: 1 })).slice(1)).toEqual(["1 word has a change waiting for Anki, which the add-on applies."]);
+    expect(syncSentences(summary({ waiting: 3 })).slice(1)).toEqual(["3 words have a change waiting for Anki, which the add-on applies."]);
   });
 
   it("never says here: a change is a change in Mufradat, and the deck is named with the word Anki deck", () => {

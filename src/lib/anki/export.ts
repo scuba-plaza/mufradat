@@ -24,6 +24,9 @@ const FIELDS = [
 ] as const;
 type Field = (typeof FIELDS)[number];
 
+/** What an export holds: a word that is approved and not suspended. */
+export const exportable = (w: Pick<Word, "status" | "suspended">): boolean => w.status === "approved" && !w.suspended;
+
 interface ExportOptions {
   /** The root deck: every card goes in it or in a deck inside it. */
   deckName: string;

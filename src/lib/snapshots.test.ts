@@ -86,12 +86,12 @@ describe("restoring a snapshot", () => {
   it("brings back the changes waiting for Anki, with the ids the add-on knows them by", () => {
     const { root, store } = workspace();
     const card = store.createWord(kitab);
-    store.setAnkiEdit(card.id, 0, "flag", 7);
-    const waiting = store.ankiPending();
+    store.requestAnkiChange(card.id, 0, "flag", 7);
+    const waiting = store.pendingAnkiChanges();
     const snapshot = createSnapshot(store, "manual", at("2026-11-06T10:00:00Z"));
-    store.setAnkiEdit(card.id, 0, "flag", null);
+    store.requestAnkiChange(card.id, 0, "flag", null);
     restoreSnapshot(store, snapshot.id, at("2026-11-06T11:00:00Z"));
-    expect(openStore(root).ankiPending()).toEqual(waiting);
+    expect(openStore(root).pendingAnkiChanges()).toEqual(waiting);
   });
 
   it("plays the card's clip after a restore, also after Prune audio", () => {

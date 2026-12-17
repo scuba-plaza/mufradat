@@ -559,17 +559,17 @@ describe("the list once the words have been changed in Mufradat for Anki", () =>
       outside: [],
     });
     expect([found(s, "flag:purple"), found(s, "status:suspended"), found(s, "anki:leech"), found(s, "anki:pending")]).toEqual([[a], [b], [c], []]);
-    s.setAnkiEdit(a, 0, "flag", 2);
-    s.setAnkiEdit(a, 1, "flag", 1);
-    s.setAnkiEdit(b, 0, "suspended", 0);
-    s.setAnkiEdit(c, -1, "leech", 0);
+    s.requestAnkiChange(a, 0, "flag", 2);
+    s.requestAnkiChange(a, 1, "flag", 1);
+    s.requestAnkiChange(b, 0, "suspended", 0);
+    s.requestAnkiChange(c, -1, "leech", 0);
     expect(found(s, "flag:purple")).toEqual([]);
     expect(found(s, "fix:arabic")).toEqual([a]);
     expect(found(s, "fix:audio")).toEqual([a]);
     expect(found(s, "status:suspended")).toEqual([]);
     expect(found(s, "anki:leech")).toEqual([]);
     expect(found(s, "anki:pending")).toEqual([a, b, c]);
-    s.acknowledgeAnki(s.ankiPending().map((p) => p.id));
+    s.markAnkiApplied(s.pendingAnkiChanges().map((p) => p.id));
     expect(found(s, "anki:pending")).toEqual([]);
     expect(found(s, "fix:arabic")).toEqual([a]);
     expect(found(s, "anki:leech")).toEqual([]);
@@ -578,7 +578,7 @@ describe("the list once the words have been changed in Mufradat for Anki", () =>
   it("finds a card that has an edit but is not in Anki yet only as pending", () => {
     const s = openStore(":memory:");
     const a = s.createWord({ headword: "1", english: "x", pos: "noun", rank: 1 }).id;
-    s.setAnkiEdit(a, 0, "flag", 7);
+    s.requestAnkiChange(a, 0, "flag", 7);
     expect([found(s, "anki:pending"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], []]);
     s.replaceAnkiSync("Arabic MSA Core", { cards: [], outside: [] });
     expect([found(s, "anki:pending"), found(s, "flag:purple"), found(s, "anki:missing")]).toEqual([[a], [], [a]]);

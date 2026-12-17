@@ -304,9 +304,9 @@ describe("the decks of a package", () => {
       cards: [seen(inRoot.id, 0, ROOT, { flag: 7, suspended: true }), seen(inRoot.id, 1, ROOT, { flag: 1 })],
       outside: [],
     });
-    s.setAnkiEdit(inRoot.id, 0, "flag", 3);
-    s.setAnkiEdit(inRoot.id, 1, "suspended", 1);
-    s.setAnkiEdit(fresh.id, 0, "flag", 2);
+    s.requestAnkiChange(inRoot.id, 0, "flag", 3);
+    s.requestAnkiChange(inRoot.id, 1, "suspended", 1);
+    s.requestAnkiChange(fresh.id, 0, "flag", 2);
     const c = collection(buildApkg([inRoot, inSub, elsewhere, fresh].map(get), read(s), { ...options, subdeck: "Lec 3" }));
     expect(c.cards.length).toBe(7);
     expect(c.cards.map((x) => [x.flags, x.queue, x.type])).toEqual(c.cards.map(() => [0, 0, 0]));

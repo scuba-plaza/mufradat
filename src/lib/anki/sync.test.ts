@@ -64,6 +64,7 @@ describe("syncing with Anki", () => {
       leeches: 1,
       marked: 1,
       changed: 1,
+      waiting: 1,
       notInAnki: 1,
       outside: { cards: 2, decks: ["Archive", "Other"] },
       strangers: 1,
@@ -71,6 +72,23 @@ describe("syncing with Anki", () => {
     expect(s.getWord(a)!.anki).toMatchObject({ inDeck: true, cards: [{ flag: 7 }, { flag: 0 }] });
     expect(s.getWord(c)!.anki).toEqual({ inDeck: false, elsewhere: [] });
     expect(s.getWord(d)!.anki).toEqual({ inDeck: false, elsewhere: ["Archive", "Other"] });
+  });
+
+  it("tells what Anki has, and apart from that how many words have a change waiting for Anki", () => {
+    const s = openStore(":memory:");
+    const [a, b] = [1, 2].map((rank) => card(s, rank, true));
+    s.requestAnkiChange(a, 0, "flag", 3);
+    s.suspend(b);
+    const summary = sync(s, [ROOT], [
+      { guid: a, mod: exportMod(s.getWord(a)!), cards: [{ ord: 0, flags: 7, deck: ROOT }, { ord: 1, deck: ROOT }] },
+      { guid: b, mod: exportMod(s.getWord(b)!), cards: [{ ord: 0, deck: ROOT }, { ord: 1, deck: ROOT }] },
+    ]);
+    expect(summary).toMatchObject({
+      flags: [{ number: 7, colour: "purple", label: "Hint missing", cards: 1 }],
+      suspended: 0,
+      halfSuspended: 0,
+      waiting: 2,
+    });
   });
 
   it("names three of the decks that hold cards outside the root, however many there are", () => {

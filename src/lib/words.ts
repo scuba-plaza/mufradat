@@ -28,7 +28,7 @@ const fromWord = (n: Word): WordRow => ({
   edited: n.editedAt,
   tags: n.tags,
   anki: ankiRow(n),
-  pending: n.ankiEdits.some((e) => e.waiting),
+  pending: n.ankiChanges.some((e) => e.waiting),
 });
 
 const notStarted = (row: Pick<WordRow, "rank" | "headword" | "english" | "pos" | "gender" | "root" | "verbForm">): WordRow => ({

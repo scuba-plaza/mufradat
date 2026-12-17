@@ -1,4 +1,5 @@
-import { FLAGS, flagTitle, type AnkiRow, type Flag } from "@/lib/types";
+import { type AnkiRow } from "@/lib/types";
+import { FLAGS, flagTitle, type Flag } from "@/lib/anki/flags";
 
 /** A flag in its colour. The colour is never alone: every use carries the flag's name as text. */
 export function FlagGlyph({ flag }: { flag: Flag }) {

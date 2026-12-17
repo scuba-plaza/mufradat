@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { buildApkg } from "@/lib/anki/export";
+import { buildApkg, exportable } from "@/lib/anki/export";
 import { audioPath, MissingClipError, type ClipPlace } from "@/lib/audio";
 import { context, fail, handle } from "@/lib/server";
 import { parseSubdeck, subdeckSlug } from "@/lib/anki/deck";
@@ -16,7 +16,7 @@ export const GET = (req: Request) =>
     if ("error" in subdeck) return fail(subdeck.error);
     const blank = q.trim() === "";
     const everyWord = store.allWords();
-    let notes = everyWord.filter((n) => n.status === "approved" && !n.suspended);
+    let notes = everyWord.filter(exportable);
     if (!blank) {
       const found = view(store, q);
       if (found.error) return fail(found.error);

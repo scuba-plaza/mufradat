@@ -1,16 +1,17 @@
 "use client";
 import type { Ref } from "react";
-import { cardName, cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, LEECH_ORD, type AnkiEditRequest } from "@/lib/anki/state";
+import { cardName, cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, LEECH_ORD, type AnkiRequest } from "@/lib/anki/state";
 import { changedHere } from "@/lib/anki/time";
-import { FLAGS, flagTitle, type AnkiEdit, type Word } from "@/lib/types";
+import { type AnkiChange, type Word } from "@/lib/types";
+import { FLAGS, flagTitle } from "@/lib/anki/flags";
 import { ankiStatus } from "./anki-sentences";
 
-type OnEdit = (requests: AnkiEditRequest[]) => void;
+type OnEdit = (requests: AnkiRequest[]) => void;
 
-type Editable = AnkiEdit & { field: "flag" | "leech" };
+type Editable = AnkiChange & { field: "flag" | "leech" };
 
 /** A flag or leech change not yet taken by Anki, with the way to take it back. A suspension is the word's and has the Suspended switch in its details. */
-function Waiting({ edits, name, onEdit }: { edits: AnkiEdit[]; name: string; onEdit: OnEdit }) {
+function Waiting({ edits, name, onEdit }: { edits: AnkiChange[]; name: string; onEdit: OnEdit }) {
   const waiting = edits.filter((e): e is Editable => e.field !== "suspended");
   if (waiting.length === 0) return null;
   const discard = waiting.map((e) => ({ field: e.field, ord: e.ord === LEECH_ORD ? undefined : e.ord, value: null }));
@@ -38,7 +39,7 @@ function AnkiCardBlock({ note, ord, onEdit }: { note: Word; ord: number; onEdit:
   const flag = effectiveFlag(note, ord);
   const seen = note.anki?.inDeck ? note.anki.cards.find((c) => c.ord === ord) : undefined;
   const suspended = effectiveSuspended(note, ord);
-  const waiting = note.ankiEdits.filter((e) => e.ord === ord && e.waiting);
+  const waiting = note.ankiChanges.filter((e) => e.ord === ord && e.waiting);
   const set = (value: number) => onEdit([{ field: "flag", ord, value }]);
   return (
     <li className="grid gap-1.5">
@@ -65,7 +66,7 @@ function AnkiCardBlock({ note, ord, onEdit }: { note: Word; ord: number; onEdit:
 export default function AnkiSection({ note, onEdit, ref }: { note: Word; onEdit: OnEdit; ref?: Ref<HTMLElement> }) {
   const anki = note.anki;
   const said = ankiStatus(anki, note.status === "approved", note.suspended);
-  const waiting = note.ankiEdits.some((e) => e.waiting);
+  const waiting = note.ankiChanges.some((e) => e.waiting);
   return (
     <section ref={ref} aria-labelledby="anki-heading" className="mt-6">
       <h3 id="anki-heading" className="text-sm font-medium text-quiet">In Anki</h3>
@@ -77,8 +78,8 @@ export default function AnkiSection({ note, onEdit, ref }: { note: Word; onEdit:
         <div role="group" aria-label="The word in Anki" className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <Toggle label="Leech in Anki" checked={effectiveLeech(note)} onChange={(value) => onEdit([{ field: "leech", value }])} />
           {anki?.inDeck && anki.marked && <span>Marked in Anki</span>}
-          {note.ankiEdits.some((e) => e.field === "suspended" && e.waiting) && <span className="text-warn">Suspension waiting for Anki</span>}
-          <Waiting edits={note.ankiEdits.filter((e) => e.ord === LEECH_ORD && e.waiting)} name="the leech tag" onEdit={onEdit} />
+          {note.ankiChanges.some((e) => e.field === "suspended" && e.waiting) && <span className="text-warn">Suspension waiting for Anki</span>}
+          <Waiting edits={note.ankiChanges.filter((e) => e.ord === LEECH_ORD && e.waiting)} name="the leech tag" onEdit={onEdit} />
         </div>
         {waiting && <p className="text-quiet">The Mufradat add-on in Anki applies waiting changes after an import, or from Tools, Apply Mufradat changes.</p>}
         {anki?.inDeck && changedHere(note) && <p className="text-warn">Changed in Mufradat since Anki last had it. Export again to update it.</p>}

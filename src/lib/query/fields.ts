@@ -1,4 +1,5 @@
-import { FLAGS, POS_VALUES, flagOf, type WordRow } from "../types";
+import { POS_VALUES, type WordRow } from "../types";
+import { FLAGS, flagOf } from "../anki/flags";
 import { fold } from "./fuzzy";
 import type { Matcher } from "@mufradat/regex";
 

@@ -1,9 +1,9 @@
-import { halfSuspended } from "./state";
+import { readTree, withCollection, type TreeCard } from "./collection";
+import { exportable } from "./export";
 import { changedHere } from "./time";
-import { readTree, withCollection } from "./collection";
 import type { Config } from "../config";
 import type { Store } from "../store";
-import { FLAGS } from "../types";
+import { FLAGS } from "./flags";
 
 export interface SyncSummary {
   root: string;
@@ -13,14 +13,16 @@ export interface SyncSummary {
   cards: number;
   /** The flags in use, a kind of error each, in the order they are offered. */
   flags: { number: number; colour: string; label: string; cards: number }[];
-  /** Words in the Anki deck that are suspended: every one of their Anki cards is. */
+  /** Words in the Anki deck that Anki has suspended: every one of their Anki cards is. */
   suspended: number;
   /** Words in the Anki deck with only some of their Anki cards suspended; they do not count as suspended. */
   halfSuspended: number;
   leeches: number;
   marked: number;
-  /** Notes an export would update. */
+  /** Words an export would update in Anki. */
   changed: number;
+  /** Words with a change made in Mufradat that Anki has not taken yet; the counts above are what Anki has. */
+  waiting: number;
   /** Approved words that are nowhere in Anki and not suspended, so an export would add them. */
   notInAnki: number;
   /** Anki cards of our words found outside the Anki deck: how many, and where (three decks at most). */
@@ -31,27 +33,32 @@ export interface SyncSummary {
 
 const OUTSIDE_DECKS_SHOWN = 3;
 
-/** Reads the root deck from Anki's collection, keeps what it saw with the cards, and reports it. A failed read keeps the earlier sync. */
+/** Reads the root deck from Anki's collection, keeps what it saw with the words, and reports it. A failed read keeps the earlier sync. */
 export function syncAnki(store: Store, cfg: Pick<Config, "ankiCollection" | "deckName">): SyncSummary {
-  const known = new Set(store.allWords().map((n) => n.id));
+  const words = store.allWords();
+  const known = new Set(words.map((w) => w.id));
   const tree = withCollection(cfg.ankiCollection, (db) => readTree(db, cfg.deckName, known));
   store.replaceAnkiSync(cfg.deckName, tree);
 
-  const notes = store.allWords();
-  const inDeck = notes.flatMap((n) => (n.anki?.inDeck ? [{ note: n, anki: n.anki }] : []));
-  const cards = inDeck.flatMap((n) => n.anki.cards);
+  // What Anki has, as the sync read it: the changes made in Mufradat that Anki has not taken are counted apart.
+  const cardsOf = new Map<string, TreeCard[]>();
+  for (const c of tree.cards) if (known.has(c.guid)) cardsOf.set(c.guid, [...(cardsOf.get(c.guid) ?? []), c]);
+  const held = [...cardsOf.values()];
+  const cards = held.flat();
+  const synced = store.allWords();
   return {
     root: cfg.deckName,
     syncedAt: store.ankiSync()!.syncedAt,
-    notes: inDeck.length,
+    notes: held.length,
     cards: cards.length,
     flags: FLAGS.map((f) => ({ number: f.number, colour: f.colour, label: f.label, cards: cards.filter((c) => c.flag === f.number).length })).filter((f) => f.cards > 0),
-    suspended: inDeck.filter((n) => n.note.suspended).length,
-    halfSuspended: inDeck.filter((n) => halfSuspended(n.note)).length,
-    leeches: inDeck.filter((n) => n.anki.leech).length,
-    marked: inDeck.filter((n) => n.anki.marked).length,
-    changed: inDeck.filter((n) => changedHere(n.note)).length,
-    notInAnki: notes.filter((n) => n.status === "approved" && !n.suspended && n.anki && !n.anki.inDeck && n.anki.elsewhere.length === 0).length,
+    suspended: held.filter((w) => w.every((c) => c.suspended)).length,
+    halfSuspended: held.filter((w) => w.some((c) => c.suspended) && !w.every((c) => c.suspended)).length,
+    leeches: held.filter((w) => w[0].leech).length,
+    marked: held.filter((w) => w[0].marked).length,
+    changed: synced.filter(changedHere).length,
+    waiting: synced.filter((w) => w.ankiChanges.some((e) => e.waiting)).length,
+    notInAnki: synced.filter((w) => exportable(w) && w.anki && !w.anki.inDeck && w.anki.elsewhere.length === 0).length,
     outside: { cards: tree.outside.length, decks: [...new Set(tree.outside.map((o) => o.deck))].sort().slice(0, OUTSIDE_DECKS_SHOWN) },
     strangers: new Set(tree.cards.filter((c) => !known.has(c.guid)).map((c) => c.guid)).size,
   };
