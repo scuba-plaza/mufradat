@@ -3,6 +3,30 @@
 A local web app for building your Modern Standard Arabic Anki deck, one card at a time.
 Nothing is generated or paid for unless you press the button for it.
 
+## Words
+
+The project says each thing one way, in the screens, the API, the code, the specs and this file; `src/glossary.test.ts` keeps the sentences to it.
+
+| Say | It is | Never |
+|---|---|---|
+| word | one headword with its details, tags, hints, forms, example and clips, and its approval | card, note, entry |
+| entry | a row of the frequency list or of the Wiktionary data | for a word |
+| headword, English meaning, English hint, Arabic hint, example, example translation, target | the parts of a word | lemma, sentence |
+| clip | one recording: of the word, of the example or of a form | slot |
+| not started, in progress, ready, approved, suspended | where a word stands | draft, todo |
+| Anki card, Anki note | a Recognition or Production card of a word in Anki, and what Anki holds for a word | card or note alone |
+| the Anki deck “name”, subdeck | the one deck that `deck_name` names, and a deck inside it | the deck, the root, Arabic |
+| flag | an Anki flag, by colour, each colour standing for what is wrong with the Anki card | error |
+| suspended, leech, marked | what Anki shows of a word; Mufradat can ask for the first two | |
+| change | a request from Mufradat to Anki: a flag, a suspension, the leech tag | edit, request |
+| waiting for Anki, applied | a change the add-on has not yet done, or has done | pending, acknowledged |
+| edited since Anki had it | an export would update the Anki note | changed |
+| sync, export | Mufradat reads what Anki has; Mufradat builds a package that Anki imports | |
+| backup, workspace | a saved copy of the workspace; the folder of the database, the clips and the backups | snapshot, root |
+| in Mufradat | | here |
+
+A change in Mufradat reaches Anki in one of two ways. What Mufradat owns (the text, the hints, the forms, the example, the clips, the details and the tags) goes with the export. What Anki owns (the flags, the suspension, the leech tag and the deck) is read by the sync and changed by asking the add-on.
+
 ## Run
 
     mufradat            # prints http://127.0.0.1:3000; open it yourself

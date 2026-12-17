@@ -1,0 +1,89 @@
+import fs from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+import { HISTORY, TEXT_RULES } from "./glossary";
+
+const root = path.resolve(__dirname, "..");
+const BASELINE = path.join(__dirname, "glossary-baseline.json");
+
+function filesUnder(dir: string, keep: (file: string) => boolean): string[] {
+  const found: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (["node_modules", ".next", ".git", "cypress", "screenshots", "downloads"].includes(entry.name) && dir === root) continue;
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...filesUnder(file, keep));
+    else if (keep(file)) found.push(file);
+  }
+  return found;
+}
+
+const SQL = /\b(?:SELECT|INSERT INTO|CREATE TABLE|CREATE INDEX|DELETE FROM|UPDATE \w+ SET|ALTER TABLE|PRAGMA)\b/;
+
+/** The strings a person can read in the app: those of more than one word, outside imports, class names and SQL. */
+function sentences(file: string): string[] {
+  const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const found: string[] = [];
+  const add = (value: string) => {
+    if (/\s/.test(value) && /[A-Za-z]{3}/.test(value) && !SQL.test(value)) found.push(value.replace(/\s+/g, " ").trim());
+  };
+  (function visit(node: ts.Node) {
+    const parent = node.parent;
+    const skip =
+      (parent && (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent))) ||
+      (parent && ts.isJsxAttribute(parent) && ["className", "viewBox", "d", "style"].includes(parent.name.getText()));
+    if (!skip) {
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) add(node.text);
+      else if (ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) add(node.text);
+      else if (ts.isJsxText(node)) add(node.text);
+    }
+    ts.forEachChild(node, visit);
+  })(source);
+  return found;
+}
+
+function violations(): string[] {
+  const found: string[] = [];
+  const app = filesUnder(path.join(root, "src"), (f) => /\.tsx?$/.test(f) && !/\.test\.ts$/.test(f) && !f.includes(`${path.sep}testing${path.sep}`) && !f.endsWith("glossary.ts"));
+  for (const file of app) {
+    for (const text of sentences(file)) {
+      for (const rule of TEXT_RULES) if (rule.test(text)) found.push(`${rule.name} | ${path.relative(root, file)} | ${text}`);
+    }
+  }
+  const prose = [
+    path.join(root, "README.md"),
+    ...filesUnder(path.join(root, "src"), (f) => /\.tsx?$/.test(f) && !f.endsWith("glossary.ts") && !f.endsWith("glossary.test.ts")),
+    ...filesUnder(path.join(root, "cypress", "e2e"), (f) => f.endsWith(".ts")),
+    ...filesUnder(path.join(root, "anki-addon"), (f) => f.endsWith(".py")),
+    ...filesUnder(path.join(root, "packages"), (f) => f.endsWith(".md") && !f.includes("node_modules")),
+  ];
+  for (const file of prose) {
+    for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+      const hit = line.match(HISTORY);
+      if (hit) found.push(`history | ${path.relative(root, file)} | ${hit[0]}`);
+    }
+  }
+  return found.sort();
+}
+
+/** What is in `found` and not in `known`, counting repeats. */
+function without(found: string[], known: string[]): string[] {
+  const left = [...known];
+  const extra: string[] = [];
+  for (const item of found) {
+    const at = left.indexOf(item);
+    if (at < 0) extra.push(item);
+    else left.splice(at, 1);
+  }
+  return extra;
+}
+
+describe("the words of the project", () => {
+  it("keeps to the glossary: nothing new says card, note, entry, the deck, here or parked for what the glossary names, or tells how things used to be, and what the baseline holds only shrinks", () => {
+    const found = violations();
+    if (process.env.UPDATE_GLOSSARY_BASELINE) fs.writeFileSync(BASELINE, `${JSON.stringify(found, null, 1)}\n`);
+    const known: string[] = JSON.parse(fs.readFileSync(BASELINE, "utf8"));
+    expect(without(found, known), "new violations: say it with the words of the glossary in README.md").toEqual([]);
+    expect(without(known, found), "gone from the code: take it out of the baseline with UPDATE_GLOSSARY_BASELINE=1 pnpm test glossary").toEqual([]);
+  });
+});
