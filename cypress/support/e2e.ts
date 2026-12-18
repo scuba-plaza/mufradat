@@ -17,6 +17,10 @@ declare global {
       /** Sets the colour scheme and waits out the colour transitions, so a check that follows sees the settled colours. */
       colorScheme(scheme: "light" | "dark"): Chainable<void>;
       axe(context?: string): Chainable<void>;
+      /** Runs axe in the light scheme and in the dark one, and leaves the light one on. */
+      axeBoth(context?: string): Chainable<void>;
+      /** Takes the changes the add-on would have applied, empties the Anki collection the app syncs from, and syncs. */
+      resetAnki(): Chainable<void>;
       menuItem(name: string): Chainable<void>;
     }
   }
@@ -82,6 +86,20 @@ Cypress.Commands.add("clickBackdrop", () => {
   cy.get("dialog[open]").then(($dialog) => {
     $dialog[0].click();
   });
+});
+
+Cypress.Commands.add("axeBoth", (context?: string) => {
+  cy.axe(context);
+  cy.colorScheme("dark");
+  cy.axe(context);
+  cy.colorScheme("light");
+});
+
+Cypress.Commands.add("resetAnki", () => {
+  cy.task("ankiChanges").then((file) => cy.task("ankiApplied", (file as { changes: { id: string }[] }).changes.map((c) => c.id)));
+  cy.task("ankiCollection", { decks: ["Arabic MSA Core"], notes: [] });
+  cy.request("POST", "/api/anki/sync");
+  cy.task("ankiApplied", null);
 });
 
 type AxeWindow = Window & { axe: Pick<typeof axe, "run"> };

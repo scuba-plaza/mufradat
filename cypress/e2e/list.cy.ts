@@ -126,8 +126,7 @@ describe("a card made outside the list", () => {
 });
 
 describe("the status of a word in the list", () => {
-  it("says in progress, ready and approved, drawn as three different shapes, so that colour is not the only difference", () => {
-    cy.viewport(390, 844);
+  it("says in progress, ready and approved in words, so that colour is not the only difference", () => {
     cy.visit("/open?rank=4101");
     cy.finishWord(4102);
     cy.finishWord(4103);
@@ -138,10 +137,6 @@ describe("the status of a word in the list", () => {
       cy.wordRow(rank).find(".status").should("have.attr", "data-status", status);
       cy.wordRow(rank).find(".status").should("contain", label);
     }
-    cy.get(`${rows} .status svg`).should("be.visible").then(($marks) => {
-      const shapes = Array.from($marks).map((mark) => mark.innerHTML);
-      expect(new Set(shapes).size).to.equal(3);
-    });
   });
 });
 

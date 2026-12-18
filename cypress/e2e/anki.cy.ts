@@ -38,12 +38,7 @@ describe("Anki", () => {
     }
   });
 
-  afterEach(() => {
-    cy.task("ankiChanges").then((file) => cy.task("ankiApplied", (file as { changes: { id: string }[] }).changes.map((c) => c.id)));
-    cy.task("ankiCollection", { decks: [ROOT], notes: [] });
-    cy.request("POST", "/api/anki/sync");
-    cy.task("ankiApplied", null);
-  });
+  afterEach(() => cy.resetAnki());
 
   function fixture() {
     cy.task("ankiCollection", {
@@ -69,10 +64,7 @@ describe("Anki", () => {
     cy.get(`${dialog} [role="status"]`).should("contain", "1 word with the leech tag, 1 word with the marked tag.");
     cy.get(`${dialog} [role="status"]`).should("contain", "1 word has only some of its Anki cards suspended.");
     cy.get(`${dialog} [role="status"]`).should("contain", "1 word changed in Mufradat since Anki had it: export again to update.");
-    cy.axe(dialog);
-    cy.colorScheme("dark");
-    cy.axe(dialog);
-    cy.colorScheme("light");
+    cy.axeBoth(dialog);
     cy.get(dialog).contains("button", "Close").click();
 
     cy.visit(`/?q=rank:${ranks.flagged}-${ranks.absent}`);
@@ -85,10 +77,7 @@ describe("Anki", () => {
     });
     cy.wordRow(ranks.quiet).find("[data-badges]").should("not.exist");
     cy.wordRow(ranks.absent).find("[data-badges]").should("not.exist");
-    cy.axe();
-    cy.colorScheme("dark");
-    cy.axe();
-    cy.colorScheme("light");
+    cy.axeBoth();
 
     for (const [query, rank] of [["flag:hint", ranks.flagged], ["flag:red", ranks.flagged], ["anki:leech", ranks.flagged], ["anki:edited", ranks.flagged], [`anki:missing rank:${ranks.absent}`, ranks.absent]] as const) {
       cy.visit(`/?q=${encodeURIComponent(query)}`);
@@ -121,9 +110,7 @@ describe("Anki", () => {
       cy.contains("label", "Leech in Anki").find("input").should("be.checked");
       cy.contains("Edited in Mufradat since Anki last had it");
     });
-    cy.axe(dialog);
-    cy.colorScheme("dark");
-    cy.axe(dialog);
+    cy.axeBoth(dialog);
     cy.visit(`/words/${ids[ranks.absent]}`);
     cy.hydrated(ankiButton);
     cy.get(badges).should("not.exist");
@@ -170,10 +157,7 @@ describe("Anki", () => {
         { guid: ids[ranks.flagged], ord: -1, field: "leech", value: 0 },
       ]);
     });
-    cy.axe(dialog);
-    cy.colorScheme("dark");
-    cy.axe(dialog);
-    cy.colorScheme("light");
+    cy.axeBoth(dialog);
 
     cy.reload();
     openAnki();

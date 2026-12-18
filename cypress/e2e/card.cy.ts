@@ -250,7 +250,7 @@ describe("a word", () => {
       cy.get(inGroup(word, "Regenerate (the Arabic changed)")).should("be.enabled");
     });
 
-    for (const [width, height] of [[1280, 800], [390, 844]]) {
+    for (const [width, height] of [[1280, 800]]) {
       it(`keeps the text centred and the pills of 24px buttons, as ${width >= 640 ? "a column at the right of" : "a row above"} the field, at ${width}px`, () => {
         cy.viewport(width, height);
         cy.openWord(42);

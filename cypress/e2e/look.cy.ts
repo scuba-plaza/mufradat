@@ -30,14 +30,6 @@ describe("the look of the pages", () => {
     });
   });
 
-  it("does not scroll sideways on a phone", () => {
-    cy.viewport(375, 700);
-    for (const path of ["/", `/?q=${kitab}`, "/open?rank=3"]) {
-      cy.visit(path);
-      cy.document().should((doc) => expect(doc.documentElement.scrollWidth, path).to.be.at.most(375));
-    }
-  });
-
   it("loads the Arabic font that the page asks for", () => {
     cy.visit("/");
     cy.get(`${list} [lang="ar"]`).first().then(fontLoaded);

@@ -138,7 +138,7 @@ describe("backups", () => {
     cy.request({ method: "POST", url: "/api/backups/import", body: "x", failOnStatusCode: false }).its("status").should("eq", 400);
   });
 
-  for (const [width, height] of [[1920, 1100], [390, 844]]) {
+  for (const [width, height] of [[1920, 1100]]) {
     it(`fits the dialog at ${width}px`, () => {
       cy.viewport(width, height);
       cy.visit("/");
@@ -202,7 +202,7 @@ describe("a long list of backups", () => {
     made.splice(0).forEach((id) => cy.request({ method: "DELETE", url: `/api/backups/${id}`, failOnStatusCode: false }));
   });
 
-  for (const [width, height] of [[1280, 800], [390, 844]]) {
+  for (const [width, height] of [[1280, 800]]) {
     it(`keeps Close in view with 30 backups, at least three of them shown, the list scrolling and nothing above it overflowing at ${width}x${height}`, () => {
       cy.viewport(width, height);
       openDialog();

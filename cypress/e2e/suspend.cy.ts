@@ -1,6 +1,5 @@
 export {};
 
-const ROOT = "Arabic MSA Core";
 const rows = '[aria-label="Word list"] > li';
 const tabs = 'nav[aria-label="Status"]';
 const bar = '[role="toolbar"]';
@@ -30,12 +29,7 @@ function setSuspended(on: boolean) {
 type Changes = { changes: { id: string; guid: string; ord: number; field: string; value: number }[] };
 
 describe("suspending a word", () => {
-  afterEach(() => {
-    cy.task("ankiChanges").then((file) => cy.task("ankiApplied", (file as Changes).changes.map((c) => c.id)));
-    cy.task("ankiCollection", { decks: [ROOT], notes: [] });
-    cy.request("POST", "/api/anki/sync");
-    cy.task("ankiApplied", null);
-  });
+  afterEach(() => cy.resetAnki());
 
   it("suspends a word from its details and keeps it in the list, marked, where a search finds it", () => {
     openWord(30);
@@ -59,10 +53,7 @@ describe("suspending a word", () => {
     cy.get(bar).contains("a", "Next").should("be.visible");
     cy.get(bar).contains("button", "Unsuspend").should("not.exist");
     cy.get(bar).contains("button", "Approve").should("not.exist");
-    cy.axe();
-    cy.colorScheme("dark");
-    cy.axe();
-    cy.colorScheme("light");
+    cy.axeBoth();
     cy.get(ankiButton).click();
     cy.get(dialog).should("be.visible");
     suspension().should("be.checked").uncheck();

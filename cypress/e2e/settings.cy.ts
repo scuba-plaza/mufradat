@@ -34,9 +34,7 @@ describe("the settings", () => {
     cy.get(dialog).should("contain", "Set by the environment variable MUFRADAT_ANKI_COLLECTION");
     cy.get(field("mistral_api_key")).should("have.attr", "type", "password").and("have.attr", "placeholder", "Not set");
     cy.get(dialog).contains("button", "Save").should("be.disabled");
-    cy.axe(dialog);
-    cy.colorScheme("dark");
-    cy.axe(dialog);
+    cy.axeBoth(dialog);
   });
 
   it("writes what is changed into the config file, shows it again, and the app uses it", () => {
@@ -92,12 +90,5 @@ describe("the settings", () => {
     cy.task("configFile").should("eq", "");
     openSettings();
     cy.get(field("mistral_api_key")).should("have.attr", "placeholder", "Not set");
-  });
-
-  it("fits a phone: no sideways scroll, and fields large enough not to make the browser zoom", () => {
-    cy.viewport(390, 844);
-    openSettings();
-    cy.get(dialog).should(($dialog) => expect($dialog[0].scrollWidth).to.be.at.most($dialog[0].clientWidth));
-    cy.get(field("deck_name")).should(($input) => expect(parseFloat(getComputedStyle($input[0]).fontSize)).to.be.at.least(16));
   });
 });

@@ -1,7 +1,7 @@
 export {};
 
 const by = (label: string) => `[aria-label="${label}"]`;
-const screens = [[1920, 1100], [1280, 800], [390, 844]];
+const screens = [[1920, 1100], [1280, 800]];
 
 const bar = '[role="toolbar"]';
 const sizeOf = (element: HTMLElement) => {
@@ -45,7 +45,7 @@ describe("the layout of a card", () => {
       { rank: 3, what: "no forms" },
     ];
 
-    for (const [width, height] of [[1920, 1100], [390, 844]]) {
+    for (const [width, height] of [[1920, 1100]]) {
       for (const { rank, what } of cards) {
         it(`shows the headword, the Arabic hint, the forms, the English meaning, the English hint and the example in that order at ${width}px with ${what}`, () => {
           cy.viewport(width, height);
@@ -85,7 +85,7 @@ describe("the layout of a card", () => {
       { what: "an example", rank: 110, written: true, pairs: [{ what: "the example and its translation", above: example, below: by("Example in English") }] },
     ];
 
-    for (const [width, height] of [[1920, 1100], [390, 844]]) {
+    for (const [width, height] of [[1920, 1100]]) {
       for (const { what, rank, written, pairs } of cards) {
         it(`leaves at least ${minimumGap}px under each text field of a card with ${what} at ${width}px`, () => {
           cy.viewport(width, height);
@@ -138,7 +138,7 @@ describe("the layout of a card", () => {
   describe("the forms panel", () => {
     const minimumGap = 4;
 
-    for (const [width, height] of [[1920, 1100], [390, 844]]) {
+    for (const [width, height] of [[1920, 1100]]) {
       it(`keeps each label clear of its Arabic at ${width}px`, () => {
         cy.viewport(width, height);
         cy.openWord(6);

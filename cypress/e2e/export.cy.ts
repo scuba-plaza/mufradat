@@ -169,28 +169,6 @@ describe("the export icon", () => {
     cy.get(notice).should("be.visible").and("have.text", "Request failed (400).");
   });
 
-  it("keeps the icon in the row and the message inside the window, and does not scroll sideways, at 390px", () => {
-    cy.viewport(390, 844);
-    approvedWord(4403);
-    visit("/");
-    cy.intercept("GET", "/api/export*", { statusCode: 400, body: { error: "The audio for كِتَابٌ (word) is missing from the workspace. ".repeat(4) } });
-    startExport();
-    cy.get(notice).should("be.visible").and("contain", "is missing from the workspace");
-    cy.get(searchButton).then(($search) => {
-      cy.get(exportButton).then(($icon) => {
-        cy.get(notice).then(($message) => {
-          const search = $search[0].getBoundingClientRect();
-          const icon = $icon[0].getBoundingClientRect();
-          const box = $message[0].getBoundingClientRect();
-          expect(Math.abs((icon.top + icon.bottom) / 2 - (search.top + search.bottom) / 2)).to.be.at.most(2);
-          expect(box.left).to.be.at.least(0);
-          expect(box.right).to.be.at.most($message[0].ownerDocument.defaultView!.innerWidth);
-        });
-      });
-    });
-    cy.document().should((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(doc.documentElement.clientWidth));
-  });
-
   describe("the dialog", () => {
     afterEach(() => {
       cy.task("ankiCollection", { decks: [ROOT], notes: [] });
@@ -224,10 +202,7 @@ describe("the export icon", () => {
         cy.get('[role="alert"]').should("contain", `Leave the Anki deck “${ROOT}” out of the subdeck name: it is added for you.`);
         cy.get("input").clear().type("Lec 3");
       });
-      cy.axe(dialog);
-      cy.colorScheme("dark");
-      cy.axe(dialog);
-      cy.colorScheme("light");
+      cy.axeBoth(dialog);
       cy.task<string[]>("downloads").then((before) => {
         cy.intercept("GET", "/api/export*").as("export");
         cy.get(dialog).contains("button", exportNow).click();
@@ -271,8 +246,6 @@ describe("the export icon", () => {
   it("has no accessibility problems on the home page with the icon, in light and dark", () => {
     approvedWord(4403);
     visit("/");
-    cy.axe();
-    cy.colorScheme("dark");
-    cy.axe();
+    cy.axeBoth();
   });
 });

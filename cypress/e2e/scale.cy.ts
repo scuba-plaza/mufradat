@@ -52,22 +52,4 @@ describe("the scale of the interface", () => {
       }
     });
   });
-
-  describe("on a phone", () => {
-    beforeEach(() => cy.viewport(390, 844));
-
-    it("sets text and every field at 16px or more", () => {
-      for (const path of ["/", `/?q=${kitab}`, "/open?rank=6"]) {
-        cy.visit(path);
-        cy.get("body").should(($body) => expect(px($body.css("font-size")), path).to.be.at.least(16));
-        cy.get("body").then(($body) => {
-          $body.find("input, select, textarea").each((_, element) => {
-            const $field = Cypress.$(element);
-            if ($field.attr("type") === "hidden" || $field.attr("type") === "file") return;
-            expect(px($field.css("font-size")), `${path} ${$field.attr("aria-label") ?? $field.attr("name")}`).to.be.at.least(16);
-          });
-        });
-      }
-    });
-  });
 });

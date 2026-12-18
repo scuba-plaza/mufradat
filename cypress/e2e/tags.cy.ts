@@ -123,9 +123,7 @@ describe("the tags and details of a card", () => {
     setTags(["lesson_1"]);
     reopen();
     cy.get("dialog[open]").should("be.visible");
-    cy.axe("dialog[open]");
-    cy.colorScheme("dark");
-    cy.axe("dialog[open]");
+    cy.axeBoth("dialog[open]");
   });
 
   it("says why a detail was refused, inside the dialog, and keeps the height of the dialog", () => {
