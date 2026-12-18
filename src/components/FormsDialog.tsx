@@ -22,7 +22,7 @@ export default function FormsDialog(props: {
         <h2 id="forms-title" className="flex items-baseline gap-3 text-xl font-semibold tracking-title">
           Forms of <span className="ar text-ar-sm" lang="ar" dir="rtl">{word.headword}</span>
         </h2>
-        <p className="mt-1 text-sm text-quiet">Each form appears on the word with its own clip. Changes save when you leave a field.</p>
+        <p className="mt-1 text-sm text-quiet">Changes save when you leave a field.</p>
         {word.forms.length === 0 ? (
           <p className="mt-6 text-sm text-quiet">This word has no forms yet.</p>
         ) : (

@@ -25,11 +25,18 @@ const inside = (node: ts.Node, test: (n: ts.Node) => boolean): boolean => {
   return false;
 };
 
+/** What the page shows only when asked: the text of a HelpTip, a `tip` property or attribute, and a constant or function named for a tip. */
+const isTip = (n: ts.Node): boolean =>
+  (ts.isJsxElement(n) && n.openingElement.tagName.getText() === "HelpTip") ||
+  (ts.isJsxAttribute(n) && n.name.getText() === "tip") ||
+  (ts.isPropertyAssignment(n) && n.name.getText() === "tip") ||
+  (ts.isVariableDeclaration(n) && /tip/i.test(n.name.getText()));
+
 /**
  * The strings a person can read in the app: those of more than one word, and a bare "card" or "note", outside imports, class names
  * and SQL. A template is read whole, with `...` for what it fills in, except the name of an Anki card.
  */
-function sentences(file: string): string[] {
+function sentences(file: string, tips = true): string[] {
   const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const found: string[] = [];
   const add = (value: string) => {
@@ -42,7 +49,8 @@ function sentences(file: string): string[] {
       (parent && (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent))) ||
       (parent && ts.isLiteralTypeNode(parent)) ||
       (parent && ts.isCallExpression(parent) && parent.expression.getText() === "stableId") ||
-      inside(node, (n) => ts.isJsxAttribute(n) && ["className", "viewBox", "d", "style"].includes(n.name.getText()));
+      inside(node, (n) => ts.isJsxAttribute(n) && ["className", "viewBox", "d", "style"].includes(n.name.getText())) ||
+      (!tips && inside(node, isTip));
     if (!skip) {
       if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) add(node.text);
       else if (ts.isTemplateExpression(node)) {
@@ -143,5 +151,34 @@ describe("the words of the project", () => {
     const known: string[] = JSON.parse(fs.readFileSync(BASELINE, "utf8"));
     expect(without(found, known), "new violations: say it with the words of the glossary in README.md").toEqual([]);
     expect(without(known, found), "gone from the code: take it out of the baseline with UPDATE_GLOSSARY_BASELINE=1 pnpm test glossary").toEqual([]);
+  });
+});
+
+/** The longest a sentence of a screen may be, in characters, with each thing it fills in counted as one. Anything longer is behind an info icon, or is not said. */
+const LINE = 90;
+
+/** The one sentence of a screen that is longer: it asks before a backup replaces the workspace, and has to say what both hold. */
+const LONG_ENOUGH = /^Restore the backup from/;
+
+describe("the length of what the screens say", () => {
+  it("keeps every sentence that a person reads without asking to a line: the rest is in a HelpTip or not said", () => {
+    const screens = [
+      ...filesUnder(path.join(root, "src", "components"), (f) => /\.tsx?$/.test(f) && !/\.test\.ts$/.test(f)),
+      ...filesUnder(path.join(root, "src", "app"), (f) => f.endsWith(".tsx")),
+    ];
+    const long: string[] = [];
+    for (const file of screens) {
+      for (const text of sentences(file, false)) {
+        if (text.length > LINE && !LONG_ENOUGH.test(text)) long.push(`${path.relative(root, file)} | ${text.length} | ${text}`);
+      }
+    }
+    expect(long, "put what a label cannot say in a HelpTip, or cut it").toEqual([]);
+  });
+
+  it("keeps the text of every tooltip of the settings to a line too", () => {
+    const text = fs.readFileSync(path.join(root, "src", "lib", "config.ts"), "utf8");
+    const helps = [...text.matchAll(/help: "([^"]+)"/g)].map((m) => m[1]);
+    expect(helps.length).toBeGreaterThan(0);
+    expect(helps.filter((h) => h.length > LINE)).toEqual([]);
   });
 });

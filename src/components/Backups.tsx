@@ -107,7 +107,7 @@ export default function Backups({ open, onClose }: { open: boolean; onClose: () 
       <div className="flex min-h-0 flex-col p-6">
         <h2 id="backups-title" className="text-xl font-semibold tracking-title">Backups</h2>
         <p className="mt-2 text-sm text-quiet">
-          These backups are on this computer. Download one to keep a copy somewhere else.
+          These backups are on this computer.
           {data && ` Last downloaded: ${data.lastDownloadedAt ? new Date(data.lastDownloadedAt).toLocaleString() : "never"}.`}
         </p>
         {error && <p role="alert" className="mt-2 break-words text-danger">{error}</p>}
@@ -115,14 +115,14 @@ export default function Backups({ open, onClose }: { open: boolean; onClose: () 
           <>
             <p className="mt-2 text-sm text-quiet">
               Automatic backups use {size(data.usage.automaticBytes)} of {size(data.usage.budgetBytes)}; all backups use {size(data.usage.totalBytes)}.
-              {data.usage.automaticBytes > data.usage.budgetBytes && " The newest automatic backups alone are over that limit, and they are still kept."}
+              {data.usage.automaticBytes > data.usage.budgetBytes && " That is over the limit, but the newest are always kept."}
             </p>
             {(data.check.integrity !== "ok" || data.check.missingAudio.length > 0) && (
               <ul className="mt-3 space-y-1 text-danger">
                 {data.check.integrity !== "ok" && <li className="break-words">The database reports a problem: {data.check.integrity} Restore a backup from before this appeared.</li>}
                 {data.check.missingAudio.map((m) => (
                   <li key={`${m.wordId}-${m.slot}`}>
-                    No audio file for the {m.slotName} of <a className="underline" href={`/words/${m.wordId}`}>{m.headword}</a>. Open the word to generate or upload it again.
+                    No audio file for the {m.slotName} of <a className="underline" href={`/words/${m.wordId}`}>{m.headword}</a>.
                   </li>
                 ))}
               </ul>

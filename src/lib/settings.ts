@@ -1,6 +1,7 @@
 import path from "node:path";
 import { readConfigValues, SETTINGS, type SettingDef, type SettingGroup, type SettingKind } from "./config";
 import { deckPath } from "./anki/deck";
+import type { Choice } from "./voices";
 
 export interface SettingView {
   key: string;
@@ -12,6 +13,8 @@ export interface SettingView {
   /** What applies when nothing says otherwise, as text. */
   fallback: string;
   help: string;
+  /** For a choice: what it may be, else none. */
+  options: readonly Choice[];
   /** For a secret: whether one is set, in the file or in the environment. */
   set: boolean;
   /** The environment variable that decides the setting, when it is set. */
@@ -35,6 +38,7 @@ export function readSettings(environment: NodeJS.ProcessEnv = process.env): Sett
       value: secret ? "" : env ? (environment[s.env!] as string) : inFile === undefined ? "" : String(inFile),
       fallback: String(s.fallback() ?? ""),
       help: s.help ?? "",
+      options: s.options ?? [],
       set: secret && (env !== null || (typeof inFile === "string" && inFile !== "")),
       env,
     };
@@ -67,6 +71,7 @@ function check(s: SettingDef, raw: unknown): Update | { error: string } {
   if (text === "") return null;
   if (CONTROL.test(text)) return { error: `${The} cannot hold control characters or line breaks.` };
   if (s.kind === "secret") return text;
+  if (s.kind === "choice") return s.options!.some((o) => o.value === text) ? text : { error: `The ${s.noun} is not one of the choices.` };
   if (s.max !== undefined && [...text].length > s.max) return { error: `${The} is at most ${s.max} characters.` };
   if (s.kind === "path") {
     return text.startsWith("~/") || path.isAbsolute(text) ? text : { error: `${The} must be a full path, or start with ~/.` };

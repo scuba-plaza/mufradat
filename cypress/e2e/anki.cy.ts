@@ -59,11 +59,12 @@ describe("Anki", () => {
     fixture();
     sync();
     cy.get(dialog).should("contain", `Reads the Anki deck “${ROOT}” and its subdecks`);
-    cy.get(`${dialog} [role="status"]`).should("contain", "2 words are in Anki, as 4 Anki cards: each word has a Recognition card, and the commonest also a Production card.");
+    cy.get(`${dialog} [role="status"]`).should("contain", "2 words are in Anki, as 4 Anki cards.");
+    cy.get(`${dialog} [role="tooltip"]`).should("contain", "Each word has a Recognition card, and the commonest also a Production card.").and("not.be.visible");
     cy.get(`${dialog} [role="status"]`).should("contain", "Flagged Anki cards: 1 Hint missing, 1 Audio wrong.");
     cy.get(`${dialog} [role="status"]`).should("contain", "1 word with the leech tag, 1 word with the marked tag.");
     cy.get(`${dialog} [role="status"]`).should("contain", "1 word has only some of its Anki cards suspended.");
-    cy.get(`${dialog} [role="status"]`).should("contain", "1 word changed in Mufradat since Anki had it: export again to update.");
+    cy.get(`${dialog} [role="status"]`).should("contain", "1 word changed in Mufradat since Anki had it.");
     cy.axeBoth(dialog);
     cy.get(dialog).contains("button", "Close").click();
 

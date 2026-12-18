@@ -40,9 +40,9 @@ export default function Tags(props: {
         }}
         onBlur={() => !props.problem && add()}
         onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && add()}
+        placeholder="Press Enter to add a tag"
         className="field mt-2"
       />
-      <p className="mt-1 text-sm text-quiet">Press Enter to add a tag. A space becomes _.</p>
     </div>
   );
 }

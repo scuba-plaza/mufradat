@@ -2,8 +2,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { parseSubdeck } from "@/lib/anki/deck";
 import { api, refusal } from "./api";
-import { exportSentences, subdeckHint } from "./anki-sentences";
+import { exportSentences, subdeckTip } from "./anki-sentences";
 import { plural } from "./format";
+import HelpTip from "./HelpTip";
 import Modal from "./Modal";
 import Spinner from "./Spinner";
 
@@ -97,32 +98,33 @@ export default function ExportButton({ q, count, known }: { q: string; count: nu
           <h2 id={`${id}-title`} className="text-xl font-semibold tracking-title">Export approved words</h2>
           {settings && target !== null && (
             <div className="mt-2 space-y-1">
-              {exportSentences(settings, target, count, known).map((line) => <p key={line}>{line}</p>)}
+              {exportSentences(settings, target, count, known).map((line) => (
+                <p key={line.text}>
+                  {line.text}
+                  {line.tip && <> <HelpTip label="More about this">{line.tip}</HelpTip></>}
+                </p>
+              ))}
             </div>
           )}
-          <label className="mt-4 block font-medium">
-            Subdeck, optional
-            <input
-              className="field mt-1 font-normal"
-              list={`${id}-subdecks`}
-              value={sub}
-              spellCheck={false}
-              autoComplete="off"
-              aria-invalid={"error" in parsed || undefined}
-              aria-describedby={`${id}-hint`}
-              onChange={(e) => setSub(e.target.value)}
-            />
-          </label>
+          <div className="mt-4 flex items-center gap-1">
+            <label htmlFor={`${id}-subdeck`} className="font-medium">Subdeck, optional</label>
+            <HelpTip id={`${id}-tip`} label="About the subdeck">{subdeckTip(settings?.root ?? null)}</HelpTip>
+          </div>
+          <input
+            id={`${id}-subdeck`}
+            className="field mt-1"
+            list={`${id}-subdecks`}
+            value={sub}
+            spellCheck={false}
+            autoComplete="off"
+            aria-invalid={"error" in parsed || undefined}
+            aria-describedby={"error" in parsed ? `${id}-hint` : `${id}-tip`}
+            onChange={(e) => setSub(e.target.value)}
+          />
           <datalist id={`${id}-subdecks`}>
             {offered.map((name) => <option key={name} value={name} />)}
           </datalist>
-          {"error" in parsed ? (
-            <p id={`${id}-hint`} role="alert" className="mt-1 break-words text-danger">{parsed.error}</p>
-          ) : (
-            <p id={`${id}-hint`} className="mt-1 text-quiet">
-              {subdeckHint(settings?.root ?? null)}
-            </p>
-          )}
+          {"error" in parsed && <p id={`${id}-hint`} role="alert" className="mt-1 break-words text-danger">{parsed.error}</p>}
           <div className="mt-6 flex justify-end gap-3">
             <button type="button" className="action" onClick={() => setOpen(false)}>Cancel</button>
             <button type="submit" className="action-main" disabled={"error" in parsed || preparing} aria-busy={preparing || undefined}>

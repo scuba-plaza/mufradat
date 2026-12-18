@@ -242,6 +242,30 @@
     background: rgb(var(--hover));
   }
 
+  .tip-button {
+    @apply inline-flex items-center justify-center text-quiet;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    border-radius: 9999px;
+    transition: color var(--t-fast) var(--ease);
+  }
+  .tip-button:hover {
+    @apply text-ink;
+  }
+  .tip {
+    @apply px-3 py-2 text-sm font-normal;
+    width: max-content;
+    max-width: min(20rem, calc(100vw - 2rem));
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block, flip-inline;
+    margin: 0.25rem 0 0;
+    color: rgb(var(--ink));
+    background: rgb(var(--paper));
+    border: 1px solid rgb(var(--rule-strong));
+    border-radius: var(--radius-surface);
+    box-shadow: var(--shadow-modal);
+  }
+
   .field {
     @apply w-full bg-surface px-3 text-ink;
     font-size: 1rem;

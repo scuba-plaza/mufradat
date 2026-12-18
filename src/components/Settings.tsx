@@ -2,7 +2,9 @@
 import { useEffect, useState } from "react";
 import type { SettingGroup } from "@/lib/config";
 import type { SettingView } from "@/lib/settings";
+import type { Choice } from "@/lib/voices";
 import { api, put } from "./api";
+import HelpTip from "./HelpTip";
 import Modal from "./Modal";
 import Spinner from "./Spinner";
 
@@ -14,6 +16,18 @@ const GROUPS: { id: SettingGroup; title: string }[] = [
 ];
 
 const inputMode = (kind: SettingView["kind"]) => (kind === "integer" ? "numeric" : kind === "number" ? "decimal" : undefined);
+
+/** What a field starts with: the file's text, and for a choice what applies, since a choice always shows one. */
+const shown = (s: SettingView) => (s.kind === "choice" ? s.value || s.fallback : s.value);
+
+/** The choices of a setting by group, with the current value kept in the list when the file holds one that is not listed. */
+function groups(s: SettingView): [string, Choice[]][] {
+  const current = shown(s);
+  const all = s.options.some((o) => o.value === current) ? s.options : [{ value: current, label: current, group: "Other" }, ...s.options];
+  const by = new Map<string, Choice[]>();
+  for (const o of all) by.set(o.group, [...(by.get(o.group) ?? []), o]);
+  return [...by];
+}
 
 export default function Settings({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [settings, setSettings] = useState<SettingView[] | null>(null);
@@ -29,13 +43,13 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
     api<{ settings: SettingView[] }>("/api/settings").then(
       ({ settings: all }) => {
         setSettings(all);
-        setDraft(Object.fromEntries(all.map((s) => [s.key, s.value])));
+        setDraft(Object.fromEntries(all.map((s) => [s.key, shown(s)])));
       },
       (e: Error) => setProblem(e.message),
     );
   }, [open]);
 
-  const changes = (settings ?? []).filter((s) => !s.env && (s.kind === "secret" ? draft[s.key] !== "" || removed.has(s.key) : draft[s.key] !== s.value));
+  const changes = (settings ?? []).filter((s) => !s.env && (s.kind === "secret" ? draft[s.key] !== "" || removed.has(s.key) : draft[s.key] !== shown(s)));
 
   async function save() {
     setBusy(true);
@@ -55,20 +69,36 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
     <Modal open={open} onClose={onClose} labelledBy="settings-title" className="max-h-[90vh] max-w-xl overflow-y-auto p-0 text-sm">
       <div className="p-6">
         <h2 id="settings-title" className="text-xl font-semibold tracking-title">Settings</h2>
-        <p className="mt-1 text-quiet">
-          What <code>config.toml</code> holds. A field left empty uses its default, shown in grey, and Save changes the file.
-        </p>
         {GROUPS.map((group) => (
           <section key={group.id} aria-labelledby={`settings-group-${group.id}`} className="mt-6">
             <h3 id={`settings-group-${group.id}`} className="text-sm font-medium text-quiet">{group.title}</h3>
             <div className="mt-3 grid gap-4">
               {(settings ?? []).filter((s) => s.group === group.id).map((s) => {
-                const explanation = s.env ? `Set by the environment variable ${s.env}, which wins over the file.` : s.help;
+                const explanation = s.env ? `Set by ${s.env}, which wins over the file.` : s.help;
                 const helpId = `settings-help-${s.key}`;
                 return (
                   <div key={s.key} className="grid gap-1">
-                    <label htmlFor={`settings-${s.key}`} className="text-quiet">{s.label}</label>
-                    {s.key === "deck_description" ? (
+                    <div className="flex items-center gap-1">
+                      <label htmlFor={`settings-${s.key}`} className="text-quiet">{s.label}</label>
+                      {explanation && <HelpTip id={helpId} label={`About ${s.label}`}>{explanation}</HelpTip>}
+                    </div>
+                    {s.kind === "choice" ? (
+                      <select
+                        id={`settings-${s.key}`}
+                        className="field"
+                        disabled={s.env !== null}
+                        value={draft[s.key] ?? ""}
+                        onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value })}
+                      >
+                        {groups(s).map(([group, choices]) => (
+                          <optgroup key={group} label={group}>
+                            {choices.map((o) => (
+                              <option key={o.value} value={o.value}>{o.value === s.fallback ? `${o.label} (default)` : o.label}</option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                    ) : s.key === "deck_description" ? (
                       <textarea
                         id={`settings-${s.key}`}
                         className="field py-2"
@@ -105,7 +135,6 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
                         Remove the key
                       </label>
                     )}
-                    {explanation && <p id={helpId} className="text-quiet">{explanation}</p>}
                   </div>
                 );
               })}

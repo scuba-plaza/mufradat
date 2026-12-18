@@ -2,15 +2,19 @@
 import { cardName, takeBackWaiting, type AnkiRequest } from "@/lib/anki/view";
 import { FLAGS, flagTitle } from "@/lib/anki/flags";
 import type { AnkiCardView, Word } from "@/lib/types";
-import { ankiStatus } from "./anki-sentences";
+import { ankiStatus, APPLY_TIP } from "./anki-sentences";
+import HelpTip from "./HelpTip";
 import Modal from "./Modal";
 
-function Switch({ label, checked, title, onChange }: { label: string; checked: boolean; title?: string; onChange: (checked: boolean) => void }) {
+function Switch({ label, checked, tip, onChange }: { label: string; checked: boolean; tip?: string; onChange: (checked: boolean) => void }) {
   return (
-    <label className="toggle" title={title}>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      {label}
-    </label>
+    <span className="inline-flex items-center gap-1">
+      <label className="toggle">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        {label}
+      </label>
+      {tip && <HelpTip label={`About ${label}`}>{tip}</HelpTip>}
+    </span>
   );
 }
 
@@ -64,7 +68,7 @@ export default function AnkiDialog(props: {
           <Switch
             label="Suspended"
             checked={anki.suspended}
-            title="Skipped by Continue, the arrows and the export; the add-on in Anki suspends its Anki cards."
+            tip="Skipped by Continue, the arrows and the export; the add-on suspends its Anki cards in Anki."
             onChange={(on) => edit([{ field: "suspended", value: on }])}
           />
           <Switch label="Leech in Anki" checked={anki.leech} onChange={(on) => edit([{ field: "leech", value: on }])} />
@@ -72,12 +76,13 @@ export default function AnkiDialog(props: {
         </div>
         {waiting.length > 0 && (
           <div role="status" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-warn">
-            <span>{waiting.length} {waiting.length === 1 ? "change is" : "changes are"} waiting for Anki.</span>
+            <span>
+              {waiting.length} {waiting.length === 1 ? "change is" : "changes are"} waiting for Anki. <HelpTip label="About waiting changes">{APPLY_TIP}</HelpTip>
+            </span>
             <button type="button" className="action-quiet" onClick={() => edit(waiting)}>Discard</button>
           </div>
         )}
-        {waiting.length > 0 && <p className="mt-2 text-quiet">The Mufradat add-on in Anki applies waiting changes after an import, or from Tools, Apply Mufradat changes.</p>}
-        {anki.edited && <p className="mt-4 text-warn">Edited in Mufradat since Anki last had it. Export again to update it.</p>}
+        {anki.edited && <p className="mt-4 text-warn">Edited in Mufradat since Anki last had it.</p>}
         <div className="mt-6 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1 break-words text-danger">
             {props.problems.length > 0 && (

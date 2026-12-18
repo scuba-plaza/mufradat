@@ -223,7 +223,7 @@ describe("the export icon", () => {
       cy.intercept("GET", "/api/anki", { body: { root: ROOT, syncedAt: null, subdecks: [] } });
       visit("/");
       cy.get(exportButton).click();
-      cy.get(dialog).should("contain", "Mufradat has not synced with Anki yet, so every word goes to the Anki deck “" + ROOT + "”.");
+      cy.get(dialog).should("contain", "Not synced with Anki yet, so every word goes to the Anki deck “" + ROOT + "”.");
       cy.get(dialog).find("input").type("Lec 3");
       cy.get(dialog).should("contain", `every word goes to the Anki deck “${ROOT}::Lec 3”.`);
     });

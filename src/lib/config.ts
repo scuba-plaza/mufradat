@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { VOICES, type Choice } from "./voices";
 
 const DEFAULT_DECK_DESCRIPTION = "The most common Modern Standard Arabic words in frequency order, with fully vowelled examples.";
 
@@ -50,7 +51,7 @@ export function readConfigValues(): Record<string, string | number> {
   return parseToml(fs.readFileSync(file, "utf8"));
 }
 
-export type SettingKind = "text" | "path" | "secret" | "integer" | "number";
+export type SettingKind = "text" | "path" | "secret" | "integer" | "number" | "choice";
 export type SettingGroup = "anki" | "workspace" | "audio" | "examples";
 
 /** One setting of the config file: the one place that says what it is called, what it holds, what applies without it and what it may be. */
@@ -66,7 +67,10 @@ export interface SettingDef {
   fallback: () => string | number | null;
   /** The environment variable that wins over the file. */
   env?: string;
+  /** What the label cannot say, in a few words; the page shows it in a tooltip. */
   help?: string;
+  /** For a choice: what it may be. */
+  options?: readonly Choice[];
   /** The longest text, in characters. */
   max?: number;
   /** The lowest number, and the highest when there is one. */
@@ -77,35 +81,34 @@ export interface SettingDef {
 export const SETTINGS: readonly SettingDef[] = [
   {
     key: "deck_name", field: "deckName", group: "anki", noun: "Anki deck name", kind: "text", max: 200, fallback: () => "Arabic MSA Core",
-    help: "The one Anki deck: an export puts Anki cards in it or in a subdeck of it, and Sync with Anki reads it and its subdecks.",
+    help: "An export goes into this Anki deck or a subdeck of it. Sync with Anki reads both.",
   },
   {
     key: "deck_description", field: "deckDescription", group: "anki", noun: "Anki deck description", kind: "text", max: 1000, fallback: () => DEFAULT_DECK_DESCRIPTION,
-    help: "What Anki shows for the Anki deck. An export writes it into the package, and importing the package sets it on the Anki deck, replacing the one there.",
+    help: "Importing an export replaces the description of the Anki deck in Anki.",
   },
   {
     key: "anki_collection", field: "ankiCollection", group: "anki", noun: "Anki collection file", kind: "path", env: "MUFRADAT_ANKI_COLLECTION",
     fallback: () => path.join(home(), ".local", "share", "Anki2", "User 1", "collection.anki2"),
-    help: "Anki's collection file. Sync with Anki reads a copy of it and never writes to it.",
+    help: "Sync with Anki reads a copy of it and never writes to it.",
   },
   {
     key: "model_id", field: "modelId", group: "anki", noun: "note type id", kind: "integer", min: 1, fallback: () => 1_700_000_000_002,
-    help: "Anki's id for the note type. An Anki note keeps the note type it was exported with: use the id it was first exported with.",
+    help: "An Anki note keeps the note type it was first exported with: use that id.",
   },
   {
     key: "workspace", field: "workspace", group: "workspace", noun: "workspace folder", kind: "path", env: "MUFRADAT_WORKSPACE",
     fallback: () => path.join(home(), ".local", "share", "mufradat"),
-    help: "The folder with the words, the clips and the backups. Mufradat opens the folder you name, with the words that are in it, or none.",
   },
   {
     key: "google_credentials_file", field: "googleCredentials", group: "audio", noun: "Google credentials file", kind: "path", env: "GOOGLE_APPLICATION_CREDENTIALS",
-    fallback: () => "", help: "A service account file, or application default credentials.",
+    fallback: () => "", help: "Left empty, the application default credentials are used.",
   },
-  { key: "tts_voice", field: "ttsVoice", group: "audio", noun: "voice", kind: "text", max: 100, fallback: () => "ar-XA-Chirp3-HD-Achernar" },
-  { key: "audio_rate", field: "audioRate", group: "audio", noun: "speaking rate", kind: "number", min: 0.25, top: 4, fallback: () => 0.9, help: "From 0.25 to 4." },
+  { key: "tts_voice", field: "ttsVoice", group: "audio", noun: "voice", kind: "choice", options: VOICES, fallback: () => "ar-XA-Chirp3-HD-Achernar" },
+  { key: "audio_rate", field: "audioRate", group: "audio", noun: "speaking rate", kind: "number", min: 0.25, top: 4, fallback: () => 0.9 },
   { key: "mistral_api_key", field: "mistralApiKey", group: "examples", noun: "Mistral API key", kind: "secret", env: "MISTRAL_API_KEY", fallback: () => "" },
-  { key: "mistral_agent_id", field: "mistralAgentId", group: "examples", noun: "Mistral agent id", kind: "text", max: 100, fallback: () => "", help: "The Mistral agent that writes the examples." },
-  { key: "mistral_agent_version", field: "mistralAgentVersion", group: "examples", noun: "Mistral agent version", kind: "integer", min: 0, fallback: () => null, help: "The version of that agent." },
+  { key: "mistral_agent_id", field: "mistralAgentId", group: "examples", noun: "Mistral agent id", kind: "text", max: 100, fallback: () => "" },
+  { key: "mistral_agent_version", field: "mistralAgentVersion", group: "examples", noun: "Mistral agent version", kind: "integer", min: 0, fallback: () => null },
 ];
 
 /** The config as it is now: each setting from its environment variable, else the file, else its default. */

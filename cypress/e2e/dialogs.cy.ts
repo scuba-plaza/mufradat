@@ -6,7 +6,7 @@ const DIALOGS = [
   ["Sync with Anki", "Reads the Anki deck"],
   ["Backups", "These backups are on this computer"],
   ["Prune audio", "unused audio"],
-  ["Settings", "What config.toml holds"],
+  ["Settings", "Mistral API key"],
   ["Keyboard shortcuts", "On a word, while no field has focus"],
 ] as const;
 

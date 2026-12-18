@@ -118,7 +118,7 @@ describe("a word made outside the list", () => {
     cy.hydrated('[aria-label="Hint English"]');
     cy.contains("Word ").should("not.exist");
     cy.get('[title="Reset word"]').click();
-    cy.get("dialog[open]").should("contain", "The word leaves your list; search for it to add it again.");
+    cy.get("dialog[open]").should("contain", "It leaves your list; search for it to add it again.");
     cy.get("dialog[open]").contains("button", "Reset").click();
     cy.location("pathname").should("eq", "/");
     cy.get(rows).should("not.contain", "آجَرَ");

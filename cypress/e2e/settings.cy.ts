@@ -29,12 +29,56 @@ describe("the settings", () => {
     cy.get(field("deck_description")).should("have.attr", "placeholder").and("contain", "frequency order");
     cy.get(field("audio_rate")).should("have.attr", "placeholder", "0.9");
     cy.get(field("workspace")).should("be.disabled").invoke("val").should("contain", "workspace");
-    cy.get(dialog).should("contain", "Set by the environment variable MUFRADAT_WORKSPACE");
+    cy.get(dialog).find("#settings-help-workspace").should("have.text", "Set by MUFRADAT_WORKSPACE, which wins over the file.");
     cy.get(field("anki_collection")).should("be.disabled");
-    cy.get(dialog).should("contain", "Set by the environment variable MUFRADAT_ANKI_COLLECTION");
+    cy.get(dialog).find("#settings-help-anki_collection").should("have.text", "Set by MUFRADAT_ANKI_COLLECTION, which wins over the file.");
+    cy.get(field("tts_voice")).should("have.value", "ar-XA-Chirp3-HD-Achernar").find("option:selected").should("have.text", "Achernar, female (default)");
+    cy.get(field("tts_voice")).find("optgroup").then(($groups) => expect([...$groups].map((g) => g.label)).to.deep.equal(["Chirp 3: HD", "WaveNet", "Standard"]));
     cy.get(field("mistral_api_key")).should("have.attr", "type", "password").and("have.attr", "placeholder", "Not set");
     cy.get(dialog).contains("button", "Save").should("be.disabled");
     cy.axeBoth(dialog);
+  });
+
+  it("keeps its explanations out of the way: no sentence under a field, a tooltip behind an icon that opens on hover, on focus and on a tap, and goes on Escape without closing the dialog", () => {
+    openSettings();
+    cy.get(dialog).find("label").each(($label) => {
+      expect($label.parent().find("> p, > small").length, $label.text()).to.equal(0);
+    });
+    const icon = 'button[aria-label="About Anki deck name"]';
+    const tip = "#settings-help-deck_name";
+    cy.get(dialog).find(tip).should("have.attr", "role", "tooltip").and("not.be.visible");
+    cy.get(field("deck_name")).should("have.attr", "aria-describedby", "settings-help-deck_name");
+    cy.get(dialog).find(icon).should("have.attr", "aria-describedby", "settings-help-deck_name");
+    cy.get(dialog).find(icon).trigger("mouseover");
+    cy.get(dialog).find(tip).should("be.visible").and("contain", "Sync with Anki reads both");
+    cy.axeBoth(dialog);
+    cy.get(dialog).find(icon).trigger("mouseout");
+    cy.get(dialog).find(tip).should("not.be.visible");
+    cy.get(dialog).contains("h3", "Anki").click();
+    cy.press(Cypress.Keyboard.Keys.TAB);
+    cy.focused().should("have.attr", "aria-label", "About Anki deck name");
+    cy.get(dialog).find(tip).should("be.visible");
+    cy.pressEscape();
+    cy.get(dialog).find(tip).should("not.be.visible");
+    cy.get(dialog).should("be.visible");
+    cy.get(dialog).find(icon).click();
+    cy.get(dialog).find(tip).should("be.visible");
+    cy.get(dialog).find("h2").click();
+    cy.get(dialog).find(tip).should("not.be.visible");
+    cy.get(dialog).find(`button[aria-label="About Mistral agent id"], button[aria-label="About Mistral API key"]`).should("not.exist");
+  });
+
+  it("chooses the voice from the list, writes it, shows it again, and leaves the file alone when the default is chosen again", () => {
+    openSettings();
+    cy.get(field("tts_voice")).select("ar-XA-Wavenet-B");
+    save();
+    cy.task("configFile").should("eq", 'tts_voice = "ar-XA-Wavenet-B"\n');
+    openSettings();
+    cy.get(field("tts_voice")).should("have.value", "ar-XA-Wavenet-B").find("option:selected").should("have.text", "B, male");
+    cy.get(field("tts_voice")).select("ar-XA-Chirp3-HD-Achernar");
+    cy.get(dialog).contains("button", "Save").should("not.be.disabled");
+    cy.get(field("tts_voice")).select("ar-XA-Wavenet-B");
+    cy.get(dialog).contains("button", "Save").should("be.disabled");
   });
 
   it("writes what is changed into the config file, shows it again, and the app uses it", () => {

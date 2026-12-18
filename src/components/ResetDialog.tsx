@@ -1,5 +1,6 @@
 "use client";
 import type { Word } from "@/lib/types";
+import HelpTip from "./HelpTip";
 import Modal from "./Modal";
 
 export default function ResetDialog(props: { word: Word; open: boolean; busy: boolean; onClose: () => void; onReset: () => void }) {
@@ -9,10 +10,10 @@ export default function ResetDialog(props: { word: Word; open: boolean; busy: bo
       <div className="p-6">
         <h2 id="reset-title" className="text-xl font-semibold tracking-title">Reset this word?</h2>
         <p className="mt-2 text-sm text-quiet">
-          The word is deleted with its example, forms, tags and clips.{" "}
-          {word.rank > 0 ? "The word goes back to Not started." : "The word leaves your list; search for it to add it again."}
-          {word.approved && " It is no longer part of the Anki export."}
-          {" The word keeps its id, so that when you make it again an export updates the Anki note it has."}
+          Its example, forms, tags and clips are deleted.{" "}
+          {word.rank > 0 ? "It goes back to Not started." : "It leaves your list; search for it to add it again."}
+          {word.approved && " It leaves the Anki export."}{" "}
+          <HelpTip label="About its id">It keeps its id, so when you make the word again an export updates the Anki note it has.</HelpTip>
         </p>
         <div className="mt-6 flex justify-end gap-3">
           <button className="action" onClick={props.onClose}>Cancel</button>

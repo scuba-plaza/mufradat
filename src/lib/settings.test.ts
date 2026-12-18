@@ -56,6 +56,21 @@ describe("the table of settings", () => {
   });
 });
 
+describe("the voice", () => {
+  it("is one of the Arabic voices of Google, listed by family, and the default is among them", () => {
+    const voice = SETTINGS.find((s) => s.key === "tts_voice")!;
+    expect(voice.kind).toBe("choice");
+    const values = voice.options!.map((o) => o.value);
+    expect(new Set(values).size).toBe(values.length);
+    expect(values).toContain(voice.fallback());
+    expect(values.every((v) => /^ar-XA-(?:Chirp3-HD-[A-Z][a-z]+|Wavenet-[A-D]|Standard-[A-D])$/.test(v))).toBe(true);
+    expect([...new Set(voice.options!.map((o) => o.group))]).toEqual(["Chirp 3: HD", "WaveNet", "Standard"]);
+    const shown = Object.fromEntries(readSettings(env()).map((v) => [v.key, v]));
+    expect(shown.tts_voice.options).toEqual(voice.options);
+    expect(shown.deck_name.options).toEqual([]);
+  });
+});
+
 describe("reading a change of the settings", () => {
   const ok = (values: unknown, over: Record<string, string> = {}) => checkSettings({ values }, env(over));
   const refused = (values: unknown, over: Record<string, string> = {}) => {
@@ -97,6 +112,7 @@ describe("reading a change of the settings", () => {
     expect(refused({ deck_description: "x".repeat(1001) })).toBe("The Anki deck description is at most 1000 characters.");
     expect(refused({ audio_rate: "fast" })).toBe("The speaking rate must be a number.");
     expect(refused({ audio_rate: 5 })).toBe("The speaking rate is from 0.25 to 4.");
+    expect(refused({ tts_voice: "ar-XA-Nope" })).toBe("The voice is not one of the choices.");
     expect(refused({ model_id: "1.5" })).toBe("The note type id must be a whole number.");
     expect(refused({ model_id: 0 })).toBe("The note type id must be at least 1.");
     expect(refused({ mistral_agent_version: -1 })).toBe("The Mistral agent version must be a whole number.");

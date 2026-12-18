@@ -4,6 +4,7 @@ import type { SyncSummary } from "@/lib/anki/sync";
 import { api } from "./api";
 import { syncSentences } from "./anki-sentences";
 import { when } from "./format";
+import HelpTip from "./HelpTip";
 import Modal from "./Modal";
 import Spinner from "./Spinner";
 
@@ -52,14 +53,20 @@ export default function AnkiSync({ open, onClose }: { open: boolean; onClose: ()
         <h2 id="anki-sync-title" className="text-xl font-semibold tracking-title">Sync with Anki</h2>
         {settings && (
           <p className="mt-2">
-            Reads the Anki deck “<strong>{settings.root}</strong>” and its subdecks from Anki&rsquo;s collection file, a copy of it, so Anki can stay open and nothing is written to it.
-            {settings.syncedAt ? ` Last synced ${when(settings.syncedAt)}.` : " Not synced yet."}
+            Reads the Anki deck “<strong>{settings.root}</strong>” and its subdecks.
+            {settings.syncedAt ? ` Last synced ${when(settings.syncedAt)}.` : " Not synced yet."}{" "}
+            <HelpTip label="About reading Anki">It reads a copy of Anki&rsquo;s collection file, so Anki can stay open and nothing is written to it.</HelpTip>
           </p>
         )}
         {summary && (
           <div role="status" className="mt-3">
             <ul className="list-disc space-y-1 pl-5">
-              {syncSentences(summary).map((line) => <li key={line}>{line}</li>)}
+              {syncSentences(summary).map((line) => (
+                <li key={line.text}>
+                  {line.text}
+                  {line.tip && <> <HelpTip label="More about this">{line.tip}</HelpTip></>}
+                </li>
+              ))}
             </ul>
           </div>
         )}
