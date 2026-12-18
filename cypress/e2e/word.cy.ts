@@ -18,7 +18,7 @@ const tagsButton = '[title="Details"]';
 const unplayable = { contents: Cypress.Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]), fileName: "word.mp3", mimeType: "audio/mpeg" };
 
 describe("a word", () => {
-  it("shows the card the way it will be learned, titled with its rank", () => {
+  it("shows the word the way it will be learned, titled with its rank", () => {
     cy.openWord(3);
     cy.title().should("eq", "Word 3 · Mufradat");
     cy.get(by("Arabic headword")).should("have.value", "عَلَى");
@@ -47,7 +47,7 @@ describe("a word", () => {
     cy.get(alert).should("contain", "The disk is full.");
   });
 
-  it("edits the meaning and a separate hint for each side of the card where they are shown, and keeps them", () => {
+  it("edits the meaning and a separate hint for each side of the word where they are shown, and keeps them", () => {
     cy.openWord(14);
     cy.get(by("English meaning")).clear().type("a test meaning").blur();
     cy.get(by("Hint Arabic")).type("ليس عَنْ").blur();
@@ -96,7 +96,7 @@ describe("a word", () => {
       ($box[0] as HTMLTextAreaElement).setSelectionRange(start, start + letters.length);
     });
 
-  it("marks the headword of the card by itself when the example is typed", () => {
+  it("marks the headword of the word by itself when the example is typed", () => {
     cy.openWord(16);
     cy.get(by("Example")).click();
     cy.get(`textarea${by("Example")}`).type("تَحَدَّثْنَا عَنِ الْحَقِيبَةِ").blur();
@@ -155,7 +155,7 @@ describe("a word", () => {
       cy.contains("button", /^Approve$/).click();
       cy.get(alert).should("contain", "The example has no English translation.");
       cy.request("PUT", `/api/words/${path.split("/").pop()}`, { exampleEn: "The book is in the bag." }).then((response) => {
-        cy.intercept("POST", "/api/mistral", { body: { note: response.body.note } });
+        cy.intercept("POST", "/api/mistral", { body: { word: response.body.word } });
       });
       askForExample();
       cy.get(by("Example in English")).should("have.value", "The book is in the bag.");
@@ -328,7 +328,7 @@ describe("a word", () => {
         const before = watched.map((label) => at(doc.querySelector(label)!));
         cy.location("pathname").then((path) => {
           cy.request("PUT", `/api/words/${path.split("/").pop()}`, { example: "الْكِتَابُ [فِي] الْحَقِيبَةِ", exampleEn: "The book is in the bag." }).then((response) => {
-            cy.intercept("POST", "/api/mistral", { delay: 300, body: { note: response.body.note } });
+            cy.intercept("POST", "/api/mistral", { delay: 300, body: { word: response.body.word } });
           });
         });
         askForExample();
@@ -346,7 +346,7 @@ describe("a word", () => {
     });
   });
 
-  it("keeps the lexical fields in the dialog, out of the card page, and Reset word out of the dialog", () => {
+  it("keeps the lexical fields in the dialog, out of the word page, and Reset word out of the dialog", () => {
     cy.openWord(21);
     cy.get("details").should("not.exist");
     cy.contains("label", "Part of speech").should("not.be.visible");
@@ -361,36 +361,36 @@ describe("a word", () => {
     cy.get(status).should("contain", "Saved");
   });
 
-  it("says what the card still needs, in the action bar", () => {
+  it("says what the word still needs, in the action bar", () => {
     cy.openWord(22);
     cy.get(bar).should("contain", "Still needs an example, audio for the word");
     cy.get(`${word} input[type="file"]`).selectFile(unplayable, { force: true });
     cy.get(bar).should("contain", "Still needs an example").and("not.contain", "audio for the word");
   });
 
-  it("approves the card and goes on to the next word", () => {
+  it("approves the word and goes on to the next word", () => {
     cy.openWord(60);
-    cy.location("pathname").then((card) => {
+    cy.location("pathname").then((address) => {
       cy.contains("button", /^Approve$/).click();
-      cy.location("pathname").should("not.eq", card).and("match", /^\/words\/[0-9a-f-]{36}$/);
-      cy.visit(card);
+      cy.location("pathname").should("not.eq", address).and("match", /^\/words\/[0-9a-f-]{36}$/);
+      cy.visit(address);
       cy.get(bar).should("contain", "approved");
       cy.contains("button", /^Approve$/).should("not.exist");
       cy.contains("a", "Next").should("have.attr", "href", "/next");
     });
   });
 
-  it("stays on the card and says why when it cannot be approved", () => {
+  it("stays on the word and says why when it cannot be approved", () => {
     cy.openWord(61);
-    cy.location("pathname").then((card) => {
+    cy.location("pathname").then((address) => {
       cy.get(by("English meaning")).clear().blur();
       cy.contains("button", /^Approve$/).click();
       cy.get(alert).should("contain", "The English meaning is empty.");
-      cy.location("pathname").should("eq", card);
+      cy.location("pathname").should("eq", address);
     });
   });
 
-  it("shows a friendly page for a card that does not exist", () => {
+  it("shows a friendly page for a word that does not exist", () => {
     cy.visit("/words/nope", { failOnStatusCode: false });
     cy.contains("There is nothing at this address.");
     cy.contains("a", "Back to the word list").should("have.attr", "href", "/");
@@ -408,9 +408,9 @@ describe("resetting a word", () => {
     cy.get("dialog[open]").should("contain", "Reset this word?");
   };
 
-  it("deletes the card, goes back to the list and gives the word back as not started", () => {
+  it("deletes the word, goes back to the list and gives the word back as not started", () => {
     editByMistake(205);
-    cy.location("pathname").then((card) => {
+    cy.location("pathname").then((address) => {
       askToReset();
       cy.get("dialog[open]").contains("button", "Reset").should("have.css", "background-color", "rgb(193, 63, 58)");
       cy.get("dialog[open]").contains("button", "Cancel").should("have.css", "background-color", "rgba(0, 0, 0, 0)");
@@ -420,23 +420,23 @@ describe("resetting a word", () => {
       cy.visit(`/?q=${encodeURIComponent("rank:205")}`);
       cy.wordRow(205).should("not.contain", "in progress");
       cy.wordRow(205).find("a").should("have.attr", "href").and("include", "/open?rank=205");
-      cy.request({ url: card, failOnStatusCode: false }).its("status").should("eq", 404);
+      cy.request({ url: address, failOnStatusCode: false }).its("status").should("eq", 404);
     });
   });
 
-  it("keeps the card when you change your mind, and gives the focus back to the Reset word button", () => {
+  it("keeps the word when you change your mind, and gives the focus back to the Reset word button", () => {
     editByMistake(206);
-    cy.location("pathname").then((card) => {
+    cy.location("pathname").then((address) => {
       askToReset();
       cy.get("dialog[open]").contains("button", "Cancel").click();
       cy.get("dialog[open]").should("not.exist");
       cy.focused().should("have.attr", "title", "Reset word");
-      cy.location("pathname").should("eq", card);
+      cy.location("pathname").should("eq", address);
       cy.get(by("Hint English")).should("have.value", "by mistake");
     });
   });
 
-  it("goes back to the list the card was opened from", () => {
+  it("goes back to the list the word was opened from", () => {
     const query = "rank:207-208";
     cy.visit(`/?q=${encodeURIComponent(query)}`);
     cy.wordRow(207).click();

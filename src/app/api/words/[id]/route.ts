@@ -33,7 +33,7 @@ export const PUT = (req: Request, { params }: IdContext) =>
     let word = store.needWord(id);
     if (!tags || Object.keys(edit).length > 0) word = store.updateWord(id, edit);
     if (tags) word = store.setTags(id, tags.tags);
-    return NextResponse.json({ note: word });
+    return NextResponse.json({ word });
   });
 
 export const DELETE = (_req: Request, { params }: IdContext) =>

@@ -4,7 +4,7 @@ import { deckPath, parseSubdeck, subdeckSlug, subdecksOf } from "./deck";
 const ROOT = "Arabic MSA Core";
 const parse = (raw: string, root = ROOT) => parseSubdeck(raw, root);
 
-describe("the subdeck an export puts new cards in", () => {
+describe("the subdeck an export puts new Anki cards in", () => {
   it("is the root itself when left blank", () => {
     expect(parse("")).toEqual({ sub: null });
     expect(parse("   \t ")).toEqual({ sub: null });

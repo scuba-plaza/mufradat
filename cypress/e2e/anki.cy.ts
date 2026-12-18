@@ -18,10 +18,10 @@ const ankiButton = '[title="In Anki"]';
 const badges = `${ankiButton} [data-badge]`;
 const panel = dialog;
 
-/** The kinds of badge on the In Anki button of the card on screen, in order. */
+/** The kinds of badge on the In Anki button of the word on screen, in order. */
 const badgeKinds = () => cy.get(badges).then(($badges) => [...$badges].map((b) => b.getAttribute("data-badge")));
 
-/** Opens the In Anki dialog of the card on screen, once the page takes input. */
+/** Opens the In Anki dialog of the word on screen, once the page takes input. */
 function openAnki() {
   cy.hydrated(ankiButton);
   cy.get(ankiButton).click();
@@ -55,7 +55,7 @@ describe("Anki", () => {
     });
   }
 
-  it("says in the menu dialog what Anki shows, and marks the cards it flags in the list, in search and on the card page", () => {
+  it("says in the menu dialog what Anki shows, and marks the Anki cards it flags in the list, in search and on the word screen", () => {
     fixture();
     sync();
     cy.get(dialog).should("contain", `Reads the Anki deck “${ROOT}” and its subdecks`);
@@ -225,7 +225,7 @@ describe("Anki", () => {
     cy.get('[aria-label="Word list"] > li').should("have.length", 1);
   });
 
-  it("counts a word as suspended when Anki suspends all of its cards, and not when it suspends only some", () => {
+  it("counts a word as suspended when Anki suspends all of its Anki cards, and not when it suspends only some", () => {
     cy.task("ankiCollection", {
       decks: [ROOT],
       notes: [

@@ -27,7 +27,7 @@ interface Data {
 
 let cached: Data | null = null;
 
-/** The part of speech a ranked word's card has: the first one the ranking lists. */
+/** The part of speech a ranked word has: the first one the ranking lists. */
 const rankedPos = (row: RankRow): POS => POS_FROM_WIKTIONARY[row.pos.split(",")[0]];
 
 const rankedEntry = (lexicon: Map<string, Entry[]>, row: RankRow): Entry | undefined =>
@@ -124,7 +124,7 @@ function bareWord(id: string, e: Entry, rankRow: RankRow | undefined, gloss?: st
   return { ...summary(id, e, rankRow, gloss), forms: forms(e) };
 }
 
-/** The bare card for a rank in the frequency list, from its first listed part of speech. */
+/** The bare word for a rank in the frequency list, from its first listed part of speech. */
 export function wordForRank(rank: number): NewWord | null {
   const d = load();
   const row = d.ranking[rank - 1];
@@ -133,7 +133,7 @@ export function wordForRank(rank: number): NewWord | null {
   return entry ? bareWord(row.id, entry, row, row.gloss) : null;
 }
 
-/** Bare cards for every Wiktionary entry whose headword matches the typed word, ignoring vowels. */
+/** Bare words for every Wiktionary entry whose headword matches the typed word, ignoring vowels. */
 export function lookup(query: string): NewWord[] {
   const d = load();
   const q = skeleton(query.trim());

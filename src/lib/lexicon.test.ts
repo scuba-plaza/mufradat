@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { wordForRank, lookup, rankedEntries, rankingSize, wiktionaryEntries } from "./lexicon";
 
 describe("the embedded Wiktionary data", () => {
-  it("has the 5000-word list and a bare card for each of its first words", () => {
+  it("has the 5000-word list and a bare word for each of its first words", () => {
     expect(rankingSize()).toBe(5000);
     expect(wordForRank(1)).toMatchObject({ headword: "فِي", pos: "prep", english: "in, within", rank: 1 });
     expect(wordForRank(5001)).toBeNull();
@@ -17,7 +17,7 @@ describe("the embedded Wiktionary data", () => {
     expect(verb.forms).toContainEqual({ label: "pres.", arabic: "يَعْلِي" });
   });
 
-  it("tells the part of speech of the card, gender, root and verb form of each frequency word", () => {
+  it("tells the part of speech of the word, gender, root and verb form of each frequency word", () => {
     const words = rankedEntries();
     expect(words[0]).toEqual({ rank: 1, headword: "فِي", english: "in, within", pos: "prep", gender: "", root: "", verbForm: "" });
     expect(words[5]).toMatchObject({ headword: "كَانَ", pos: "verb", verbForm: "I" });

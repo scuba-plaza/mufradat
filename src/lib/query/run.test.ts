@@ -108,7 +108,7 @@ describe("filtering by field", () => {
   });
 });
 
-describe("filtering by when a card was last edited", () => {
+describe("filtering by when a word was last edited", () => {
   it("reads 12h, 7d and 2w as that long before now", () => {
     expect(find("edited:12h")).toEqual(["school", "indeed"]);
     expect(find("edited:2d")).toEqual(["to write", "school", "indeed"]);
@@ -237,7 +237,7 @@ describe("a pattern is folded like the text it looks in", () => {
   });
 });
 
-describe("finding words by what Anki shows of their cards", () => {
+describe("finding words by what Anki shows of their words", () => {
   const card = (flag: number, over: Partial<AnkiCardView> = {}): AnkiCardView => ({ ord: 0, flag, suspended: false, deck: "Arabic MSA Core", ...over });
   const inDeck = (cards: AnkiCardView[], over: Partial<AnkiView> = {}): AnkiView => ({
     synced: true, present: cards.length > 0, cards, leech: false, marked: false, edited: false, suspended: false, partlySuspended: false, waiting: [], ...over,
@@ -254,17 +254,17 @@ describe("finding words by what Anki shows of their cards", () => {
     word("two flags", inDeck([card(2), card(4, { ord: 1 })], { edited: true })),
     word("not in anki", inDeck([])),
     word("in another deck", inDeck([card(0, { deck: "Other" })])),
-    row({ english: "no card", anki: null }),
+    row({ english: "no word", anki: null }),
   ];
   const ask = (text: string) => findIn(synced, text);
 
-  it("finds a flag by its colour, one colour or several, on any of the word's cards", () => {
+  it("finds a flag by its colour, one colour or several, on any of the word's Anki cards", () => {
     expect(ask("flag:purple")).toEqual(["purple"]);
     expect(ask("flag:red,pink")).toEqual(["red and suspended", "pink and leech"]);
     expect(ask("flag:blue")).toEqual(["two flags"]);
     expect(ask("flag:any")).toEqual(["purple", "red and suspended", "pink and leech", "turquoise", "two flags"]);
     expect(ask("flag:none")).toEqual(["marked", "in another deck"]);
-    expect(ask("-flag:any status:not-started")).toEqual(["marked", "not in anki", "in another deck", "no card"]);
+    expect(ask("-flag:any status:not-started")).toEqual(["marked", "not in anki", "in another deck", "no word"]);
   });
 
   it("finds a kind of error by its name, and leaves the free flag out of any", () => {
@@ -295,8 +295,8 @@ describe("finding words by what Anki shows of their cards", () => {
     expect(findIn(waiting, "-anki:waiting").length).toBe(waiting.length - 2);
   });
 
-  it("finds nothing by any of these before a sync, and never calls a word without a card missing", () => {
-    const before = [word("never synced", neverSynced), row({ english: "no card", anki: null })];
+  it("finds nothing by any of these before a sync, and never calls a word not started missing", () => {
+    const before = [word("never synced", neverSynced), row({ english: "no word", anki: null })];
     for (const text of ["flag:any", "flag:none", "flag:audio", "anki:leech", "anki:marked", "anki:edited", "anki:missing"]) {
       expect(findIn(before, text)).toEqual([]);
     }

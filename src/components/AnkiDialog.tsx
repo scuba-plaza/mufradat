@@ -48,7 +48,7 @@ export default function AnkiDialog(props: {
 }) {
   const { word, edit } = props;
   const anki = word.anki;
-  const said = ankiStatus(anki, word.status === "approved");
+  const said = ankiStatus(anki, word.approved);
   const waiting = takeBackWaiting(anki);
   return (
     <Modal open={props.open} onClose={props.onClose} labelledBy="anki-title" className="max-h-[90vh] max-w-lg overflow-y-auto p-0">

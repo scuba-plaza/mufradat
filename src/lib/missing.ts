@@ -3,11 +3,11 @@ import { splitExample } from "./validate";
 
 export function wordStatus(n: Word): Exclude<WordStatus, "not-started"> {
   if (n.anki.suspended) return "suspended";
-  if (n.status === "approved") return "approved";
+  if (n.approved) return "approved";
   return missingParts(n).length === 0 ? "ready" : "in-progress";
 }
 
-/** What a card still lacks, in words for the person making it; empty once it has all of it. */
+/** What a word still lacks, in words for the person making it; empty once it has all of it. */
 export function missingParts(n: Word): string[] {
   const missing: string[] = [];
   if (n.example.trim() === "") missing.push("an example");

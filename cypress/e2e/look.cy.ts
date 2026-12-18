@@ -21,7 +21,7 @@ describe("the look of the pages", () => {
     cy.get(list).invoke("outerHeight").should("be.lessThan", 1440);
   });
 
-  it("keeps the card's actions at the bottom of the window while the page scrolls", () => {
+  it("keeps the word's actions at the bottom of the window while the page scrolls", () => {
     cy.viewport(1280, 360);
     cy.visit("/open?rank=65");
     cy.get('[role="toolbar"]').should(($bar) => {

@@ -40,7 +40,7 @@ describe("what a word will have in Anki", () => {
     expect(v.leech).toBe(true);
   });
 
-  it("is, for a word Anki has not shown, the cards it will have, with no flag, no suspension and no leech but what the changes say", () => {
+  it("is, for a word Anki has not shown, the Anki cards it will have, with no flag, no suspension and no leech but what the changes say", () => {
     for (const seen of [null, notInAnki]) {
       const v = ankiView(word({ seen }));
       expect(v.cards).toEqual([{ ord: 0, flag: 0, suspended: false, deck: null }, { ord: 1, flag: 0, suspended: false, deck: null }]);
@@ -84,18 +84,18 @@ describe("when a word is suspended", () => {
     expect(ankiView(word({ seen: both(true, true), changes: [change("suspended", 1, 0)] })).suspended).toBe(false);
   });
 
-  it("is not when only some of its cards are, which only Anki can do and the Anki section can name", () => {
+  it("is not when only some of its Anki cards are, which only Anki can do and the Anki section can name", () => {
     expect(ankiView(word({ seen: both(true, false) }))).toMatchObject({ suspended: false, partlySuspended: true });
     expect(ankiView(word({ seen: both(true, true) }))).toMatchObject({ suspended: true, partlySuspended: false });
     expect(ankiView(word({ seen: both(false, false) }))).toMatchObject({ suspended: false, partlySuspended: false });
   });
 
-  it("counts the cards Anki has, so a word whose production card Anki lacks is suspended with its recognition card", () => {
+  it("counts the Anki cards Anki has, so a word whose production card Anki lacks is suspended with its recognition card", () => {
     const one = inDeck({ cards: [{ ord: 0, flag: 0, suspended: true, deck: "D" }] });
     expect(ankiView(word({ seen: one })).suspended).toBe(true);
   });
 
-  it("counts the cards the word will have while Anki does not have it yet, so only the changes for all of them make it suspended", () => {
+  it("counts the Anki cards the word will have while Anki does not have it yet, so only the changes for all of them make it suspended", () => {
     for (const seen of [null, notInAnki]) {
       expect(ankiView(word({ seen })).suspended).toBe(false);
       expect(ankiView(word({ seen, changes: [change("suspended", 0, 1)] })).suspended).toBe(false);
@@ -151,7 +151,7 @@ describe("the badges of a word", () => {
     };
   };
 
-  it("is nothing for a word with nothing to show, also before a sync or when Anki has no card of it", () => {
+  it("is nothing for a word with nothing to show, also before a sync or when Anki has no Anki card of it", () => {
     expect(badgesOf(null)).toEqual([]);
     expect(badgesOf(view([card(0), card(1)]))).toEqual([]);
     expect(badgesOf(view([card(0), card(1)], { edited: true }))).toEqual([]);

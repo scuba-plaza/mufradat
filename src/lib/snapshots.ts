@@ -18,7 +18,7 @@ interface Manifest {
   schema: number;
   createdAt: string;
   reason: SnapshotReason;
-  cards: number;
+  words: number;
   approved: number;
   audioKeys: string[];
   unavailable: number;
@@ -66,7 +66,7 @@ function infoOf(id: string, manifest: Manifest, dbBytes: number): SnapshotInfo {
     reason: manifest.reason,
     createdAt: manifest.createdAt,
     schema: manifest.schema,
-    words: manifest.cards,
+    words: manifest.words,
     approved: manifest.approved,
     clips: manifest.audioKeys.length,
     unavailable: manifest.unavailable,
@@ -106,7 +106,7 @@ function writeSnapshot(store: Store, reason: SnapshotReason, now: Date, id: stri
       schema: SCHEMA_VERSION,
       createdAt: now.toISOString(),
       reason,
-      cards: store.counts().words,
+      words: store.counts().words,
       approved: store.counts().approved,
       audioKeys: present,
       unavailable: keys.length - present.length,
@@ -151,7 +151,7 @@ function inspectDatabase(file: string): { words: number; approved: number; versi
       const extras = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type IN ('trigger', 'view')").get() as { n: number };
       if (extras.n > 0) return null;
       const counts = db
-        .prepare("SELECT COUNT(*) AS words, COALESCE(SUM(status = 'approved'), 0) AS approved FROM notes")
+        .prepare("SELECT COUNT(*) AS words, COALESCE(SUM(approved), 0) AS approved FROM words")
         .get() as { words: number; approved: number };
       return { ...counts, version: db.pragma("user_version", { simple: true }) as number };
     } finally {
@@ -332,7 +332,7 @@ function importFrom(root: string, backup: BackupZip, options: SnapshotOptions): 
         schema: incoming.schema,
         createdAt: now.toISOString(),
         reason: "imported",
-        cards: inspected.words,
+        words: inspected.words,
         approved: inspected.approved,
         audioKeys: incoming.audioKeys,
         unavailable: incoming.unavailable,

@@ -12,7 +12,7 @@ describe("syncing with Anki through the API", () => {
   const home = tempWorkspace();
   const collection = () => path.join(home(), "collection.anki2");
 
-  it("reads the collection, answers with what it saw, and the cards show it afterwards", async () => {
+  it("reads the collection, answers with what it saw, and the Anki cards show it afterwards", async () => {
     const { store } = context();
     const id = openWord(store, { rank: 10 })!;
     ankiCollection(collection(), {

@@ -10,10 +10,10 @@ export const dynamic = "force-dynamic";
 export const PUT = (req: Request, { params }: IdContext) =>
   handle(async () => {
     const { store } = context();
-    const note = store.needWord((await params).id);
-    const parsed = parseAnkiRequest(note, await readJson(req));
+    const word = store.needWord((await params).id);
+    const parsed = parseAnkiRequest(word, await readJson(req));
     if ("error" in parsed) return fail(parsed.error);
-    const updated = parsed.field === "suspended" ? store.setSuspended(note.id, parsed.value) : store.requestAnkiChange(note.id, parsed.ord, parsed.field, parsed.value);
+    const updated = parsed.field === "suspended" ? store.setSuspended(word.id, parsed.value) : store.requestAnkiChange(word.id, parsed.ord, parsed.field, parsed.value);
     writeChanges(store);
-    return NextResponse.json({ note: updated });
+    return NextResponse.json({ word: updated });
   });

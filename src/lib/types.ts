@@ -9,7 +9,6 @@ export const POS_LABELS: Record<POS, string> = {
   intj: "interjection", phrase: "phrase", det: "determiner",
 };
 
-type Approval = "draft" | "approved";
 /** Where a word stands, in the order a word goes through them: the search takes the value, a tab and a badge show the label. */
 export const WORD_STATUSES = [
   { value: "not-started", label: "Not started" },
@@ -51,7 +50,8 @@ export interface Word {
   exampleEn: string;
   exampleError: string | null;
   rank: number;
-  status: Approval;
+  /** The person has approved it: an approved word goes into the export, and any change to it takes the approval back. */
+  approved: boolean;
   createdAt: string;
   editedAt: string;
   /** When the tags last really changed. Tags never touch editedAt, so the export reads this one too. */
@@ -74,7 +74,7 @@ export interface AnkiChange {
   waiting: boolean;
 }
 
-/** One card of a note as Anki has it. */
+/** One Anki card of a word as Anki has it. */
 export interface AnkiCard {
   ord: number;
   /** 0 for none, else Anki's flag number (see FLAGS). */
@@ -104,7 +104,7 @@ export interface AnkiCardView {
 
 /**
  * What a word will have in Anki, from what the last sync saw and the changes made in Mufradat (`ankiView` in anki/view.ts). The Anki
- * cards are the ones Anki has when it has the word, and else the ones it will have once the word is exported.
+ * Anki cards are the ones Anki has when it has the word, and else the ones it will have once the word is exported.
  */
 export interface AnkiView {
   /** A sync has run: before the first one, nothing is known of Anki. */
@@ -167,7 +167,7 @@ export interface WordRow {
 }
 
 interface MissingAudio {
-  noteId: string;
+  wordId: string;
   headword: string;
   slot: Slot;
   slotName: string;

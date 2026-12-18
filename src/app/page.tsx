@@ -92,7 +92,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
               ))}
               <span className="justify-self-end">Status</span>
             </div>
-            {/* Plain anchors: opening a word creates its card, which a prefetching <Link> would do for every row on screen. */}
+            {/* Plain anchors: opening a word makes it, which a prefetching <Link> would do for every row on screen. */}
             <ol aria-label="Word list">
               {rows.slice(paging.start, paging.end).map((w) => (
                 <li key={rowHref(w)}>

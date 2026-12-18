@@ -10,7 +10,7 @@ async function step(id: string, dir: string, q?: string) {
   return { status: res.status, body: await res.json() };
 }
 
-describe("stepping from a card to the next word of its list", () => {
+describe("stepping from a word to the next word of its list", () => {
   tempWorkspace();
 
   it("answers with the address of the next word of the frequency list when there is no query", async () => {
@@ -19,7 +19,7 @@ describe("stepping from a card to the next word of its list", () => {
     expect(await step(id, "previous")).toEqual({ status: 200, body: { href: "/open?rank=9" } });
   });
 
-  it("answers with the card of a neighbour that has one, and carries the query on", async () => {
+  it("answers with the word of a neighbour that has one, and carries the query on", async () => {
     const { store } = context();
     const [, second] = [1, 2, 3].map((rank) => openWord(store, { rank })!);
     const third = store.findWord("عَلَى", "prep")!;
@@ -27,7 +27,7 @@ describe("stepping from a card to the next word of its list", () => {
     expect(body).toEqual({ href: `/words/${third}?q=pos%3Aprep+rank%3A1-11` });
   });
 
-  it("steps over suspended cards when it walks every word, leaves a suspended card for its neighbours, and walks all that a search lists", async () => {
+  it("steps over suspended words when it walks every word, leaves a suspended word for its neighbours, and walks all that a search lists", async () => {
     const { store } = context();
     const tenth = openWord(store, { rank: 10 })!;
     const eleventh = openWord(store, { rank: 11 })!;
@@ -49,12 +49,12 @@ describe("stepping from a card to the next word of its list", () => {
     expect((await GET(new Request(`http://127.0.0.1/api/step?id=${id}`))).status).toBe(400);
   });
 
-  it("answers with no address at the end of the list, for a query it cannot read and for a card that does not exist", async () => {
+  it("answers with no address at the end of the list, for a query it cannot read and for a word that does not exist", async () => {
     const last = openWord(context().store, { rank: 5000 })!;
     expect(await step(last, "next")).toEqual({ status: 200, body: { href: null } });
     const id = openWord(context().store, { rank: 10 })!;
     expect(await step(id, "next", "pos:animal")).toEqual({ status: 200, body: { href: null } });
-    expect(await step("no-such-card", "next")).toEqual({ status: 200, body: { href: null } });
-    expect(await step("no-such-card", "next", "pos:noun")).toEqual({ status: 200, body: { href: null } });
+    expect(await step("no-such-word", "next")).toEqual({ status: 200, body: { href: null } });
+    expect(await step("no-such-word", "next", "pos:noun")).toEqual({ status: 200, body: { href: null } });
   });
 });

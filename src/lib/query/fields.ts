@@ -85,7 +85,7 @@ const tag: Field = {
   pattern: (p) => (row) => row.tags.some((t) => p.test(fold(t))),
 };
 
-/** The flags on the word's cards in Anki; none before a sync or when the word is not in Anki. */
+/** The flags on the word's Anki cards; none before a sync or when the word is not in Anki. */
 const flagsOf = (row: WordRow) => (row.anki?.cards ?? []).flatMap((c) => flagOf(c.flag) ?? []);
 
 /** A flag is found by its colour or by what it stands for, so flag:red and flag:audio are the same; any and none count every flag. */

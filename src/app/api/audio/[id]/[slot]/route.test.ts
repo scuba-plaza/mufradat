@@ -10,21 +10,21 @@ const remove = (id: string, slot: string) =>
 describe("removing a clip", () => {
   tempWorkspace();
 
-  it("answers with the card as it is without the clip", async () => {
+  it("answers with the word as it is without the clip", async () => {
     const { store } = context();
-    const note = store.createWord(wordForRank(2)!);
-    store.setAudio(note.id, "word", mp3);
-    const response = await remove(note.id, "word");
+    const word = store.createWord(wordForRank(2)!);
+    store.setAudio(word.id, "word", mp3);
+    const response = await remove(word.id, "word");
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.note.id).toBe(note.id);
-    expect(body.note.audio.word).toBeUndefined();
-    expect(store.getWord(note.id)!.audio.word).toBeUndefined();
+    expect(body.word.id).toBe(word.id);
+    expect(body.word.audio.word).toBeUndefined();
+    expect(store.getWord(word.id)!.audio.word).toBeUndefined();
   });
 
-  it("refuses a slot that is not the card's, with the store's message", async () => {
-    const note = context().store.createWord(wordForRank(2)!);
-    const response = await remove(note.id, "not-a-slot");
+  it("refuses a slot that is not the word's, with the store's message", async () => {
+    const word = context().store.createWord(wordForRank(2)!);
+    const response = await remove(word.id, "not-a-slot");
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: "That clip does not belong to this word." });
   });

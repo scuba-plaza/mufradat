@@ -5,11 +5,11 @@ import { autoMark, plainExample, sentenceProblems, translationProblems } from ".
 
 const ENDPOINT = "https://api.mistral.ai/v1/conversations";
 const NOT_JSON = "Mistral's answer was not the expected JSON. Try again.";
-// The agent holds the model, the instructions and the sampling settings; the app sends only the card.
+// The agent holds the model, the instructions and the sampling settings; the app sends only the word.
 
 /**
- * The card as the agent takes it: a JSON object of the fields the card has, trimmed, and no field that is empty.
- * The example the card has now goes in without its brackets, so that the agent writes another one.
+ * The word as the agent takes it: a JSON object of the fields the word has, trimmed, and no field that is empty.
+ * The example the word has now goes in without its brackets, so that the agent writes another one.
  */
 function userPrompt(n: Word): string {
   const filled = (v: string) => v.trim() || undefined;
@@ -43,16 +43,16 @@ interface GeneratedExample {
   exampleEn: string;
 }
 
-/** One call to the Mistral agent. Throws ApiError with a message for the card; never retries. */
+/** One call to the Mistral agent. Throws ApiError with a message to show; never retries. */
 export async function generateExample(
-  note: Word,
+  word: Word,
   cfg: Pick<Config, "mistralApiKey" | "mistralAgentId" | "mistralAgentVersion">,
   fetchImpl: typeof fetch = fetch,
 ): Promise<GeneratedExample> {
   if (!cfg.mistralApiKey) throw new ApiError("There is no Mistral API key. Set mistral_api_key in config.toml or MISTRAL_API_KEY.");
   if (!cfg.mistralAgentId) throw new ApiError("There is no Mistral agent id. Set mistral_agent_id in config.toml.");
   if (cfg.mistralAgentVersion === null) throw new ApiError("There is no Mistral agent version. Set mistral_agent_version in config.toml.");
-  if (note.english.trim() === "") throw new ApiError("The word has no English meaning. Add one before generating an example.");
+  if (word.english.trim() === "") throw new ApiError("The word has no English meaning. Add one before generating an example.");
   let res: Response;
   try {
     res = await fetchImpl(ENDPOINT, {
@@ -62,7 +62,7 @@ export async function generateExample(
         agent_id: cfg.mistralAgentId,
         agent_version: cfg.mistralAgentVersion,
         store: false,
-        inputs: userPrompt(note),
+        inputs: userPrompt(word),
       }),
     });
   } catch {
@@ -89,9 +89,9 @@ export async function generateExample(
     ...(translation === "" ? ["The answer has no English translation."] : translationProblems(translation)),
   ];
   if (problems.length > 0) throw new ApiError(`Mistral's example was not saved. ${problems.join(" ")}`);
-  // The agent does not name the word. The card's word is marked when it stands once in the sentence, and the
+  // The agent does not name the word. The word is marked when it stands once in the sentence, and the
   // sentence is kept unmarked otherwise, for the person to mark.
-  const words = [note.headword, ...note.forms.map((f) => f.arabic)];
+  const words = [word.headword, ...word.forms.map((f) => f.arabic)];
   return { example: autoMark(sentence, words) ?? sentence, exampleEn: translation };
 }
 
@@ -105,7 +105,7 @@ function messageText(body: unknown): string {
   return typeof content === "string" ? content : "";
 }
 
-/** The agent answers with {sentence, translation}; the card keeps both. */
+/** The agent answers with {sentence, translation}; the word keeps both. */
 function answerParts(answer: unknown): { sentence: string; translation: string } {
   const field = (key: string) => {
     const v = typeof answer === "object" && answer !== null ? (answer as Record<string, unknown>)[key] : undefined;

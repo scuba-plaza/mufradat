@@ -68,11 +68,11 @@ describe("the backups API", () => {
     fs.rmSync(audioPath(store.root, audioKey(mp3)));
     const { check } = await (await GET()).json();
     expect(check.missingAudio).toEqual([
-      { noteId: id, headword: store.getWord(id)!.headword, slot: "word", slotName: "word", key: audioKey(mp3) },
+      { wordId: id, headword: store.getWord(id)!.headword, slot: "word", slotName: "word", key: audioKey(mp3) },
     ]);
   });
 
-  it("takes one daily snapshot on the first request of a day that finds cards", async () => {
+  it("takes one daily snapshot on the first request of a day that finds words", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 6, 9, 0));
     const dailies = async () =>
@@ -112,7 +112,7 @@ describe("the backups API", () => {
     const backup = openBackupZip(file);
     const clip = `audio/${audioKey(mp3).slice(0, 2)}/${audioKey(mp3)}.mp3`;
     expect([...backup.names].sort()).toEqual([clip, "manifest.json", "vocabulary.db"]);
-    expect(JSON.parse(backup.read("manifest.json").toString()).cards).toBe(1);
+    expect(JSON.parse(backup.read("manifest.json").toString()).words).toBe(1);
     expect(backup.read(clip)).toEqual(mp3);
     backup.close();
   });
@@ -144,7 +144,7 @@ describe("the backups API", () => {
     expect(await lastDownloadedAt()).toBeNull();
   });
 
-  it("still downloads when the note of the download cannot be written", async () => {
+  it("still downloads when the record of the download cannot be written", async () => {
     const { store } = context();
     openWord(store, { rank: 10 });
     const { snapshot } = await (await POST()).json();

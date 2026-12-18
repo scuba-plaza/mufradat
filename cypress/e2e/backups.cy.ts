@@ -26,7 +26,7 @@ describe("backups", () => {
     cy.get(dialog).should("contain", "Automatic backups use").and("contain", "of 1.0 GB");
   });
 
-  it("brings back a card that was reset, and Cancel changes nothing", () => {
+  it("brings back a word that was reset, and Cancel changes nothing", () => {
     cy.visit("/open?rank=411");
     cy.location("pathname").then((path) => {
       const id = path.split("/").pop()!;
@@ -48,7 +48,7 @@ describe("backups", () => {
     });
   });
 
-  it("goes to the home page after a restore that removes the card it was started from", () => {
+  it("goes to the home page after a restore that removes the word it was started from", () => {
     openDialog();
     backUp();
     cy.visit("/open?rank=413");
@@ -179,7 +179,7 @@ describe("backups", () => {
       cy.window()
         .then(async (win) => {
           const res = await win.fetch(`/api/audio/${id}/word`, { method: "PUT", body: new win.Uint8Array(clipBytes(412)) });
-          return (await res.json()).note.audio.word.key as string;
+          return (await res.json()).word.audio.word.key as string;
         })
         .then((key) => cy.task("removeAudio", key));
       openDialog();

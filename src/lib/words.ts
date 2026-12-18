@@ -31,22 +31,22 @@ const notStarted = (row: Pick<WordRow, "rank" | "headword" | "english" | "pos" |
 
 const entryKey = (headword: string, pos: POS) => `${headword}|${pos}`;
 
-function listRows(notes: Word[], withEntries: boolean): WordRow[] {
-  const byRank = new Map(notes.filter((n) => n.rank > 0).map((n) => [n.rank, n]));
+function listRows(words: Word[], withEntries: boolean): WordRow[] {
+  const byRank = new Map(words.filter((n) => n.rank > 0).map((n) => [n.rank, n]));
   const listed = rankedEntries().map((w) => {
-    const card = byRank.get(w.rank);
-    return card ? fromWord(card) : notStarted(w);
+    const started = byRank.get(w.rank);
+    return started ? fromWord(started) : notStarted(w);
   });
-  const added = notes.filter((n) => n.rank === 0).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const added = words.filter((n) => n.rank === 0).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   if (!withEntries) return [...listed, ...added.map(fromWord)];
-  const cards = new Map(added.map((n) => [entryKey(n.headword, n.pos), n]));
+  const addedByKey = new Map(added.map((n) => [entryKey(n.headword, n.pos), n]));
   const entries = wiktionaryEntries().filter((e) => e.rank === 0);
   const listedEntries = new Set(entries.map((e) => entryKey(e.headword, e.pos)));
   return [
     ...listed,
     ...entries.map((e) => {
-      const card = cards.get(entryKey(e.headword, e.pos));
-      return card ? fromWord(card) : notStarted({ ...e, rank: null });
+      const started = addedByKey.get(entryKey(e.headword, e.pos));
+      return started ? fromWord(started) : notStarted({ ...e, rank: null });
     }),
     ...added.filter((n) => !listedEntries.has(entryKey(n.headword, n.pos))).map(fromWord),
   ];
@@ -57,7 +57,7 @@ const queued = (r: WordRow) => r.status !== "suspended";
 
 export const wordRows = (store: Store): WordRow[] => listRows(store.allWords(), false);
 
-/** Cards being worked on come first, then words not started, then approved cards, and last the suspended ones. */
+/** Words being worked on come first, then words not started, then approved words, and last the suspended ones. */
 function group(r: WordRow): number {
   if (r.status === "in-progress" || r.status === "ready") return 0;
   if (r.status === "not-started") return 1;
@@ -98,7 +98,7 @@ export const continueTarget = (store: Store): WordRow | null => continueFrom(wor
 export const approvedIds = (rows: WordRow[]): string[] =>
   rows.flatMap((r) => (r.status === "approved" && r.id !== null ? [r.id] : []));
 
-/** How many of the approved cards among the rows the last sync found in Anki. */
+/** How many of the approved words among the rows the last sync found in Anki. */
 export const approvedInAnki = (rows: WordRow[]): number =>
   rows.filter((r) => r.status === "approved" && r.id !== null && r.anki?.present === true).length;
 
@@ -127,14 +127,14 @@ function bareWord(target: { rank: number } | { headword: string; pos: string }):
   return lookup(target.headword).find((c) => c.headword === target.headword && c.pos === target.pos) ?? null;
 }
 
-/** The id of the card for a ranked word or a Wiktionary entry, creating the bare card if there is none. */
+/** The id of the word for a ranked word or a Wiktionary entry, creating the bare word if there is none. */
 export function openWord(store: Store, target: { rank: number } | { headword: string; pos: string }): string | null {
-  const card = bareWord(target);
-  if (!card) return null;
-  return store.findWord(card.headword, card.pos) ?? store.createWord(card).id;
+  const bare = bareWord(target);
+  if (!bare) return null;
+  return store.findWord(bare.headword, bare.pos) ?? store.createWord(bare).id;
 }
 
-/** Where "next" leads: the card Continue opens, created bare on first use, or the words page when none is left. */
+/** Where "next" leads: the word Continue opens, created bare on first use, or the words page when none is left. */
 export function nextWordPath(store: Store): string {
   const target = continueTarget(store);
   const id = target?.id ?? (target?.rank ? openWord(store, { rank: target.rank }) : null);

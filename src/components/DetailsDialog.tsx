@@ -39,7 +39,7 @@ export default function DetailsDialog(props: {
         <section aria-labelledby="details-heading" className="mt-6">
           <h3 id="details-heading" className="text-sm font-medium text-quiet">Details</h3>
           <div className="mt-3">
-            <Details note={word} save={props.save} />
+            <Details word={word} save={props.save} />
           </div>
         </section>
         <div className="mt-6 flex items-start justify-between gap-3">

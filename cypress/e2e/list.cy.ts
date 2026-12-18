@@ -9,7 +9,7 @@ const sorting = '[aria-label="Sort by"]';
 const typed = (query: string) => `/?q=${encodeURIComponent(query)}`;
 
 describe("the words page", () => {
-  it("shows the card Continue opens, large, with a Continue button, and how many cards are in each state", () => {
+  it("shows the word Continue opens, large, with a Continue button, and how many words are in each state", () => {
     cy.visit("/next");
     cy.get('[aria-label="Arabic headword"]').invoke("val").then((headword) => {
       cy.visit("/");
@@ -21,7 +21,7 @@ describe("the words page", () => {
     cy.contains(/\d+ approved · \d+ in progress · \d+ ready/);
   });
 
-  it("puts the card you worked on last at the top of the list", () => {
+  it("puts the word you worked on last at the top of the list", () => {
     cy.visit("/open?rank=120");
     cy.visit("/");
     cy.get(rows).first().find(".num").should("have.text", "120");
@@ -58,17 +58,17 @@ describe("the words page", () => {
     cy.contains(/Page 1 of \d+/);
   });
 
-  it("opens the card of a word that has one from its row", () => {
+  it("opens a started word from its row", () => {
     cy.visit("/open?rank=170");
-    cy.location("pathname").then((card) => {
+    cy.location("pathname").then((address) => {
       cy.visit(typed("rank:170"));
       cy.wordRow(170).find("a").should("have.attr", "href").and("match", /^\/words\/[0-9a-f-]{36}/);
       cy.wordRow(170).click();
-      cy.location("pathname").should("eq", card);
+      cy.location("pathname").should("eq", address);
     });
   });
 
-  it("says nothing of a status for a word without a card, and opens its card from its row, creating it", () => {
+  it("says nothing of a status for a word not started, and opens it from its row, creating it", () => {
     cy.visit(typed("rank:4990"));
     cy.wordRow(4990).should("not.contain", "in progress").and("not.contain", "approved").and("not.contain", "ready");
     cy.wordRow(4990).find("a").should("have.attr", "href", "/open?rank=4990&q=rank%3A4990");
@@ -79,7 +79,7 @@ describe("the words page", () => {
 });
 
 describe("continuing", () => {
-  it("opens the card of the next word when you go to /next, and the same card from the Continue button", () => {
+  it("opens the next word when you go to /next, and the same word from the Continue button", () => {
     cy.visit("/next");
     cy.location("pathname").should("match", /^\/words\/[0-9a-f-]{36}$/);
     cy.title().should("match", /^Word \d+ · Mufradat$/);
@@ -90,26 +90,26 @@ describe("continuing", () => {
     });
   });
 
-  it("goes back to the card you edited last, not on to a word you have not started", () => {
+  it("goes back to the word you edited last, not on to a word you have not started", () => {
     cy.visit("/open?rank=150");
-    cy.location("pathname").then((card) => {
+    cy.location("pathname").then((address) => {
       cy.hydrated('[aria-label="Hint English"]');
       cy.get('[aria-label="Hint English"]').type("edited last").blur();
       cy.contains('[role="status"]', "Saved");
       cy.visit("/next");
-      cy.location("pathname").should("eq", card);
+      cy.location("pathname").should("eq", address);
     });
   });
 });
 
-describe("a card made outside the list", () => {
+describe("a word made outside the list", () => {
   it("is listed with a dash for its rank, and Continue offers it while it is in progress", () => {
     cy.visit(`/open?headword=${encodeURIComponent("آنَ")}&pos=verb`);
-    cy.location("pathname").then((card) => {
+    cy.location("pathname").then((address) => {
       cy.visit("/");
       cy.get(rows).first().should("contain", "آنَ").and("contain", "—");
       cy.visit("/next");
-      cy.location("pathname").should("eq", card);
+      cy.location("pathname").should("eq", address);
     });
   });
 
@@ -130,7 +130,7 @@ describe("the status of a word in the list", () => {
     cy.visit("/open?rank=4101");
     cy.finishWord(4102);
     cy.finishWord(4103);
-    cy.location("pathname").then((card) => cy.request("POST", `/api${card}/approve`, {}));
+    cy.location("pathname").then((address) => cy.request("POST", `/api${address}/approve`, {}));
     cy.visit(typed("rank:4101-4103"));
     cy.get(rows).should("have.length", 3);
     for (const [rank, status, label] of [[4101, "in-progress", "in progress"], [4102, "ready", "ready"], [4103, "approved", "approved"]] as const) {
@@ -192,7 +192,7 @@ describe("the search bar", () => {
     cy.get(rows).first().should("not.contain", "in progress").and("not.contain", "approved");
   });
 
-  it("carries the query to the cards it opens, so that their arrows follow the list", () => {
+  it("carries the query to the words it opens, so that their arrows follow the list", () => {
     cy.visit(typed("rank:181-182"));
     cy.get(rows).first().find("a").should("have.attr", "href").and("match", /q=rank%3A181-182$/);
     cy.visit("/");
@@ -228,7 +228,7 @@ describe("the search bar", () => {
     cy.location("search").should("eq", "?q=pos%3Anoun");
   });
 
-  it("lists Wiktionary entries that have no card among the words, each opening its own card", () => {
+  it("lists Wiktionary entries that have no word among the words, each opening its own word", () => {
     const search = typed("على rank:none");
     cy.visit(search);
     cy.get(rows).should("have.length.at.least", 3);

@@ -121,8 +121,8 @@ export default function Backups({ open, onClose }: { open: boolean; onClose: () 
               <ul className="mt-3 space-y-1 text-danger">
                 {data.check.integrity !== "ok" && <li className="break-words">The database reports a problem: {data.check.integrity} Restore a backup from before this appeared.</li>}
                 {data.check.missingAudio.map((m) => (
-                  <li key={`${m.noteId}-${m.slot}`}>
-                    No audio file for the {m.slotName} of <a className="underline" href={`/words/${m.noteId}`}>{m.headword}</a>. Open the word to generate or upload it again.
+                  <li key={`${m.wordId}-${m.slot}`}>
+                    No audio file for the {m.slotName} of <a className="underline" href={`/words/${m.wordId}`}>{m.headword}</a>. Open the word to generate or upload it again.
                   </li>
                 ))}
               </ul>

@@ -6,9 +6,9 @@ declare global {
     interface Chainable {
       /** Waits until React has attached its handlers to the element, so that an event sent to it is not lost. */
       hydrated(selector: string): Chainable<JQuery<HTMLElement>>;
-      /** Opens the card of a word, once the page is ready to take input. */
+      /** Opens the screen of a word, once the page is ready to take input. */
       openWord(rank: number): Chainable<void>;
-      /** Fills the card of a word out over the API, so it has everything an approval needs. */
+      /** Fills a word out over the API, so it has everything an approval needs. */
       finishWord(rank: number): Chainable<void>;
       wordRow(rank: number): Chainable<JQuery<HTMLElement>>;
       pressEscape(): Chainable<void>;
@@ -42,7 +42,7 @@ Cypress.Commands.add("finishWord", (rank: number) => {
   cy.location("pathname").then((path) => {
     const id = path.split("/").pop();
     cy.request("PUT", `/api/words/${id}`, { example: "كَانَ [الْكِتَابُ] جَمِيلًا جِدًّا", exampleEn: "The book was very beautiful." }).then((response) => {
-      const { forms } = (response.body as { note: { forms: { id: string }[] } }).note;
+      const { forms } = (response.body as { word: { forms: { id: string }[] } }).word;
       cy.window().then(async (win) => {
         for (const slot of ["word", "example", ...forms.map((form) => form.id)]) {
           await win.fetch(`/api/audio/${id}/${slot}`, { method: "PUT", body: new win.Uint8Array(mp3) });

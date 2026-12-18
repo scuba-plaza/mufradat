@@ -18,7 +18,7 @@ describe("the Anki settings, through the API", () => {
     expect(body.syncedAt).toBe(context().store.ankiSync()!.syncedAt);
   });
 
-  it("lists the subdecks of the root that the last sync found cards in, inside the root and sorted, each once", async () => {
+  it("lists the subdecks of the root that the last sync found Anki cards in, inside the root and sorted, each once", async () => {
     const { store } = context();
     const ids = ["a", "b", "c"].map((headword, i) => store.createWord({ headword, english: headword, pos: "noun", rank: i + 1 }).id);
     const seen = (guid: string, deck: string) => ({ guid, ord: 0, flag: 0, suspended: false, deck, modified: 0, leech: false, marked: false });

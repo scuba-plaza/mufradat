@@ -33,7 +33,7 @@ describe("the scale of the interface", () => {
       });
     }
 
-    it("fits a card with four forms, a marked example and its clips, with room to spare", () => {
+    it("fits a word with four forms, a marked example and its clips, with room to spare", () => {
       cy.finishWord(6);
       cy.reload();
       cy.hydrated('[aria-label="Hint English"]');

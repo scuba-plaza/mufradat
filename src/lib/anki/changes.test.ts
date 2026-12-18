@@ -9,15 +9,15 @@ let dir = "";
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "mufradat-changes-")); });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-const card = { headword: "كِتَاب", english: "book", pos: "noun" as const, rank: 120 };
+const kitab = { headword: "كِتَاب", english: "book", pos: "noun" as const, rank: 120 };
 const changes = () => JSON.parse(fs.readFileSync(path.join(dir, CHANGES_FILE), "utf8"));
 const applied = (body: unknown) => fs.writeFileSync(path.join(dir, APPLIED_FILE), typeof body === "string" ? body : JSON.stringify(body));
 
 describe("telling the add-on what to change in Anki", () => {
-  it("writes the edits Anki has yet to take, each with its id, the note's guid, and a plain number for the value", () => {
+  it("writes the edits Anki has yet to take, each with its id, the Anki note's guid, and a plain number for the value", () => {
     const s = openStore(dir);
-    const a = s.createWord(card);
-    const b = s.createWord({ ...card, headword: "قَلَم", english: "pen" });
+    const a = s.createWord(kitab);
+    const b = s.createWord({ ...kitab, headword: "قَلَم", english: "pen" });
     s.requestAnkiChange(a.id, 1, "flag", 7);
     s.requestAnkiChange(b.id, -1, "leech", 1);
     s.requestAnkiChange(b.id, 0, "suspended", 0);
@@ -32,7 +32,7 @@ describe("telling the add-on what to change in Anki", () => {
 
   it("lists nothing once every edit has been taken or taken back", () => {
     const s = openStore(dir);
-    const a = s.createWord(card);
+    const a = s.createWord(kitab);
     s.requestAnkiChange(a.id, 0, "flag", 7);
     s.requestAnkiChange(a.id, 1, "flag", 7);
     s.markAnkiApplied(s.pendingAnkiChanges().filter((p) => p.ord === 0).map((p) => p.id));
@@ -62,7 +62,7 @@ describe("hearing back from the add-on", () => {
 
   it("marks the edits it has applied as taken and stops asking for them, and no other", () => {
     const s = openStore(dir);
-    const a = s.createWord(card);
+    const a = s.createWord(kitab);
     s.requestAnkiChange(a.id, 0, "flag", 7);
     s.requestAnkiChange(a.id, 1, "flag", 1);
     writeChanges(s);
@@ -77,7 +77,7 @@ describe("hearing back from the add-on", () => {
 
   it("does not let an old id take a newer edit of the same thing", () => {
     const s = openStore(dir);
-    const a = s.createWord(card);
+    const a = s.createWord(kitab);
     s.requestAnkiChange(a.id, 0, "flag", 7);
     const [old] = s.pendingAnkiChanges();
     s.requestAnkiChange(a.id, 0, "flag", 2);

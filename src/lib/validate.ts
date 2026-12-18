@@ -41,7 +41,7 @@ const SPOKEN_WORD = /[^\s،؛؟.,;:!?"'()«»—–…“”‘’-]+/g;
 
 /**
  * What is wrong with the sentence of the agent's answer, by the rules of its system prompt: written in Arabic,
- * 2 to 12 words, no square brackets (the app marks the card's word with them), and a vowel mark on every word. Whether
+ * 2 to 12 words, no square brackets (the app marks the word with them), and a vowel mark on every word. Whether
  * a word is vocalized completely, and every other rule (collocations, history, grammar), cannot be checked here.
  */
 export function sentenceProblems(sentence: string): string[] {
@@ -144,7 +144,7 @@ export function markSelection(draft: string, start: number, end: number): string
   return wrap(plain, from, to);
 }
 
-/** What stops a card from being approved. */
+/** What stops a word from being approved. */
 export function approvalProblems(n: Word): string[] {
   const problems: string[] = [];
   if (!hasArabic(n.headword)) problems.push("The headword must be Arabic text.");

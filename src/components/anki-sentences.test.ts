@@ -9,7 +9,7 @@ const summary = (over: Partial<SyncSummary> = {}): SyncSummary => ({
 const PAIR = "each word has a Recognition card, and the commonest also a Production card.";
 
 describe("what the sync dialog says", () => {
-  it("counts words and Anki cards apart, and says why Anki has more cards than words", () => {
+  it("counts words and Anki cards apart, and says why Anki has more Anki cards than words", () => {
     expect(syncSentences(summary())).toEqual([`447 words are in Anki, as 749 Anki cards: ${PAIR}`]);
     expect(syncSentences(summary({ words: 1, cards: 1 }))).toEqual([`1 word is in Anki, as 1 Anki card: ${PAIR}`]);
   });
@@ -47,7 +47,7 @@ describe("what the sync dialog says", () => {
 describe("what the export dialog says", () => {
   const synced = { root: "Arabic", syncedAt: "2026-12-16T17:33:07.393Z", subdecks: [] };
 
-  it("says where the new cards go, with the deck named as an Anki deck, and which cards stay", () => {
+  it("says where the new Anki cards go, with the deck named as an Anki deck, and which Anki cards stay", () => {
     const lines = exportSentences(synced, "Arabic::Lec 3", 12, 4);
     expect(lines.slice(0, 3)).toEqual([
       "8 words are new to Anki and go to the Anki deck “Arabic::Lec 3”.",
@@ -74,7 +74,7 @@ describe("what the export dialog says", () => {
   });
 });
 
-describe("what the card page says of a word's place in Anki", () => {
+describe("what the word screen says of a word's place in Anki", () => {
   const absent = { synced: true, present: false, suspended: false };
   const present = { ...absent, present: true };
 

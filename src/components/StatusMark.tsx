@@ -2,7 +2,7 @@ import { WORD_STATUSES, type WordStatus } from "@/lib/types";
 
 const LABEL = Object.fromEntries(WORD_STATUSES.map((s) => [s.value, s.label.toLowerCase()])) as Record<WordStatus, string>;
 
-/** Where a card stands, each state in a shape of its own: a half-filled circle while it is being made, a ring with a tick when it lacks nothing, a filled circle once approved. Shape and word, never colour alone. */
+/** Where a word stands, each state in a shape of its own: a half-filled circle while it is being made, a ring with a tick when it lacks nothing, a filled circle once approved. Shape and word, never colour alone. */
 export default function StatusMark({ status }: { status: Exclude<WordStatus, "not-started"> }) {
   return (
     <span className="status" data-status={status} title={LABEL[status]}>

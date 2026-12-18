@@ -140,11 +140,11 @@ describe("the export icon", () => {
     visit("/");
     const placed = ($tabs: JQuery<HTMLElement>) => $tabs[0].getBoundingClientRect().top + $tabs[0].ownerDocument.defaultView!.scrollY;
     cy.task<string[]>("downloads").then((before) => {
-      cy.intercept("GET", "/api/export*", { statusCode: 400, body: { error: "The card of the word X has no audio file." } });
+      cy.intercept("GET", "/api/export*", { statusCode: 400, body: { error: "The Anki card of the word X has no audio file." } });
       cy.get('nav[aria-label="Status"]').then(($tabs) => {
         const top = placed($tabs);
         startExport();
-        cy.get(notice).should("be.visible").and("have.text", "The card of the word X has no audio file.");
+        cy.get(notice).should("be.visible").and("have.text", "The Anki card of the word X has no audio file.");
         cy.get('nav[aria-label="Status"]').should(($now) => expect(placed($now)).to.equal(top));
       });
       cy.task<string[]>("downloads").should("deep.equal", before);

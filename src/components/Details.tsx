@@ -2,18 +2,18 @@
 import { POS_LABELS, POS_VALUES, type Word } from "@/lib/types";
 import InlineText from "./InlineText";
 
-export default function Details({ note, save }: { note: Word; save: (patch: Record<string, unknown>) => void }) {
+export default function Details({ word, save }: { word: Word; save: (patch: Record<string, unknown>) => void }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="grid gap-1">
         <span className="text-sm text-quiet">Part of speech</span>
-        <select className="field" value={note.pos} onChange={(e) => save({ pos: e.target.value })}>
+        <select className="field" value={word.pos} onChange={(e) => save({ pos: e.target.value })}>
           {POS_VALUES.map((p) => <option key={p} value={p}>{POS_LABELS[p]}</option>)}
         </select>
       </label>
       <label className="grid gap-1">
         <span className="text-sm text-quiet">Gender</span>
-        <select className="field" value={note.gender} onChange={(e) => save({ gender: e.target.value })}>
+        <select className="field" value={word.gender} onChange={(e) => save({ gender: e.target.value })}>
           <option value="">not set</option>
           <option value="m">masculine</option>
           <option value="f">feminine</option>
@@ -22,11 +22,11 @@ export default function Details({ note, save }: { note: Word; save: (patch: Reco
       </label>
       <label className="grid gap-1">
         <span className="text-sm text-quiet">Root</span>
-        <InlineText label="Root" value={note.root} arabic boxed className="text-ar-sm" onSave={(root) => save({ root })} />
+        <InlineText label="Root" value={word.root} arabic boxed className="text-ar-sm" onSave={(root) => save({ root })} />
       </label>
       <label className="grid gap-1">
         <span className="text-sm text-quiet">Verb form</span>
-        <InlineText label="Verb form" value={note.verbForm} boxed onSave={(verbForm) => save({ verbForm })} />
+        <InlineText label="Verb form" value={word.verbForm} boxed onSave={(verbForm) => save({ verbForm })} />
       </label>
     </div>
   );

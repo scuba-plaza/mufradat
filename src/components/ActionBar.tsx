@@ -4,14 +4,14 @@ import { missingParts, wordStatus } from "@/lib/missing";
 import type { Word } from "@/lib/types";
 import StatusMark from "./StatusMark";
 
-/** The one place for what to do with a card, kept at the bottom of the window: where it stands, and how to go on. */
+/** The one place for what to do with a word, kept at the bottom of the window: where it stands, and how to go on. */
 export default function ActionBar(props: {
-  note: Word;
+  word: Word;
   problems: string[];
   leaving: boolean;
   onApprove: () => void;
 }) {
-  const { note } = props;
+  const { word } = props;
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -31,9 +31,9 @@ export default function ActionBar(props: {
     };
   }, []);
 
-  const approved = note.status === "approved";
-  const suspended = note.anki.suspended;
-  const missing = missingParts(note);
+  const approved = word.approved;
+  const suspended = word.anki.suspended;
+  const missing = missingParts(word);
   const mainClass = "action-main col-start-2 w-full sm:w-44";
   let main: ReactNode;
   if (suspended || approved) main = <a href="/next" className={mainClass}>Next</a>;
@@ -49,7 +49,7 @@ export default function ActionBar(props: {
         )}
         <div role="toolbar" aria-label="Word actions" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
           <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-quiet">
-            <StatusMark status={wordStatus(note)} />
+            <StatusMark status={wordStatus(word)} />
             {!approved && !suspended && <span>{missing.length > 0 ? `Still needs ${missing.join(", ")}` : "Ready to approve"}</span>}
           </p>
           <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">{main}</div>

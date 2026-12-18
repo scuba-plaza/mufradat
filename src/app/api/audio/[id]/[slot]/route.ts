@@ -19,7 +19,7 @@ export const GET = (_req: Request, { params }: Ctx) =>
 export const DELETE = (_req: Request, { params }: Ctx) =>
   handle(async () => {
     const { id, slot } = await params;
-    return NextResponse.json({ note: context().store.removeAudio(id, slot) });
+    return NextResponse.json({ word: context().store.removeAudio(id, slot) });
   });
 
 /** The request body is the MP3 file itself. */
@@ -27,5 +27,5 @@ export const PUT = (req: Request, { params }: Ctx) =>
   handle(async () => {
     const { id, slot } = await params;
     const bytes = Buffer.from(await req.arrayBuffer());
-    return NextResponse.json({ note: context().store.setAudio(id, slot, bytes) });
+    return NextResponse.json({ word: context().store.setAudio(id, slot, bytes) });
   });

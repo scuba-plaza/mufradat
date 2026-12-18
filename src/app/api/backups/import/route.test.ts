@@ -43,7 +43,7 @@ describe("importing a backup through the API", () => {
     expect(snapshot).toMatchObject({ reason: "imported", words: 1, approved: 1, clips: 1 });
     expect((await restore(snapshot.id)).status).toBe(200);
     const fresh = context().store;
-    expect(fresh.getWord(id)).toMatchObject({ status: "approved" });
+    expect(fresh.getWord(id)).toMatchObject({ approved: true });
     expect(fs.readFileSync(audioPath(fresh.root, audioKey(mp3)))).toEqual(mp3);
   });
 

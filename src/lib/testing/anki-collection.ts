@@ -2,13 +2,13 @@ import Database from "better-sqlite3";
 
 export interface FixtureCard {
   ord?: number;
-  /** Anki's raw card flags: the colour is the low three bits. */
+  /** The raw flags of an Anki card: the colour is the low three bits. */
   flags?: number;
   /** Anki's queue: -1 suspended, -2 and -3 buried. */
   queue?: number;
   /** The home deck, `::` between a deck and its subdeck. */
   deck: string;
-  /** The filtered deck holding the card at the moment, if any. */
+  /** The filtered deck holding the Anki card at the moment, if any. */
   filtered?: string;
 }
 

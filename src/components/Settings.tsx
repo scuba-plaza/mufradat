@@ -63,7 +63,7 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
             <h3 id={`settings-group-${group.id}`} className="text-sm font-medium text-quiet">{group.title}</h3>
             <div className="mt-3 grid gap-4">
               {(settings ?? []).filter((s) => s.group === group.id).map((s) => {
-                const note = s.env ? `Set by the environment variable ${s.env}, which wins over the file.` : s.help;
+                const explanation = s.env ? `Set by the environment variable ${s.env}, which wins over the file.` : s.help;
                 const helpId = `settings-help-${s.key}`;
                 return (
                   <div key={s.key} className="grid gap-1">
@@ -76,7 +76,7 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
                         disabled={s.env !== null}
                         value={draft[s.key] ?? ""}
                         placeholder={s.fallback}
-                        aria-describedby={note ? helpId : undefined}
+                        aria-describedby={explanation ? helpId : undefined}
                         onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
                         onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value })}
                       />
@@ -91,7 +91,7 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
                         disabled={s.env !== null || removed.has(s.key)}
                         value={draft[s.key] ?? ""}
                         placeholder={s.kind === "secret" ? (s.set ? "Set. Type to replace it." : "Not set") : s.fallback}
-                        aria-describedby={note ? helpId : undefined}
+                        aria-describedby={explanation ? helpId : undefined}
                         onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value })}
                       />
                     )}
@@ -105,7 +105,7 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
                         Remove the key
                       </label>
                     )}
-                    {note && <p id={helpId} className="text-quiet">{note}</p>}
+                    {explanation && <p id={helpId} className="text-quiet">{explanation}</p>}
                   </div>
                 );
               })}

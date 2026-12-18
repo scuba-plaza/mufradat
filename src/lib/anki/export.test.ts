@@ -46,8 +46,8 @@ function approvedStore() {
 }
 const read = (s: Store) => (key: string) => fs.readFileSync(audioPath(s.root, key));
 
-describe("exporting approved cards", () => {
-  it("fills every field of the Arabic MSA Word note type", () => {
+describe("exporting approved Anki cards", () => {
+  it("fills every field of the Arabic MSA Word Anki note type", () => {
     const { s, id } = approvedStore();
     const apkg = buildApkg([s.getWord(id)!], read(s), options);
     const c = collection(apkg);
@@ -77,7 +77,7 @@ describe("exporting approved cards", () => {
     });
   });
 
-  it("writes a card's tags after its pos and rank tags, without repeating a tag the deck already has", () => {
+  it("writes an Anki card's tags after its pos and rank tags, without repeating a tag the deck already has", () => {
     const { s, id } = approvedStore();
     s.setTags(id, ["lesson_1", "pos::noun", "grammar"]);
     expect(collection(buildApkg([s.getWord(id)!], read(s), options)).notes[0].tags).toBe(" pos::noun rank::0001-0500 grammar lesson_1 ");
@@ -86,7 +86,7 @@ describe("exporting approved cards", () => {
   describe("the modification time Anki compares on a re-import", () => {
     afterEach(() => vi.useRealTimers());
 
-    it("is the later of the last edit of the card and the last change of its tags", () => {
+    it("is the later of the last edit of the Anki card and the last change of its tags", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-11-01T10:00:00.000Z"));
       const { s, id } = approvedStore();
@@ -123,7 +123,7 @@ describe("exporting approved cards", () => {
     expect(byName.Production.qfmt).toContain('{{#Hint}}<div class="hint">{{Hint}}</div>{{/Hint}}');
   });
 
-  it("keeps the card templates and styling of the existing note type", () => {
+  it("keeps the Anki card templates and styling of the existing Anki note type", () => {
     const { s, id } = approvedStore();
     const c = collection(buildApkg([s.getWord(id)!], read(s), options));
     const dir = "data/template/";
@@ -137,7 +137,7 @@ describe("exporting approved cards", () => {
     expect(c.model.css).toContain('font-family: "Scheherazade New"');
   });
 
-  it("makes a production card only for ranks 1 to 1000 and orders the cards by rank", () => {
+  it("makes a production card only for ranks 1 to 1000 and orders the Anki cards by rank", () => {
     const s = openStore(":memory:");
     const make = (headword: string, rank: number) => {
       const n = s.createWord({ headword, english: "x", pos: "noun", rank });
@@ -152,10 +152,10 @@ describe("exporting approved cards", () => {
     for (const headword of ["جَ", "دَ"]) expect(due(headword)[0][1]).toBeLessThan(1_000_000);
   });
 
-  describe("a card without a rank", () => {
+  describe("an Anki card without a rank", () => {
     afterEach(() => vi.useRealTimers());
 
-    it("is due after the ranked words, in the order the cards were made, whatever part of the deck is exported", () => {
+    it("is due after the ranked words, in the order the Anki cards were made, whatever part of the deck is exported", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       const s = openStore(":memory:");
       const make = (headword: string, at: string) => {
@@ -184,7 +184,7 @@ describe("exporting approved cards", () => {
     ]);
   });
 
-  it("packs the font and exactly the audio the cards use", () => {
+  it("packs the font and exactly the audio the Anki cards use", () => {
     const { s, id } = approvedStore();
     const c = collection(buildApkg([s.getWord(id)!], read(s), options));
     expect(Object.values(c.media).sort()).toEqual(
@@ -194,7 +194,7 @@ describe("exporting approved cards", () => {
     expect(c.files.get(mp3)).toEqual(clip(1));
   });
 
-  it("produces identical bytes for the same cards in any order", () => {
+  it("produces identical bytes for the same Anki cards in any order", () => {
     const { s, id } = approvedStore();
     const m = s.createWord({ headword: "قَلَم", english: "pen", pos: "noun", rank: 5 });
     s.approve(m.id);
@@ -214,7 +214,7 @@ describe("the decks of a package", () => {
   const seen = (guid: string, ord: number, deck: string, over: Partial<{ flag: number; suspended: boolean }> = {}) =>
     ({ guid, ord, flag: 0, suspended: false, deck, modified: 0, leech: false, marked: false, ...over });
 
-  /** Four cards: one Anki has in the root, one it has in a subdeck, one it has outside the root, and one it does not have. */
+  /** Four words: one Anki has in the root, one it has in a subdeck, one it has outside the root, and one it does not have. */
   function cards() {
     const s = openStore(":memory:");
     const make = (headword: string, rank: number) => s.createWord({ headword, english: headword, pos: "noun", rank });
@@ -240,7 +240,7 @@ describe("the decks of a package", () => {
     expect(c.model.did).toBe(deckIdFor(ROOT));
   });
 
-  it("puts every card in the root deck, and declares only it and the default deck, when no subdeck is named", () => {
+  it("puts every Anki card in the root deck, and declares only it and the default deck, when no subdeck is named", () => {
     const { s, sync, inRoot, inSub, fresh, get } = cards();
     sync();
     const c = collection(buildApkg([get(inRoot), get(inSub), get(fresh)], read(s), options));
@@ -253,7 +253,7 @@ describe("the decks of a package", () => {
     expect(blank.files.get("collection.anki2")).toEqual(c.files.get("collection.anki2"));
   });
 
-  it("puts a card Anki has in the root and a card new to Anki in the subdeck, whatever the sync found of the first", () => {
+  it("puts an Anki card Anki has in the root and an Anki card new to Anki in the subdeck, whatever the sync found of the first", () => {
     const { s, sync, inRoot, inSub, elsewhere, fresh, get } = cards();
     sync();
     const c = collection(buildApkg([get(inRoot), get(inSub), get(elsewhere), get(fresh)], read(s), { ...options, subdeck: "Lec 3" }));
@@ -263,13 +263,13 @@ describe("the decks of a package", () => {
     expect(c.decks.find((d) => d.name === `${ROOT}::Lec 3`)!.desc).toBe("");
   });
 
-  it("puts every card in the subdeck before the first sync, since nothing is known of what Anki has", () => {
+  it("puts every Anki card in the subdeck before the first sync, since nothing is known of what Anki has", () => {
     const { s, inRoot, fresh, get } = cards();
     const c = collection(buildApkg([get(inRoot), get(fresh)], read(s), { ...options, subdeck: "Lec 3" }));
     expect([inRoot, fresh].map((n) => placed(c, n))).toEqual([[`${ROOT}::Lec 3`], [`${ROOT}::Lec 3`]]);
   });
 
-  it("declares only the decks some card is in, so no empty deck is made in Anki, and the same package whatever subdeck is named when it holds nothing new", () => {
+  it("declares only the decks some Anki card is in, so no empty deck is made in Anki, and the same package whatever subdeck is named when it holds nothing new", () => {
     const { s, sync, inRoot, inSub, fresh, get } = cards();
     sync();
     const onlyNew = collection(buildApkg([get(fresh)], read(s), { ...options, subdeck: "Lec 3::Verbs" }));
@@ -307,7 +307,7 @@ describe("the decks of a package", () => {
     expect(c.cards.map((x) => [x.flags, x.queue, x.type])).toEqual(c.cards.map(() => [0, 0, 0]));
   });
 
-  it("gives the same bytes for the same cards and subdeck in any order, and other bytes for another subdeck", () => {
+  it("gives the same bytes for the same Anki cards and subdeck in any order, and other bytes for another subdeck", () => {
     const { s, sync, inRoot, fresh, get } = cards();
     sync();
     const build = (list: Word[], subdeck: string | null) => buildApkg(list, read(s), { ...options, subdeck });

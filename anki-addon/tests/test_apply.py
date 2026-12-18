@@ -18,7 +18,7 @@ import apply as mufradat  # noqa: E402  (the add-on's module, found by the path 
 from anki.collection import Collection  # noqa: E402
 
 REVIEW_DATA = '{"s":31.5,"d":4.2,"dr":0.9,"decay":0.265}'
-# What learning is: everything a card remembers, apart from the three things the add-on may change (flag, queue, and the usual mod and usn).
+# What learning is: everything an Anki card remembers, apart from the three things the add-on may change (flag, queue, and the usual mod and usn).
 LEARNING = "type, ivl, due, factor, reps, lapses, left, odue, odid, data"
 
 
@@ -61,7 +61,7 @@ class CollectionTest(unittest.TestCase):
 
     def learn(self, guid):
         """Gives the note's cards a real history: one card in review, one in learning, each with memory state and three reviews."""
-        # A review card is due on a day number; a card in learning is due at a moment, in seconds.
+        # A review Anki card is due on a day number; an Anki card in learning is due at a moment, in seconds.
         for ord, (type_, queue, ivl, due, left) in enumerate([(2, 2, 30, self.col.sched.today + 30, 0), (1, 1, 0, int(time.time()) + 600, 1001)]):
             cid = self.card(guid, ord)
             self.col.db.execute(

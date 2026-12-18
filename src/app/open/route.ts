@@ -3,7 +3,7 @@ import { wordPath, openWord } from "@/lib/words";
 
 export const dynamic = "force-dynamic";
 
-/** Goes to the card for `?rank=N` or `?headword=…&pos=…`, creating the bare card on first use, and hands `?q=…` on. */
+/** Goes to the word for `?rank=N` or `?headword=…&pos=…`, creating the bare word on first use, and hands `?q=…` on. */
 export function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const rank = Number(q.get("rank"));

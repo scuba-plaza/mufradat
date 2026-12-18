@@ -5,7 +5,7 @@ import path from "node:path";
 import { Refused } from "../errors";
 import { ankiDeck, isInside } from "./deck";
 
-/** One card of the tree, joined with its note. */
+/** One Anki card of the tree, joined with its Anki note. */
 export interface TreeCard {
   guid: string;
   ord: number;
@@ -14,7 +14,7 @@ export interface TreeCard {
   suspended: boolean;
   /** The home deck, `::` between a deck and its subdeck. */
   deck: string;
-  /** The note's modification time, in seconds. */
+  /** The Anki note's modification time, in seconds. */
   modified: number;
   leech: boolean;
   marked: boolean;
@@ -63,8 +63,8 @@ function sentence(names: string[]): string {
 }
 
 /**
- * Reads every Anki card of the notes in `known`, wherever it is, and the cards inside the Anki deck of notes that are not known, which
- * the sync counts as strangers. A card counts for the deck it came from, not for a filtered deck holding it.
+ * Reads every Anki card of the Anki notes in `known`, wherever it is, and the Anki cards inside the Anki deck of Anki notes that are not
+ * known, which the sync counts as strangers. An Anki card counts for the deck it came from, not for a filtered deck holding it.
  */
 export function readAnki(db: Database.Database, root: string, known: ReadonlySet<string>): TreeCard[] {
   const decks = new Map((db.prepare(DECKS).all() as { id: number; name: string }[]).map((d) => [d.id, shown(d.name)]));

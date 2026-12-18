@@ -24,15 +24,15 @@ const FIELDS = [
 type Field = (typeof FIELDS)[number];
 
 /** What an export holds: a word that is approved and not suspended. */
-export const exportable = (w: Pick<Word, "status"> & { anki: Pick<AnkiView, "suspended"> }): boolean => w.status === "approved" && !w.anki.suspended;
+export const exportable = (w: Pick<Word, "approved"> & { anki: Pick<AnkiView, "suspended"> }): boolean => w.approved && !w.anki.suspended;
 
 interface ExportOptions {
-  /** The root deck: every card goes in it or in a deck inside it. */
+  /** The root deck: every Anki card goes in it or in a deck inside it. */
   deckName: string;
   /** What Anki shows for the root deck. An Anki deck that exists keeps its own. */
   deckDescription: string;
   modelId: number;
-  /** Where cards that are new to Anki go, inside the root; none for the root itself. */
+  /** Where the Anki cards of words that are new to Anki go, inside the root; none for the root itself. */
   subdeck?: string | null;
   /** Where the template files and the font live; defaults to the app's own data. */
   resources?: string;
@@ -152,22 +152,22 @@ const TEMPLATE_FILES = [
 ];
 
 /**
- * Builds an .apkg from approved notes. `readAudio` returns the bytes of a clip by key.
- * The same notes in any order give the same bytes.
+ * Builds an .apkg from approved words. `readAudio` returns the bytes of a clip by key.
+ * The same words in any order give the same bytes.
  */
-export function buildApkg(notes: Word[], readAudio: (key: string, place: ClipPlace) => Uint8Array, opts: ExportOptions, everyWord: Word[] = notes): Buffer<ArrayBuffer> {
-  if (notes.length === 0) throw new Error("There are no approved words to export.");
+export function buildApkg(words: Word[], readAudio: (key: string, place: ClipPlace) => Uint8Array, opts: ExportOptions, everyWord: Word[] = words): Buffer<ArrayBuffer> {
+  if (words.length === 0) throw new Error("There are no approved words to export.");
   const resources = opts.resources ?? path.join(process.cwd(), "data");
   const templates = Object.fromEntries(
     TEMPLATE_FILES.map((f) => [f, fs.readFileSync(path.join(resources, "template", f), "utf8")]),
   );
   const font = fs.readFileSync(path.join(process.cwd(), "public", FONT_FILE));
 
-  // A card Anki has stays in the root, where an import leaves it anyway; naming another deck for it would only make Anki create that deck empty.
+  // An Anki card that Anki has stays in the root, where an import leaves it anyway; naming another deck for it would only make Anki create that deck empty.
   const target = opts.subdeck ? `${opts.deckName}::${opts.subdeck}` : opts.deckName;
-  const ordered = [...notes].sort(studyOrder);
+  const ordered = [...words].sort(studyOrder);
   const unranked = new Map(
-    [...new Map([...everyWord, ...notes].map((n) => [n.id, n])).values()]
+    [...new Map([...everyWord, ...words].map((n) => [n.id, n])).values()]
       .filter((n) => n.rank <= 0)
       .sort(studyOrder)
       .map((n, i) => [n.id, i + 1]),

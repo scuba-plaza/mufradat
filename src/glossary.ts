@@ -29,5 +29,11 @@ export const TEXT_RULES: readonly TextRule[] = [
 export const ANKI_NAME = /[Aa]nki|Tree|Fixture|NoteID/;
 export const WORD_NAME = /[a-z0-9](?:Notes?|Cards?)(?![a-z])|^(?:Notes?|Cards?)(?![a-z])/;
 
+/**
+ * A variable, a parameter or a property that is just note, notes, card or cards. In a file that handles what Anki holds it names
+ * an Anki note or an Anki card, which is what Anki calls them; anywhere else it would be a word called by another name.
+ */
+export const BARE_NAME = /^(?:notes?|cards?)$/;
+
 /** A sentence or a comment about how the project used to be: the project says what it is. */
 export const HISTORY = /\b(?:earlier|older|previous|former|prior) (?:version|engine|release)s?\b|\bused to be\b|\bmade before\b|\blegacy\b|\bmigrat\w*/i;

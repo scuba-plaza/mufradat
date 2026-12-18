@@ -13,7 +13,7 @@ from typing import Iterable
 MAX_CHANGES = 10_000
 MAX_FILE_BYTES = 16 * 1024 * 1024
 MAX_ID_LENGTH = 100
-LEECH = -1  # the leech tag belongs to the note, not to one of its cards
+LEECH = -1  # the leech tag belongs to the Anki note, not to one of its Anki cards
 
 
 @dataclass(frozen=True)
@@ -112,7 +112,7 @@ def apply_changes(col, changes: Iterable[Change], already_applied: set[str]) -> 
             col.set_user_flag_for_cards(change.value, [card])
         else:
             suspended = col.db.scalar("select queue from cards where id = ?", card) == -1
-            # Only a suspended card is brought back, so a buried card stays buried.
+            # Only a suspended Anki card is brought back, so a buried Anki card stays buried.
             if change.value and not suspended:
                 col.sched.suspend_cards([card])
             elif not change.value and suspended:

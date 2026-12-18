@@ -16,10 +16,10 @@ const edit = (id: string, body: Record<string, unknown>) =>
     withParams({ id }),
   );
 
-describe("a card through the API", () => {
+describe("a word through the API", () => {
   tempWorkspace();
 
-  it("deletes the card, gives the word back as not started, and takes no snapshot of its own", async () => {
+  it("deletes the word, gives the word back as not started, and takes no snapshot of its own", async () => {
     const { store } = context();
     const id = openWord(store, { rank: 10 })!;
     const res = await remove(id);
@@ -29,7 +29,7 @@ describe("a card through the API", () => {
     expect(listSnapshots(store.root).filter((s) => s.reason !== "daily")).toEqual([]);
   });
 
-  it("takes the changes waiting for Anki off the list the add-on reads, as the card goes", async () => {
+  it("takes the changes waiting for Anki off the list the add-on reads, as the word goes", async () => {
     const { store } = context();
     const id = openWord(store, { rank: 10 })!;
     const other = openWord(store, { rank: 11 })!;
@@ -49,14 +49,14 @@ describe("a card through the API", () => {
     expect(openWord(context().store, { rank: 10 })).toBe(id);
   });
 
-  it("answers the same when the card is already gone", async () => {
+  it("answers the same when the word is already gone", async () => {
     const id = openWord(context().store, { rank: 10 })!;
     await remove(id);
     expect((await remove(id)).status).toBe(204);
-    expect((await remove("no-such-card")).status).toBe(204);
+    expect((await remove("no-such-word")).status).toBe(204);
   });
 
-  it("saves the Arabic hint of the card", async () => {
+  it("saves the Arabic hint of the word", async () => {
     const { store } = context();
     const id = openWord(store, { rank: 10 })!;
     const res = await edit(id, { hintAr: "ليس كَتَب" });
@@ -73,8 +73,8 @@ describe("setting the tags of a word through the API", () => {
     const id = openWord(store, { rank: 10 })!;
     const res = await edit(id, { tags: ["Lesson 1", "lesson_2", "  Grammar  ", "grammar"] });
     expect(res.status).toBe(200);
-    const { note } = await res.json();
-    expect(note.tags).toEqual(["grammar", "lesson_1", "lesson_2"]);
+    const { word } = await res.json();
+    expect(word.tags).toEqual(["grammar", "lesson_1", "lesson_2"]);
     expect(store.getWord(id)!.tags).toEqual(["grammar", "lesson_1", "lesson_2"]);
   });
 
@@ -82,16 +82,16 @@ describe("setting the tags of a word through the API", () => {
     const { store } = context();
     const id = openWord(store, { rank: 10 })!;
     const res = await edit(id, { tags: ["a\u0085b", "c\u00a0d", "e\tf"] });
-    expect((await res.json()).note.tags).toEqual(["a_b", "c_d", "e_f"]);
+    expect((await res.json()).word.tags).toEqual(["a_b", "c_d", "e_f"]);
   });
 
-  it("leaves an approved card approved", async () => {
+  it("leaves an approved word approved", async () => {
     const { store } = context();
     const id = openWord(store, { rank: 10 })!;
     store.updateWord(id, { example: "هٰذَا [كِتَابٌ] جَمِيلٌ", exampleEn: "this is a nice book" });
     store.approve(id);
-    const { note } = await (await edit(id, { tags: ["lesson_1"] })).json();
-    expect(note.status).toBe("approved");
+    const { word } = await (await edit(id, { tags: ["lesson_1"] })).json();
+    expect(word.approved).toBe(true);
     expect(store.counts().approved).toBe(1);
   });
 
@@ -159,7 +159,7 @@ describe("changing the text and the tags of a word in one request", () => {
     const { store, id } = approved();
     const res = await edit(id, { english: "a good book", tags: ["lesson_1"] });
     expect(res.status).toBe(200);
-    expect((await res.json()).note).toMatchObject({ english: "a good book", tags: ["lesson_1"], status: "draft" });
+    expect((await res.json()).word).toMatchObject({ english: "a good book", tags: ["lesson_1"], approved: false });
   });
 
   it("leaves the tags as they are when the body has none, and the text as it is when the body has only tags", async () => {
@@ -169,7 +169,7 @@ describe("changing the text and the tags of a word in one request", () => {
     expect(store.getWord(id)!.tags).toEqual(["kept"]);
     store.approve(id);
     await edit(id, { tags: ["other"] });
-    expect(store.getWord(id)).toMatchObject({ english: "a good book", tags: ["other"], status: "approved" });
+    expect(store.getWord(id)).toMatchObject({ english: "a good book", tags: ["other"], approved: true });
   });
 
   it("refuses wrong tags before it changes the text", async () => {
@@ -177,6 +177,6 @@ describe("changing the text and the tags of a word in one request", () => {
     const english = store.getWord(id)!.english;
     const res = await edit(id, { english: "changed", tags: ["a,b"] });
     expect(res.status).toBe(400);
-    expect(store.getWord(id)).toMatchObject({ english, status: "approved" });
+    expect(store.getWord(id)).toMatchObject({ english, approved: true });
   });
 });

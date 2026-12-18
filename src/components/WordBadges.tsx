@@ -20,7 +20,7 @@ const SHAPES: Record<Exclude<Badge["kind"], "flag">, React.ReactNode> = {
   waiting: <circle cx="6" cy="6" r="2.4" fill="currentColor" />,
 };
 
-/** The small symbols on a word, beside its English in the list and in the In Anki button of the card: each with its name as a title and as text. */
+/** The small symbols on a word, beside its English in the list and in the In Anki button of the word screen: each with its name as a title and as text. */
 export default function WordBadges({ anki, status }: { anki: AnkiView | null; status?: boolean }) {
   const badges = badgesOf(anki, { status });
   if (badges.length === 0) return null;

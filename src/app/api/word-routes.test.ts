@@ -32,9 +32,9 @@ const asking = (id: string): [string, () => Promise<Response>][] => [
 describe("a route about one word, for a word that does not exist", () => {
   tempWorkspace();
 
-  it("answers 404 and says there is no such card, whichever the route", async () => {
+  it("answers 404 and says there is no such word, whichever the route", async () => {
     context();
-    for (const [name, call] of asking("no-such-card")) {
+    for (const [name, call] of asking("no-such-word")) {
       const res = await call();
       expect([name, res.status, await res.json()]).toEqual([name, 404, NO_SUCH]);
     }
@@ -50,7 +50,7 @@ describe("a route about one word, for a word that does not exist", () => {
 
   it("answers 204 to taking a word away that is already gone, which is what taking it away comes to", async () => {
     context();
-    expect((await word.DELETE(plain("DELETE"), withParams({ id: "no-such-card" }))).status).toBe(204);
+    expect((await word.DELETE(plain("DELETE"), withParams({ id: "no-such-word" }))).status).toBe(204);
   });
 
   it("answers 404 for a word that exists but has no such clip", async () => {

@@ -22,7 +22,7 @@ function reopen() {
   cy.get(tagsButton).click();
 }
 
-describe("the tags and details of a card", () => {
+describe("the tags and details of a word", () => {
   afterEach(() => {
     tagged.splice(0).forEach((id) => {
       cy.request("PUT", `/api/words/${id}`, { tags: [] });
@@ -78,7 +78,7 @@ describe("the tags and details of a card", () => {
     cy.get(chips).should("have.length", 1).and("contain", "grammar");
   });
 
-  it("leaves an approved card approved", () => {
+  it("leaves an approved word approved", () => {
     openWord(4205);
     cy.location("pathname").then((path) => cy.request("POST", `/api${path}/approve`, {}));
     cy.request("/api/backups").its("body.check.approved").then((before) => {

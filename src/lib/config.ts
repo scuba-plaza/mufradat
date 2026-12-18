@@ -15,7 +15,7 @@ export interface Config {
   audioRate: number;
   /** Anki's collection file, read by the sync and never written. */
   ankiCollection: string;
-  /** The one root deck: cards are exported into it or a subdeck of it, and the sync reads it and its subdecks. */
+  /** The one root deck: Anki cards are exported into it or a subdeck of it, and the sync reads it and its subdecks. */
   deckName: string;
   /** The description Anki shows for the root deck, written into the package of an export. */
   deckDescription: string;

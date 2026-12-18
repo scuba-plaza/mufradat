@@ -9,7 +9,7 @@ const sizeOf = (element: HTMLElement) => {
   return { width: width.toFixed(1), height: height.toFixed(1) };
 };
 
-describe("the layout of a card", () => {
+describe("the layout of a word", () => {
   describe("keyboard focus", () => {
     it("keeps the control that Tab reaches clear of the action bar in a short window", () => {
       cy.viewport(1280, 400);
@@ -24,7 +24,7 @@ describe("the layout of a card", () => {
     });
   });
 
-  describe("the height of a card", () => {
+  describe("the height of a word", () => {
     for (const [width, height] of [[1920, 1200], [1280, 800]]) {
       it(`is no taller than 880px for a word with forms, an example and a translation at ${width}px`, () => {
         cy.viewport(width, height);
@@ -39,14 +39,14 @@ describe("the layout of a card", () => {
     }
   });
 
-  describe("the order of a card", () => {
-    const cards = [
+  describe("the order of a word", () => {
+    const words = [
       { rank: 6, what: "forms" },
       { rank: 3, what: "no forms" },
     ];
 
     for (const [width, height] of [[1920, 1100]]) {
-      for (const { rank, what } of cards) {
+      for (const { rank, what } of words) {
         it(`shows the headword, the Arabic hint, the forms, the English meaning, the English hint and the example in that order at ${width}px with ${what}`, () => {
           cy.viewport(width, height);
           cy.openWord(rank);
@@ -71,7 +71,7 @@ describe("the layout of a card", () => {
   describe("the space under a text field", () => {
     const minimumGap = 8;
     const example = `div${by("Example")}`;
-    const cards: { what: string; rank: number; written?: boolean; pairs: { what: string; above: string; below: string }[] }[] = [
+    const words: { what: string; rank: number; written?: boolean; pairs: { what: string; above: string; below: string }[] }[] = [
       {
         what: "no forms and no example",
         rank: 7,
@@ -86,8 +86,8 @@ describe("the layout of a card", () => {
     ];
 
     for (const [width, height] of [[1920, 1100]]) {
-      for (const { what, rank, written, pairs } of cards) {
-        it(`leaves at least ${minimumGap}px under each text field of a card with ${what} at ${width}px`, () => {
+      for (const { what, rank, written, pairs } of words) {
+        it(`leaves at least ${minimumGap}px under each text field of a word with ${what} at ${width}px`, () => {
           cy.viewport(width, height);
           cy.openWord(rank);
           if (written) {
@@ -124,10 +124,10 @@ describe("the layout of a card", () => {
             const text = $approve[0].ownerDocument.querySelector(`${bar} p`)!;
             expect(text.getBoundingClientRect().bottom, "the status text above the button").to.be.at.most($approve[0].getBoundingClientRect().top);
           }
-          cy.location("pathname").then((card) => {
+          cy.location("pathname").then((address) => {
             cy.wrap($approve).click();
-            cy.location("pathname").should("not.eq", card);
-            cy.visit(card);
+            cy.location("pathname").should("not.eq", address);
+            cy.visit(address);
             cy.contains(`${bar} a`, "Next").should(($next) => expect(sizeOf($next[0]), "Next against Approve").to.deep.equal(approve));
           });
         });

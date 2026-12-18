@@ -4,7 +4,7 @@ import { subdecksOf } from "@/lib/anki/deck";
 
 export const dynamic = "force-dynamic";
 
-/** The deck export and sync both use, when Anki was last read, and the subdecks of that deck it found cards in. */
+/** The deck export and sync both use, when Anki was last read, and the subdecks of that deck it found Anki cards in. */
 export const GET = () =>
   handle(() => {
     const { cfg, store } = context();

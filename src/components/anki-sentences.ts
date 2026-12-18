@@ -6,7 +6,7 @@ import { plural, when } from "./format";
 
 /*
  * The words these sentences use, so that two things are never called by one name:
- * a word is an entry in Mufradat, an Anki card is a card in Anki (a word has one or two),
+ * a word is what Mufradat holds, an Anki card is what Anki makes of it (one or two for each word),
  * the deck is always "the Anki deck", and a change is always "in Mufradat", never "here".
  */
 
@@ -39,7 +39,7 @@ interface ExportSettings {
   syncedAt: string | null;
 }
 
-/** What the export will do with each card, from what the last sync found of Anki; target is the deck the new cards go to. */
+/** What the export will do with each word, from what the last sync found of Anki; target is the deck the new words go to. */
 export function exportSentences(settings: ExportSettings, target: string, count: number, known: number): string[] {
   if (settings.syncedAt === null) {
     return [`Mufradat has not synced with Anki yet, so every word goes to ${ankiDeck(target)}. Anki keeps an Anki card it already has where it is, and an empty deck may appear.`];

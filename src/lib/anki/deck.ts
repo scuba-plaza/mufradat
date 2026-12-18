@@ -19,7 +19,7 @@ export function deckPath(raw: string): string | null {
 export type Subdeck = { sub: string | null } | { error: string };
 
 /**
- * Reads the subdeck an export puts new cards in, typed inside the root deck: null for none. Every part is trimmed and the name is
+ * Reads the subdeck an export puts new Anki cards in, typed inside the root deck: null for none. Every part is trimmed and the name is
  * Unicode-normalised, so the name written into the package is the one Anki makes.
  */
 export function parseSubdeck(raw: string, root: string): Subdeck {

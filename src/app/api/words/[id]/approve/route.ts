@@ -7,6 +7,6 @@ export const POST = (_req: Request, { params }: IdContext) =>
   handle(async () => {
     const result = context().store.approve((await params).id);
     return result.ok
-      ? NextResponse.json({ note: result.note })
+      ? NextResponse.json({ word: result.word })
       : NextResponse.json({ error: result.errors.join(" "), problems: result.errors }, { status: 422 });
   });

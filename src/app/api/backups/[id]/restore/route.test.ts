@@ -15,7 +15,7 @@ const restore = (id: string) =>
 describe("restoring a backup through the API", () => {
   tempWorkspace();
 
-  it("restores and leaves the app showing the restored cards", async () => {
+  it("restores and leaves the app showing the restored words", async () => {
     const { store } = context();
     const id = openWord(store, { rank: 10 })!;
     const { snapshot } = await (await createBackup()).json();

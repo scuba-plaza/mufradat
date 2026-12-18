@@ -8,7 +8,7 @@ import { FLAGS } from "./flags";
 export interface SyncSummary {
   root: string;
   syncedAt: string;
-  /** Words Anki has a card of, and how many Anki cards those words have, wherever the cards are. */
+  /** Words of which Anki has an Anki card, and how many Anki cards those words have, wherever they are. */
   words: number;
   cards: number;
   /** The flags in use, a kind of error each, in the order they are offered. */
@@ -27,7 +27,7 @@ export interface SyncSummary {
   notInAnki: number;
   /** Anki cards of our words found outside the Anki deck: how many, and where (three decks at most). */
   outside: { cards: number; decks: string[] };
-  /** Notes in the Anki deck that are not words in Mufradat. */
+  /** Anki notes in the Anki deck that are not words in Mufradat. */
   strangers: number;
 }
 

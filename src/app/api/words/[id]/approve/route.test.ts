@@ -17,13 +17,13 @@ describe("approving a word through the API", () => {
     const body = await res.json();
     expect(res.status).toBe(422);
     expect(body).toEqual({ error: "The English meaning is empty.", problems: ["The English meaning is empty."] });
-    expect(store.getWord(id)!.status).toBe("draft");
+    expect(store.getWord(id)!.approved).toBe(false);
   });
 
   it("approves a word that lacks nothing", async () => {
     const id = openWord(context().store, { rank: 10 })!;
     const res = await approve(id);
     expect(res.status).toBe(200);
-    expect((await res.json()).note.status).toBe("approved");
+    expect((await res.json()).word.approved).toBe(true);
   });
 });

@@ -64,7 +64,7 @@ describe("reading the deck tree", () => {
     expect(cards.map((c) => c.guid)).toEqual(["a"]);
   });
 
-  it("reads each card's flag colour, suspension and the note's time", () => {
+  it("reads each Anki card's flag colour, suspension and the Anki note's time", () => {
     const cards = read(
       [ROOT],
       [{ guid: "a", mod: 1_700_000_123, cards: [
@@ -96,7 +96,7 @@ describe("reading the deck tree", () => {
     ]);
   });
 
-  it("counts a card that sits in a filtered deck for the deck it came from", () => {
+  it("counts an Anki card that sits in a filtered deck for the deck it came from", () => {
     const cards = read(
       [ROOT, `${ROOT}::Lec 2`, "Filtered", `${ROOT}::Filtered`],
       [
@@ -109,7 +109,7 @@ describe("reading the deck tree", () => {
     expect(cards.map((c) => [c.guid, c.deck])).toEqual([["in", `${ROOT}::Lec 2`], ["inFilteredInside", `${ROOT}::Lec 2`], ["out", "Other"]]);
   });
 
-  it("reads the cards of the known notes wherever they are, and ignores the rest of the collection", () => {
+  it("reads the Anki cards of the known Anki notes wherever they are, and ignores the rest of the collection", () => {
     const cards = read(
       [ROOT, "Other"],
       [

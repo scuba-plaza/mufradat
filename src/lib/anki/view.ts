@@ -14,7 +14,7 @@ export const WORD_ORD = -1;
 /** Which Anki cards a word has, or will have once it is exported: the recognition card, and the production card for the commonest words. */
 export const cardOrds = (n: Pick<Word, "rank">): number[] => (n.rank > 0 && n.rank <= PRODUCTION_TOP ? [0, 1] : [0]);
 
-/** The note's modification time in seconds. Anki's re-import compares it, so a tag change has to move it as well as an edit. */
+/** The Anki note's modification time in seconds. Anki's re-import compares it, so a tag change has to move it as well as an edit. */
 export function exportMod(n: Pick<Word, "editedAt" | "tagsEditedAt">): number {
   return Math.floor(Math.max(Date.parse(n.editedAt), n.tagsEditedAt ? Date.parse(n.tagsEditedAt) : 0) / 1000);
 }

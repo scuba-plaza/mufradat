@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { ANKI_NAME, HISTORY, TEXT_RULES, WORD_NAME } from "./glossary";
+import { ANKI_NAME, BARE_NAME, HISTORY, TEXT_RULES, WORD_NAME } from "./glossary";
 
 const root = path.resolve(__dirname, "..");
 const BASELINE = path.join(__dirname, "glossary-baseline.json");
@@ -54,28 +54,58 @@ function sentences(file: string): string[] {
   return found;
 }
 
-/** The identifiers of a file, each once. */
-function identifiers(file: string): string[] {
+/** The identifiers of a file, each once, and those among them that the file declares or names as a property. */
+function identifiers(file: string): { all: string[]; named: string[] } {
   const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const names = new Set<string>();
+  const all = new Set<string>();
+  const named = new Set<string>();
   (function visit(node: ts.Node) {
-    if (ts.isIdentifier(node)) names.add(node.text);
+    if (ts.isIdentifier(node)) {
+      all.add(node.text);
+      const parent = node.parent;
+      const declares =
+        ((ts.isVariableDeclaration(parent) || ts.isParameter(parent) || ts.isBindingElement(parent) || ts.isFunctionDeclaration(parent) || ts.isPropertyAssignment(parent) || ts.isPropertySignature(parent) || ts.isPropertyDeclaration(parent)) && parent.name === node) ||
+        ts.isShorthandPropertyAssignment(parent);
+      if (declares) named.add(node.text);
+    }
     ts.forEachChild(node, visit);
   })(source);
-  return [...names];
+  return { all: [...all], named: [...named] };
+}
+
+/** The comments of a file, each once, as the text a person reads. */
+function comments(file: string): string[] {
+  const text = fs.readFileSync(file, "utf8");
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const found = new Map<number, string>();
+  (function visit(node: ts.Node) {
+    for (const range of [...(ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []), ...(ts.getTrailingCommentRanges(text, node.getEnd()) ?? [])]) {
+      found.set(range.pos, text.slice(range.pos, range.end).replace(/^\/\*+|\*+\/$|^\/\/|^\s*\*/gm, " ").replace(/\s+/g, " ").trim());
+    }
+    ts.forEachChild(node, visit);
+  })(source);
+  return [...found.values()];
 }
 
 function violations(): string[] {
   const found: string[] = [];
   for (const file of [...filesUnder(path.join(root, "src"), (f) => /\.tsx?$/.test(f) && !f.includes("glossary")), ...filesUnder(path.join(root, "cypress"), (f) => f.endsWith(".ts"))]) {
-    for (const name of identifiers(file)) {
+    const { all, named } = identifiers(file);
+    for (const name of all) {
       if (WORD_NAME.test(name) && !ANKI_NAME.test(name)) found.push(`a word called a note or a card | ${path.relative(root, file)} | ${name}`);
+    }
+    const aboutAnki = all.some((name) => ANKI_NAME.test(name)) || fs.readFileSync(file, "utf8").includes('"ankiCollection"');
+    for (const name of named) {
+      if (BARE_NAME.test(name) && !aboutAnki) found.push(`a word called a note or a card | ${path.relative(root, file)} | ${name}`);
     }
   }
   const app = filesUnder(path.join(root, "src"), (f) => /\.tsx?$/.test(f) && !/\.test\.ts$/.test(f) && !f.includes(`${path.sep}testing${path.sep}`) && !f.endsWith("glossary.ts"));
   for (const file of app) {
     for (const text of sentences(file)) {
       for (const rule of TEXT_RULES) if (rule.test(text)) found.push(`${rule.name} | ${path.relative(root, file)} | ${text}`);
+    }
+    for (const text of comments(file)) {
+      for (const rule of TEXT_RULES.filter((r) => /^(?:card|note) that/.test(r.name))) if (rule.test(text)) found.push(`${rule.name}, in a comment | ${path.relative(root, file)} | ${text.slice(0, 120)}`);
     }
   }
   const prose = [

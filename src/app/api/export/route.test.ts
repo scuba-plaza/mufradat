@@ -42,7 +42,7 @@ function card(store: Store, rank: number, tags: string[], approved: boolean): st
 describe("exporting through the API", () => {
   tempWorkspace();
 
-  it("names the card and the slot when a clip's file is missing", async () => {
+  it("names the Anki card and the slot when a clip's file is missing", async () => {
     const { store } = context();
     const id = card(store, 10, [], true);
     fs.rmSync(audioPath(store.root, audioKey(mp3)));
@@ -71,7 +71,7 @@ describe("exporting through the API", () => {
     expect(await res.json()).toEqual({ error: "There are no approved words to export." });
   });
 
-  it("exports only the approved cards the search matches", async () => {
+  it("exports only the approved Anki cards the search matches", async () => {
     const { store } = context();
     const x = card(store, 1, ["lesson_1"], true);
     const y = card(store, 2, ["lesson_1"], true);
@@ -90,7 +90,7 @@ describe("exporting through the API", () => {
     expect(deckGuids(Buffer.from(await res.arrayBuffer()))).toEqual(ids.sort());
   });
 
-  it("exports every approved card for a blank search", async () => {
+  it("exports every approved Anki card for a blank search", async () => {
     const { store } = context();
     const ids = [card(store, 1, [], true), card(store, 2, ["lesson_1"], true)].sort();
     card(store, 3, [], false);
@@ -109,7 +109,7 @@ describe("exporting through the API", () => {
     });
   });
 
-  it("never exports a card that was suspended after it was approved", async () => {
+  it("never exports an Anki card that was suspended after it was approved", async () => {
     const { store } = context();
     const kept = card(store, 1, [], true);
     const suspended = card(store, 2, [], true);
@@ -122,7 +122,7 @@ describe("exporting through the API", () => {
     expect(await refused.json()).toEqual({ error: "No approved word matches this search." });
   });
 
-  it("leaves out a word whose cards are suspended in Anki, approved as it is, and exports it again once it is unsuspended", async () => {
+  it("leaves out a word whose Anki cards are suspended in Anki, approved as it is, and exports it again once it is unsuspended", async () => {
     const { store } = context();
     const kept = card(store, 1, [], true);
     const held = card(store, 2, [], true);
@@ -132,7 +132,7 @@ describe("exporting through the API", () => {
     expect(deckGuids(Buffer.from(await (await GET(request())).arrayBuffer())).sort()).toEqual([kept, held].sort());
   });
 
-  it("refuses a search no approved card matches, also when a draft matches", async () => {
+  it("refuses a search no approved Anki card matches, also when a word that is not approved matches", async () => {
     const { store } = context();
     card(store, 1, ["lesson_1"], true);
     card(store, 2, ["lesson_2"], false);
@@ -143,7 +143,7 @@ describe("exporting through the API", () => {
     }
   });
 
-  it("numbers the cards without a rank by the whole workspace, so a filtered export keeps their due", async () => {
+  it("numbers the Anki cards without a rank by the whole workspace, so a filtered export keeps their due", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const { store } = context();
     const make = (headword: string, at: string, approved: boolean) => {
@@ -168,7 +168,7 @@ describe("exporting through the API", () => {
     const ROOT = "Arabic MSA Core";
     const seen = (guid: string, ord: number, deck: string) => ({ guid, ord, flag: 0, suspended: false, deck, modified: 0, leech: false, marked: false });
 
-    it("puts the cards new to Anki in the subdeck of the root and the cards Anki has in the root, and says the subdeck in the file name", async () => {
+    it("puts the Anki cards new to Anki in the subdeck of the root and the Anki cards Anki has in the root, and says the subdeck in the file name", async () => {
       const { store } = context();
       const known = card(store, 1, ["wanted"], true);
       const fresh = card(store, 2, ["wanted"], true);
@@ -180,7 +180,7 @@ describe("exporting through the API", () => {
       expect(fs.readdirSync(store.root, { recursive: true }).filter((file) => String(file).endsWith(".apkg"))).toEqual([]);
     });
 
-    it("puts every card in the root when no subdeck is named or it is blank", async () => {
+    it("puts every Anki card in the root when no subdeck is named or it is blank", async () => {
       const { store } = context();
       const ids = [card(store, 1, [], true), card(store, 2, [], true)].sort();
       for (const sub of [undefined, "", "   "]) {
@@ -211,7 +211,7 @@ describe("exporting through the API", () => {
       expect(await refused(`${ROOT}::Lec 3`)).toBe(`Leave the Anki deck “${ROOT}” out of the subdeck name: it is added for you.`);
     });
 
-    it("reads the subdeck before it looks for cards, so a bad name is named even when nothing is approved", async () => {
+    it("reads the subdeck before it looks for Anki cards, so a bad name is named even when nothing is approved", async () => {
       context();
       const res = await GET(request(undefined, "::"));
       expect(res.status).toBe(400);

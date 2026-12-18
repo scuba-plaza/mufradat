@@ -10,13 +10,13 @@ const dialog = "dialog[open]";
 /** The Suspended switch in the In Anki dialog that is open. */
 const suspension = () => cy.contains(`${dialog} label`, "Suspended").find("input");
 
-/** Opens the card of a word, once the page is ready to take input. */
+/** Opens the screen of a word, once the page is ready to take input. */
 function openWord(rank: number) {
   cy.visit(`/open?rank=${rank}`);
   cy.hydrated(ankiButton);
 }
 
-/** Turns the Suspended switch in the In Anki dialog of the card on screen on or off, and closes the dialog. */
+/** Turns the Suspended switch in the In Anki dialog of the word on screen on or off, and closes the dialog. */
 function setSuspended(on: boolean) {
   cy.get(ankiButton).click();
   if (on) suspension().check();
@@ -44,7 +44,7 @@ describe("suspending a word", () => {
     });
   });
 
-  it("says on the card that the word is suspended, without opening anything, and the bar below says nothing long", () => {
+  it("says on the word screen that the word is suspended, without opening anything, and the bar below says nothing long", () => {
     openWord(35);
     cy.get(badge).should("not.exist");
     setSuspended(true);
@@ -62,12 +62,12 @@ describe("suspending a word", () => {
     cy.get(bar).contains("button", "Approve").should("be.visible");
   });
 
-  it("keeps the approval, asks nothing, and tells Anki to suspend both of its cards", () => {
+  it("keeps the approval, asks nothing, and tells Anki to suspend both of its Anki cards", () => {
     cy.finishWord(32);
-    cy.location("pathname").then((card) => {
-      const id = card.split("/").pop()!;
+    cy.location("pathname").then((address) => {
+      const id = address.split("/").pop()!;
       cy.request("POST", `/api/words/${id}/approve`, {});
-      cy.visit(card);
+      cy.visit(address);
       cy.hydrated(ankiButton);
       cy.get(ankiButton).click();
       suspension().check();
@@ -115,7 +115,7 @@ describe("suspending a word", () => {
     cy.get(rows).first().should("contain", "suspended");
   });
 
-  it("is skipped by the keyboard arrows over the whole list, which still lead away from a suspended card", () => {
+  it("is skipped by the keyboard arrows over the whole list, which still lead away from a suspended Anki card", () => {
     openWord(133);
     setSuspended(true);
     cy.get("body").type("{ctrl}{rightarrow}");

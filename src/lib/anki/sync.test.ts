@@ -37,7 +37,7 @@ function sync(s: Store, decks: string[], notes: FixtureNote[]) {
 }
 
 describe("syncing with Anki", () => {
-  it("tells what Anki shows of the cards, which flags mean what, and what it could not place", () => {
+  it("tells what Anki shows of the Anki cards, which flags mean what, and what it could not place", () => {
     const s = openStore(":memory:");
     const [a, b, c, d, e, f] = [1, 2, 3, 4, 5, 6].map((rank) => card(s, rank, rank !== 2));
     s.suspend(f);
@@ -47,7 +47,7 @@ describe("syncing with Anki", () => {
       { guid: b, mod: mod(b) - 60, tags: " leech marked ", cards: [{ ord: 0, flags: 1, queue: -1, deck: ROOT }, { ord: 1, flags: 5, deck: ROOT }] },
       { guid: d, mod: mod(d), cards: [{ ord: 0, deck: "Other" }, { ord: 1, deck: "Archive" }] },
       { guid: e, mod: mod(e), cards: [{ flags: 7, queue: -1, deck: `${ROOT}::Lec 2` }] },
-      { guid: "not-a-mufradat-card", cards: [{ deck: ROOT }] },
+      { guid: "not-a-mufradat-Anki card", cards: [{ deck: ROOT }] },
     ]);
     expect(summary).toEqual({
       root: ROOT,
@@ -91,7 +91,7 @@ describe("syncing with Anki", () => {
     });
   });
 
-  it("names three of the decks that hold cards outside the root, however many there are", () => {
+  it("names three of the decks that hold Anki cards outside the root, however many there are", () => {
     const s = openStore(":memory:");
     const ids = [1, 2, 3, 4].map((rank) => card(s, rank, true));
     const decks = ["D", "C", "B", "A"];
@@ -99,7 +99,7 @@ describe("syncing with Anki", () => {
     expect(summary.outside).toEqual({ cards: 4, decks: ["A", "B", "C"] });
   });
 
-  it("changes neither the cards nor their approval", () => {
+  it("changes neither the Anki cards nor their approval", () => {
     const s = openStore(":memory:");
     const a = card(s, 1, true);
     const before = { ...s.getWord(a)!, anki: null };
