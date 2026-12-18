@@ -1,4 +1,5 @@
-import { POS_VALUES, type WordRow } from "../types";
+import { POS_VALUES, WORD_STATUSES, type WordRow } from "../types";
+import { FLAGS, flagOf } from "../anki/flags";
 import { fold } from "./fuzzy";
 import type { Matcher } from "@mufradat/regex";
 
@@ -13,7 +14,7 @@ export interface Field {
 export const SORT_KEYS = {
   rank: (row: WordRow) => row.rank,
   edited: (row: WordRow) => row.edited,
-  arabic: (row: WordRow) => fold(row.lemma),
+  arabic: (row: WordRow) => fold(row.headword),
   english: (row: WordRow) => row.english.toLowerCase(),
 } satisfies Record<string, (row: WordRow) => string | number | null>;
 
@@ -22,7 +23,7 @@ export type SortKey = keyof typeof SORT_KEYS;
 export const listed = (words: readonly string[]) =>
   words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words[words.length - 1]}`;
 
-const STATUSES = ["todo", "progress", "ready", "approved", "suspended"] as const;
+const STATUSES = WORD_STATUSES.map((s) => s.value);
 const GENDERS = ["m", "f", "m+f"] as const;
 const VERB_FORMS = [
   "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "Iq", "IIq", "IIIq", "IVq",
@@ -84,6 +85,29 @@ const tag: Field = {
   pattern: (p) => (row) => row.tags.some((t) => p.test(fold(t))),
 };
 
+/** The flags on the word's Anki cards; none before a sync or when the word is not in Anki. */
+const flagsOf = (row: WordRow) => (row.anki?.cards ?? []).flatMap((c) => flagOf(c.flag) ?? []);
+
+/** A flag is found by its colour or by what it stands for, so flag:red and flag:audio are the same; any and none count every flag. */
+const flag = choice([...FLAGS.map((f) => f.colour), ...FLAGS.flatMap((f) => f.fix ?? []), "any", "none"], (row) => {
+  if (!row.anki?.present) return [];
+  const flags = flagsOf(row);
+  return [...flags.flatMap((f) => (f.fix ? [f.colour, f.fix] : [f.colour])), flags.length > 0 ? "any" : "none"];
+});
+
+const anki = choice(["leech", "marked", "missing", "edited", "waiting"], (row) => {
+  if (!row.anki) return [];
+  const waiting = row.anki.waiting.length > 0 ? ["waiting"] : [];
+  if (!row.anki.synced) return waiting;
+  if (!row.anki.present) return ["missing", ...waiting];
+  return [
+    ...(row.anki.leech ? ["leech"] : []),
+    ...(row.anki.marked ? ["marked"] : []),
+    ...(row.anki.edited ? ["edited"] : []),
+    ...waiting,
+  ];
+});
+
 export const FIELDS: Record<string, Field> = {
   status: choice(STATUSES, (row) => row.status),
   pos: choice(POS_VALUES, (row) => row.pos),
@@ -93,4 +117,6 @@ export const FIELDS: Record<string, Field> = {
   verbform: choice(VERB_FORMS, (row) => row.verbForm),
   edited,
   tag,
+  flag,
+  anki,
 };

@@ -6,10 +6,10 @@ declare global {
     interface Chainable {
       /** Waits until React has attached its handlers to the element, so that an event sent to it is not lost. */
       hydrated(selector: string): Chainable<JQuery<HTMLElement>>;
-      /** Opens the card of a word, once the page is ready to take input. */
+      /** Opens the screen of a word, once the page is ready to take input. */
       openWord(rank: number): Chainable<void>;
-      /** Fills the card of a word out over the API, so it has everything an approval needs. */
-      finishCard(rank: number): Chainable<void>;
+      /** Fills a word out over the API, so it has everything an approval needs. */
+      finishWord(rank: number): Chainable<void>;
       wordRow(rank: number): Chainable<JQuery<HTMLElement>>;
       pressEscape(): Chainable<void>;
       pressEnter(): Chainable<void>;
@@ -17,6 +17,10 @@ declare global {
       /** Sets the colour scheme and waits out the colour transitions, so a check that follows sees the settled colours. */
       colorScheme(scheme: "light" | "dark"): Chainable<void>;
       axe(context?: string): Chainable<void>;
+      /** Runs axe in the light scheme and in the dark one, and leaves the light one on. */
+      axeBoth(context?: string): Chainable<void>;
+      /** Takes the changes the add-on would have applied, empties the Anki collection the app syncs from, and syncs. */
+      resetAnki(): Chainable<void>;
       menuItem(name: string): Chainable<void>;
     }
   }
@@ -33,12 +37,12 @@ Cypress.Commands.add("openWord", (rank: number) => {
 
 const mp3 = [0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4];
 
-Cypress.Commands.add("finishCard", (rank: number) => {
+Cypress.Commands.add("finishWord", (rank: number) => {
   cy.visit(`/open?rank=${rank}`);
   cy.location("pathname").then((path) => {
     const id = path.split("/").pop();
-    cy.request("PUT", `/api/notes/${id}`, { example: "كَانَ [الْكِتَابُ] جَمِيلًا جِدًّا", exampleEn: "The book was very beautiful." }).then((response) => {
-      const { forms } = (response.body as { note: { forms: { id: string }[] } }).note;
+    cy.request("PUT", `/api/words/${id}`, { example: "كَانَ [الْكِتَابُ] جَمِيلًا جِدًّا", exampleEn: "The book was very beautiful." }).then((response) => {
+      const { forms } = (response.body as { word: { forms: { id: string }[] } }).word;
       cy.window().then(async (win) => {
         for (const slot of ["word", "example", ...forms.map((form) => form.id)]) {
           await win.fetch(`/api/audio/${id}/${slot}`, { method: "PUT", body: new win.Uint8Array(mp3) });
@@ -82,6 +86,20 @@ Cypress.Commands.add("clickBackdrop", () => {
   cy.get("dialog[open]").then(($dialog) => {
     $dialog[0].click();
   });
+});
+
+Cypress.Commands.add("axeBoth", (context?: string) => {
+  cy.axe(context);
+  cy.colorScheme("dark");
+  cy.axe(context);
+  cy.colorScheme("light");
+});
+
+Cypress.Commands.add("resetAnki", () => {
+  cy.task("ankiChanges").then((file) => cy.task("ankiApplied", (file as { changes: { id: string }[] }).changes.map((c) => c.id)));
+  cy.task("ankiCollection", { decks: ["Arabic MSA Core"], notes: [] });
+  cy.request("POST", "/api/anki/sync");
+  cy.task("ankiApplied", null);
 });
 
 type AxeWindow = Window & { axe: Pick<typeof axe, "run"> };

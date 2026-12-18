@@ -8,4 +8,7 @@ export function size(bytes: number): string {
   return `${(bytes / GIGABYTE).toFixed(1)} GB`;
 }
 
+/** A moment given as an ISO time, in the reader's own format. */
+export const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
 export const plural = (count: number, word: string) => (count === 1 ? word : `${word}s`);

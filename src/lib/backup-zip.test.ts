@@ -29,7 +29,7 @@ async function drain(stream: ReadableStream<Uint8Array>, file: string) {
 }
 
 const CLIP = "audio/ab/abcdef0123456789.mp3";
-const manifest = Buffer.from('{"cards":1}');
+const manifest = Buffer.from('{"words":1}');
 const database = Buffer.alloc(200_000, 7);
 const clip = Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]);
 

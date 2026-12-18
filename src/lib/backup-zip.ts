@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { crc32 } from "node:zlib";
 import { MAX_AUDIO_BYTES } from "./audio";
+import { Refused } from "./errors";
 import { CENTRAL_SIGNATURE, centralHeader, DOS_DATE, DOS_TIME, END_SIGNATURE, endOfDirectory, LOCAL_SIGNATURE } from "./zip";
 
 export interface BackupEntry {
@@ -40,7 +41,7 @@ function descriptor(crc: number, size: number): Buffer {
 }
 
 async function* chunks(entries: BackupEntry[]): AsyncGenerator<Uint8Array> {
-  if (entries.length >= 0xffff) throw new Error("The backup has too many files for one zip.");
+  if (entries.length >= 0xffff) throw new Refused("The backup has too many files for one zip.");
   const central: Buffer[] = [];
   let offset = 0;
   for (const { name, file } of entries) {
@@ -55,11 +56,11 @@ async function* chunks(entries: BackupEntry[]): AsyncGenerator<Uint8Array> {
       size += bytes.length;
       yield bytes;
     }
-    if (size > LIMIT) throw new Error(`${name} is too large for a backup file.`);
+    if (size > LIMIT) throw new Refused(`${name} is too large for a backup file.`);
     yield descriptor(crc, size);
     central.push(centralHeader(nameBytes, FLAGS, crc, size, offset), nameBytes);
     offset += 30 + nameBytes.length + size + 16;
-    if (offset > LIMIT) throw new Error("The backup is too large for one file.");
+    if (offset > LIMIT) throw new Refused("The backup is too large for one file.");
   }
   const directory = Buffer.concat(central);
   yield directory;
@@ -93,7 +94,7 @@ const ENTRY_NAME = /^(manifest\.json|vocabulary\.db|audio\/([0-9a-f]{2})\/\2[0-9
 const COPY_CHUNK = 1024 * 1024;
 
 export const refuse = (): never => {
-  throw new Error(NOT_A_BACKUP);
+  throw new Refused(NOT_A_BACKUP);
 };
 
 function parse(fd: number): BackupZip {

@@ -23,6 +23,13 @@
   --ok-ink: 47 107 75;
   --wip-bg: 251 243 219;
   --wip-ink: 122 82 0;
+  --flag-red: 200 40 40;
+  --flag-orange: 190 90 0;
+  --flag-green: 30 125 55;
+  --flag-blue: 30 100 200;
+  --flag-pink: 205 50 125;
+  --flag-turquoise: 0 125 135;
+  --flag-purple: 125 55 190;
   --radius-control: 4px;
   --radius-surface: 6px;
   --radius-modal: 8px;
@@ -69,6 +76,13 @@
     --ok-ink: 108 187 143;
     --wip-bg: 51 43 20;
     --wip-ink: 242 201 76;
+    --flag-red: 240 100 100;
+    --flag-orange: 245 150 50;
+    --flag-green: 90 200 110;
+    --flag-blue: 100 160 255;
+    --flag-pink: 245 120 180;
+    --flag-turquoise: 60 200 210;
+    --flag-purple: 190 140 245;
     --shadow-modal: 0 12px 40px rgba(0, 0, 0, 0.56), 0 4px 12px rgba(0, 0, 0, 0.36);
   }
 }
@@ -228,6 +242,30 @@
     background: rgb(var(--hover));
   }
 
+  .tip-button {
+    @apply inline-flex items-center justify-center text-quiet;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    border-radius: 9999px;
+    transition: color var(--t-fast) var(--ease);
+  }
+  .tip-button:hover {
+    @apply text-ink;
+  }
+  .tip {
+    @apply px-3 py-2 text-sm font-normal;
+    width: max-content;
+    max-width: min(20rem, calc(100vw - 2rem));
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block, flip-inline;
+    margin: 0.25rem 0 0;
+    color: rgb(var(--ink));
+    background: rgb(var(--paper));
+    border: 1px solid rgb(var(--rule-strong));
+    border-radius: var(--radius-surface);
+    box-shadow: var(--shadow-modal);
+  }
+
   .field {
     @apply w-full bg-surface px-3 text-ink;
     font-size: 1rem;
@@ -243,6 +281,18 @@
     outline: none;
     border-color: rgb(var(--focus));
     box-shadow: 0 0 0 1px rgb(var(--focus));
+  }
+
+  .toggle {
+    @apply flex items-center gap-2;
+  }
+  .toggle input {
+    @apply h-4 w-4 text-base;
+  }
+  @media (pointer: coarse) {
+    .toggle {
+      min-height: var(--control-h-sm);
+    }
   }
 
   .edit {
@@ -306,7 +356,7 @@
   .status[data-status="ready"] {
     color: rgb(var(--ok-ink));
   }
-  .status[data-status="progress"] {
+  .status[data-status="in-progress"] {
     color: rgb(var(--wip-ink));
   }
   @media (min-width: 640px) {
@@ -318,7 +368,7 @@
     .status[data-status="ready"] {
       background: rgb(var(--ok-bg));
     }
-    .status[data-status="progress"] {
+    .status[data-status="in-progress"] {
       background: rgb(var(--wip-bg));
     }
     .status svg {

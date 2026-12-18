@@ -6,7 +6,7 @@ import { openBackupZip } from "@/lib/backup-zip";
 import { context } from "@/lib/server";
 import { snapshotAudioPath } from "@/lib/snapshots";
 import type { SnapshotInfo } from "@/lib/types";
-import { openCard } from "@/lib/words";
+import { openWord } from "@/lib/words";
 import { mp3, tempWorkspace, withParams } from "@/lib/testing/workspace";
 import { DELETE, GET as download } from "./[id]/route";
 import { GET, POST } from "./route";
@@ -34,22 +34,22 @@ describe("the backups API", () => {
     expect(await res.json()).toEqual({
       snapshots: [],
       usage: { automaticBytes: 0, totalBytes: 0, budgetBytes: 1073741824 },
-      check: { cards: 0, approved: 0, integrity: "ok", missingAudio: [] },
+      check: { words: 0, approved: 0, integrity: "ok", missingAudio: [] },
       lastDownloadedAt: null,
     });
   });
 
   it("takes a manual backup on request and lists it with its counts", async () => {
-    openCard(context().store, { rank: 10 });
+    openWord(context().store, { rank: 10 });
     const res = await POST();
     expect(res.status).toBe(200);
     const { snapshot } = await res.json();
-    expect(snapshot).toMatchObject({ reason: "manual", cards: 1, approved: 0 });
+    expect(snapshot).toMatchObject({ reason: "manual", words: 1, approved: 0 });
     expect((await manuals()).map((s) => s.id)).toEqual([snapshot.id]);
   });
 
   it("deletes a backup, and answers 404 for ids that are not backups", async () => {
-    openCard(context().store, { rank: 10 });
+    openWord(context().store, { rank: 10 });
     const { snapshot } = await (await POST()).json();
     for (const id of ["20260101T000000Z-manual", ".."]) {
       const res = await removeBackup(id);
@@ -63,22 +63,22 @@ describe("the backups API", () => {
 
   it("shows a clip whose file is gone in the check", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
-    store.setAudio(id, "word", mp3, "tts");
+    const id = openWord(store, { rank: 10 })!;
+    store.setAudio(id, "word", mp3);
     fs.rmSync(audioPath(store.root, audioKey(mp3)));
     const { check } = await (await GET()).json();
     expect(check.missingAudio).toEqual([
-      { noteId: id, lemma: store.getNote(id)!.lemma, slot: "word", slotName: "word", key: audioKey(mp3) },
+      { wordId: id, headword: store.getWord(id)!.headword, slot: "word", slotName: "word", key: audioKey(mp3) },
     ]);
   });
 
-  it("takes one daily snapshot on the first request of a day that finds cards", async () => {
+  it("takes one daily snapshot on the first request of a day that finds words", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 6, 9, 0));
     const dailies = async () =>
       ((await (await GET()).json()).snapshots as SnapshotInfo[]).filter((s) => s.reason === "daily").length;
     expect(await dailies()).toBe(0);
-    openCard(context().store, { rank: 10 });
+    openWord(context().store, { rank: 10 });
     expect(await dailies()).toBe(1);
     expect(await dailies()).toBe(1);
     vi.setSystemTime(new Date(2026, 10, 7, 0, 5));
@@ -89,7 +89,7 @@ describe("the backups API", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 6, 9, 0));
     const { store } = context();
-    openCard(store, { rank: 10 });
+    openWord(store, { rank: 10 });
     fs.writeFileSync(path.join(store.root, "snapshots"), "in the way");
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() => context()).not.toThrow();
@@ -100,8 +100,8 @@ describe("the backups API", () => {
 
   it("downloads a backup as one zip with the manifest, the database and the clips", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
-    store.setAudio(id, "word", mp3, "tts");
+    const id = openWord(store, { rank: 10 })!;
+    store.setAudio(id, "word", mp3);
     const { snapshot } = await (await POST()).json();
     const res = await downloadBackup(snapshot.id);
     expect(res.status).toBe(200);
@@ -112,7 +112,7 @@ describe("the backups API", () => {
     const backup = openBackupZip(file);
     const clip = `audio/${audioKey(mp3).slice(0, 2)}/${audioKey(mp3)}.mp3`;
     expect([...backup.names].sort()).toEqual([clip, "manifest.json", "vocabulary.db"]);
-    expect(JSON.parse(backup.read("manifest.json").toString()).cards).toBe(1);
+    expect(JSON.parse(backup.read("manifest.json").toString()).words).toBe(1);
     expect(backup.read(clip)).toEqual(mp3);
     backup.close();
   });
@@ -120,7 +120,7 @@ describe("the backups API", () => {
   it("remembers when a backup was last downloaded, and answers 404 for an unknown one", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-06T10:00:00Z"));
-    openCard(context().store, { rank: 10 });
+    openWord(context().store, { rank: 10 });
     const { snapshot } = await (await POST()).json();
     expect(await lastDownloadedAt()).toBeNull();
     expect((await downloadBackup("20260101T000000Z-manual")).status).toBe(404);
@@ -134,8 +134,8 @@ describe("the backups API", () => {
     ["damaged", (clip: string) => fs.writeFileSync(clip, Buffer.from("x"))],
   ])("answers 400 instead of a download the other end would refuse when a clip in the backup is %s", async (_what, spoil) => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
-    store.setAudio(id, "word", mp3, "tts");
+    const id = openWord(store, { rank: 10 })!;
+    store.setAudio(id, "word", mp3);
     const { snapshot } = await (await POST()).json();
     spoil(snapshotAudioPath(store.root, audioKey(mp3)));
     const res = await downloadBackup(snapshot.id);
@@ -144,9 +144,9 @@ describe("the backups API", () => {
     expect(await lastDownloadedAt()).toBeNull();
   });
 
-  it("still downloads when the note of the download cannot be written", async () => {
+  it("still downloads when the record of the download cannot be written", async () => {
     const { store } = context();
-    openCard(store, { rank: 10 });
+    openWord(store, { rank: 10 });
     const { snapshot } = await (await POST()).json();
     fs.mkdirSync(path.join(store.root, "snapshots", "last-download"));
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -162,7 +162,7 @@ describe("the backups API", () => {
   it("does not say a backup was downloaded when the download is cancelled part way", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-06T10:00:00Z"));
-    openCard(context().store, { rank: 10 });
+    openWord(context().store, { rank: 10 });
     const { snapshot } = await (await POST()).json();
     const reader = (await downloadBackup(snapshot.id)).body!.getReader();
     await reader.read();

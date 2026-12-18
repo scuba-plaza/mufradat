@@ -1,10 +1,11 @@
 import fs from "node:fs";
+import { Refused } from "./errors";
 
 export const MAX_IMPORT_BYTES = 3 * 1024 ** 3;
 
-export class TooLargeError extends Error {
+export class TooLargeError extends Refused {
   constructor() {
-    super("That file is larger than 3 GiB.");
+    super("That file is larger than 3 GiB.", 413);
   }
 }
 

@@ -43,7 +43,13 @@ if (!process.env.E2E_SKIP_BUILD) {
   if (build.status !== 0) finish(build.status ?? 1);
 }
 
-const env = { ...process.env, PORT: String(port), MUFRADAT_WORKSPACE: path.join(scratch, "workspace"), XDG_CONFIG_HOME: path.join(scratch, "config") };
+const env = {
+  ...process.env,
+  PORT: String(port),
+  MUFRADAT_WORKSPACE: path.join(scratch, "workspace"),
+  MUFRADAT_ANKI_COLLECTION: path.join(scratch, "anki", "collection.anki2"),
+  XDG_CONFIG_HOME: path.join(scratch, "config"),
+};
 delete env.MISTRAL_API_KEY;
 delete env.GOOGLE_APPLICATION_CREDENTIALS;
 server = spawn(path.join(root, "bin", "mufradat"), { cwd: root, env, stdio: "ignore" });
@@ -61,6 +67,11 @@ for (let i = 0; !(await alive()); i++) {
 const cypress = spawn("pnpm", ["exec", "cypress", mode, "--e2e", "--browser", browser, "--config", `baseUrl=${baseUrl}`, ...extra], {
   cwd: root,
   stdio: "inherit",
-  env: { ...process.env, CYPRESS_WORKSPACE: env.MUFRADAT_WORKSPACE },
+  env: {
+    ...process.env,
+    CYPRESS_WORKSPACE: env.MUFRADAT_WORKSPACE,
+    CYPRESS_ANKI_COLLECTION: env.MUFRADAT_ANKI_COLLECTION,
+    CYPRESS_APP_CONFIG: path.join(env.XDG_CONFIG_HOME, "mufradat", "config.toml"),
+  },
 });
 cypress.on("exit", (code) => finish(code ?? 1));

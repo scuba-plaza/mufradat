@@ -1,9 +1,9 @@
 export {};
 
 const by = (label: string) => `[aria-label="${label}"]`;
-const tagsButton = '[title="Tags and details"]';
+const tagsButton = '[title="Details"]';
 const addTag = by("Add tag");
-const chips = "dialog[open] ul li";
+const chips = 'dialog[open] section[aria-labelledby="tags-heading"] ul li';
 
 const tagged: string[] = [];
 
@@ -13,7 +13,7 @@ function openWord(rank: number) {
 }
 
 function setTags(tags: string[]) {
-  cy.location("pathname").then((path) => cy.request("PUT", `/api/notes/${path.split("/").pop()}/tags`, { tags }));
+  cy.location("pathname").then((path) => cy.request("PUT", `/api/words/${path.split("/").pop()}`, { tags }));
 }
 
 function reopen() {
@@ -22,11 +22,11 @@ function reopen() {
   cy.get(tagsButton).click();
 }
 
-describe("the tags and details of a card", () => {
+describe("the tags and details of a word", () => {
   afterEach(() => {
     tagged.splice(0).forEach((id) => {
-      cy.request("PUT", `/api/notes/${id}/tags`, { tags: [] });
-      cy.request("PUT", `/api/notes/${id}`, {});
+      cy.request("PUT", `/api/words/${id}`, { tags: [] });
+      cy.request("PUT", `/api/words/${id}`, {});
     });
   });
 
@@ -42,7 +42,7 @@ describe("the tags and details of a card", () => {
       });
     });
     cy.get(tagsButton).click();
-    cy.get("dialog[open]").should("be.visible").and("contain", "Tags and details of ");
+    cy.get("dialog[open]").should("be.visible").and("contain", "Details of ");
   });
 
   it("focuses Add tag when the dialog opens, and gives the focus back to the button on Esc", () => {
@@ -51,7 +51,7 @@ describe("the tags and details of a card", () => {
     cy.focused().should("have.attr", "aria-label", "Add tag");
     cy.pressEscape();
     cy.get("dialog[open]").should("not.exist");
-    cy.focused().should("have.attr", "title", "Tags and details");
+    cy.focused().should("have.attr", "title", "Details");
   });
 
   it("adds a tag with Enter, shows it as stored without changing the height of the dialog, and keeps it after a reload", () => {
@@ -78,9 +78,9 @@ describe("the tags and details of a card", () => {
     cy.get(chips).should("have.length", 1).and("contain", "grammar");
   });
 
-  it("leaves an approved card approved", () => {
+  it("leaves an approved word approved", () => {
     openWord(4205);
-    cy.location("pathname").then((path) => cy.request("POST", `/api${path.replace("/cards", "/notes")}/approve`, {}));
+    cy.location("pathname").then((path) => cy.request("POST", `/api${path}/approve`, {}));
     cy.request("/api/backups").its("body.check.approved").then((before) => {
       cy.reload();
       cy.hydrated(by("Hint English"));
@@ -123,14 +123,12 @@ describe("the tags and details of a card", () => {
     setTags(["lesson_1"]);
     reopen();
     cy.get("dialog[open]").should("be.visible");
-    cy.axe("dialog[open]");
-    cy.colorScheme("dark");
-    cy.axe("dialog[open]");
+    cy.axeBoth("dialog[open]");
   });
 
   it("says why a detail was refused, inside the dialog, and keeps the height of the dialog", () => {
     openWord(4208);
-    cy.intercept("PUT", "/api/notes/*", { statusCode: 500, body: { error: "The disk is full." } });
+    cy.intercept("PUT", "/api/words/*", { statusCode: 500, body: { error: "The disk is full." } });
     cy.get(tagsButton).click();
     cy.get("dialog[open]").then(($dialog) => {
       const before = $dialog[0].getBoundingClientRect().height;

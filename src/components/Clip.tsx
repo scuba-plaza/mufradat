@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { Clip as ClipInfo, Note } from "@/lib/types";
+import type { Clip as ClipInfo, Word } from "@/lib/types";
 import { player } from "@/lib/player";
 import { api, post } from "./api";
 import Spinner from "./Spinner";
@@ -45,11 +45,11 @@ function capsuleTone(clip: ClipInfo | undefined, message: string): string {
 }
 
 export default function Clip(props: {
-  note: Note;
+  word: Word;
   slot: string;
   name: string;
   text: string;
-  onNote: (n: Note) => void;
+  onWord: (n: Word) => void;
   readOnly?: boolean;
   extra?: { label: string; icon?: keyof typeof ICONS; busy?: boolean; onSelect: () => void };
   problem?: string;
@@ -57,29 +57,29 @@ export default function Clip(props: {
   inline?: boolean;
   children?: ReactNode;
 }) {
-  const { note, slot, name, text } = props;
-  const clip = note.audio[slot];
+  const { word, slot, name, text } = props;
+  const clip = word.audio[slot];
   const has = Boolean(clip?.key);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const state = !has ? "no audio" : clip.outdated ? "audio is out of date" : "";
 
-  const id = `${note.id}/${slot}`;
+  const id = `${word.id}/${slot}`;
   const isPlaying = useSyncExternalStore(player.subscribe, () => player.playing() === id, () => false);
 
   const playLabel = isPlaying ? `Playing ${name}` : `Play ${name}`;
 
   function enqueue(key: string, onError: () => void) {
-    player.enqueue({ id, url: `/api/audio/${note.id}/${slot}?k=${key}`, onError });
+    player.enqueue({ id, url: `/api/audio/${word.id}/${slot}?k=${key}`, onError });
   }
 
-  async function run(work: () => Promise<{ note: Note }>, autoplay = false) {
+  async function run(work: () => Promise<{ word: Word }>, autoplay = false) {
     setBusy(true);
     setProblem("");
     try {
-      const done = (await work()).note;
-      props.onNote(done);
+      const done = (await work()).word;
+      props.onWord(done);
       const key = done.audio[slot]?.key;
       if (autoplay && key) enqueue(key, () => undefined);
     } catch (e) {
@@ -127,7 +127,7 @@ export default function Clip(props: {
         icon={has ? "regenerate" : "generate"}
         title={clip?.outdated ? "Regenerate (the Arabic changed)" : has ? "Regenerate" : "Generate"}
         disabled={working || !canGenerate}
-        onClick={() => run(() => post("/api/tts", { id: note.id, slot }), true)}
+        onClick={() => run(() => post("/api/tts", { id: word.id, slot }), true)}
       />
       <RailButton icon="upload" title="Upload" disabled={working || !canGenerate} onClick={() => file.current?.click()} />
       <RailButton
@@ -136,7 +136,7 @@ export default function Clip(props: {
         disabled={working || !has}
         onClick={() => {
           player.forget(id);
-          run(() => api(`/api/audio/${note.id}/${slot}`, { method: "DELETE" }));
+          run(() => api(`/api/audio/${word.id}/${slot}`, { method: "DELETE" }));
         }}
       />
       {props.extra && (
@@ -156,7 +156,7 @@ export default function Clip(props: {
           const f = e.target.files?.[0];
           e.target.value = "";
           e.target.blur();
-          if (f) run(() => api(`/api/audio/${note.id}/${slot}`, { method: "PUT", body: f }), true);
+          if (f) run(() => api(`/api/audio/${word.id}/${slot}`, { method: "PUT", body: f }), true);
         }}
       />
     </div>

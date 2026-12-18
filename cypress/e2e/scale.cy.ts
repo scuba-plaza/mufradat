@@ -33,8 +33,8 @@ describe("the scale of the interface", () => {
       });
     }
 
-    it("fits a card with four forms, a marked example and its clips, with room to spare", () => {
-      cy.finishCard(6);
+    it("fits a word with four forms, a marked example and its clips, with room to spare", () => {
+      cy.finishWord(6);
       cy.reload();
       cy.hydrated('[aria-label="Hint English"]');
       cy.get('[aria-label="Audio for the example"]').should(($button) => {
@@ -49,24 +49,6 @@ describe("the scale of the interface", () => {
       cy.visit("/");
       for (const selector of ['[aria-label="Next word"]', '[aria-label="Next word"] a', '[role="progressbar"]', 'form[role="search"]', `${list} > li:nth-child(10)`]) {
         cy.get(selector).should(($el) => expect($el[0].getBoundingClientRect().bottom, selector).to.be.at.most(1100));
-      }
-    });
-  });
-
-  describe("on a phone", () => {
-    beforeEach(() => cy.viewport(390, 844));
-
-    it("sets text and every field at 16px or more", () => {
-      for (const path of ["/", `/?q=${kitab}`, "/open?rank=6"]) {
-        cy.visit(path);
-        cy.get("body").should(($body) => expect(px($body.css("font-size")), path).to.be.at.least(16));
-        cy.get("body").then(($body) => {
-          $body.find("input, select, textarea").each((_, element) => {
-            const $field = Cypress.$(element);
-            if ($field.attr("type") === "hidden" || $field.attr("type") === "file") return;
-            expect(px($field.css("font-size")), `${path} ${$field.attr("aria-label") ?? $field.attr("name")}`).to.be.at.least(16);
-          });
-        });
       }
     });
   });

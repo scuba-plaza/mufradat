@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { audioKey, audioPath } from "@/lib/audio";
 import { context } from "@/lib/server";
 import { listSnapshots } from "@/lib/snapshots";
-import { openCard } from "@/lib/words";
+import { openWord } from "@/lib/words";
 import { mp3, tempWorkspace, withParams } from "@/lib/testing/workspace";
 import { GET as download } from "../[id]/route";
 import { POST as restoreRoute } from "../[id]/restore/route";
@@ -25,8 +25,8 @@ describe("importing a backup through the API", () => {
 
   async function backupOfA() {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
-    store.setAudio(id, "word", mp3, "tts");
+    const id = openWord(store, { rank: 10 })!;
+    store.setAudio(id, "word", mp3);
     expect(store.approve(id).ok).toBe(true);
     const { snapshot } = await (await createBackup()).json();
     return { id, zip: await downloaded(snapshot.id) };
@@ -40,10 +40,10 @@ describe("importing a backup through the API", () => {
     const res = await upload(zip);
     expect(res.status).toBe(200);
     const { snapshot } = await res.json();
-    expect(snapshot).toMatchObject({ reason: "imported", cards: 1, approved: 1, clips: 1 });
+    expect(snapshot).toMatchObject({ reason: "imported", words: 1, approved: 1, clips: 1 });
     expect((await restore(snapshot.id)).status).toBe(200);
     const fresh = context().store;
-    expect(fresh.getNote(id)).toMatchObject({ status: "approved" });
+    expect(fresh.getWord(id)).toMatchObject({ approved: true });
     expect(fs.readFileSync(audioPath(fresh.root, audioKey(mp3)))).toEqual(mp3);
   });
 

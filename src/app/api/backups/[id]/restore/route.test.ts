@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { context } from "@/lib/server";
-import { openCard } from "@/lib/words";
+import { SCHEMA_VERSION } from "@/lib/store";
+import { openWord } from "@/lib/words";
 import { tempWorkspace, withParams } from "@/lib/testing/workspace";
 import { POST as createBackup } from "../../route";
 import { POST } from "./route";
@@ -14,34 +15,14 @@ const restore = (id: string) =>
 describe("restoring a backup through the API", () => {
   tempWorkspace();
 
-  it("restores and leaves the app showing the restored cards", async () => {
+  it("restores and leaves the app showing the restored words", async () => {
     const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
+    const id = openWord(store, { rank: 10 })!;
     const { snapshot } = await (await createBackup()).json();
-    store.deleteNote(id);
+    store.deleteWord(id);
     const res = await restore(snapshot.id);
     expect(res.status).toBe(200);
-    expect(context().store.getNote(id)).not.toBeNull();
-  });
-
-  it("restores a backup made before tags existed, with no tags and nothing lost", async () => {
-    const { store } = context();
-    const id = openCard(store, { rank: 10 })!;
-    store.setTags(id, ["lesson_1"]);
-    const { snapshot } = await (await createBackup()).json();
-    const folder = path.join(store.root, "snapshots", snapshot.id);
-    const raw = new Database(path.join(folder, "vocabulary.db"));
-    raw.exec("DROP TABLE note_tags");
-    raw.pragma("user_version = 1");
-    raw.close();
-    const manifest = path.join(folder, "manifest.json");
-    fs.writeFileSync(manifest, JSON.stringify({ ...JSON.parse(fs.readFileSync(manifest, "utf8")), schema: 1 }));
-    store.deleteNote(id);
-    const res = await restore(snapshot.id);
-    expect(res.status).toBe(200);
-    const card = context().store.getNote(id);
-    expect(card).not.toBeNull();
-    expect(card!.tags).toEqual([]);
+    expect(context().store.getWord(id)).not.toBeNull();
   });
 
   it("answers 404 for a backup that does not exist", async () => {
@@ -50,16 +31,16 @@ describe("restoring a backup through the API", () => {
     expect(await res.json()).toEqual({ error: "There is no such backup." });
   });
 
-  it("refuses a backup from a newer version, saying why, and changes nothing", async () => {
+  it("refuses a backup of another schema, saying why, and changes nothing", async () => {
     const { store } = context();
-    openCard(store, { rank: 10 });
+    openWord(store, { rank: 10 });
     const { snapshot } = await (await createBackup()).json();
-    const later = openCard(store, { rank: 11 })!;
+    const later = openWord(store, { rank: 11 })!;
     const manifest = path.join(store.root, "snapshots", snapshot.id, "manifest.json");
     fs.writeFileSync(manifest, JSON.stringify({ ...JSON.parse(fs.readFileSync(manifest, "utf8")), schema: 99 }));
     const res = await restore(snapshot.id);
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "This backup was written by a newer Mufradat." });
-    expect(context().store.getNote(later)).not.toBeNull();
+    expect(await res.json()).toEqual({ error: `This backup has schema 99; this Mufradat needs ${SCHEMA_VERSION}.` });
+    expect(context().store.getWord(later)).not.toBeNull();
   });
 });

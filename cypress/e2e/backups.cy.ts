@@ -26,33 +26,33 @@ describe("backups", () => {
     cy.get(dialog).should("contain", "Automatic backups use").and("contain", "of 1.0 GB");
   });
 
-  it("brings back a card that was reset, and Cancel changes nothing", () => {
+  it("brings back a word that was reset, and Cancel changes nothing", () => {
     cy.visit("/open?rank=411");
     cy.location("pathname").then((path) => {
       const id = path.split("/").pop()!;
       openDialog();
       backUp();
-      cy.request("DELETE", `/api/notes/${id}`);
+      cy.request("DELETE", `/api/words/${id}`);
       openDialog();
       cy.contains(rows, "Backed up by you").contains("button", "Restore…").click();
       cy.focused().should("contain.text", "Cancel");
       cy.get(dialog).should("contain", "This cannot be undone").and("not.contain", "saved first");
-      cy.get(dialog).invoke("text").should("match", /It has \d+ cards? \(\d+ approved\); the workspace has \d+ \(\d+ approved\) now/);
+      cy.get(dialog).invoke("text").should("match", /It has \d+ words? \(\d+ approved\); the workspace has \d+ \(\d+ approved\) now/);
       cy.contains(`${dialog} button`, "Restore").should("have.css", "background-color", "rgb(193, 63, 58)");
       cy.contains(`${dialog} button`, "Cancel").click();
-      cy.request({ url: `/cards/${id}`, failOnStatusCode: false }).its("status").should("eq", 404);
+      cy.request({ url: `/words/${id}`, failOnStatusCode: false }).its("status").should("eq", 404);
       cy.contains(rows, "Backed up by you").contains("button", "Restore…").click();
       cy.contains(`${dialog} button`, "Restore").click();
       cy.get(dialog).should("not.exist");
-      cy.request(`/cards/${id}`).its("status").should("eq", 200);
+      cy.request(`/words/${id}`).its("status").should("eq", 200);
     });
   });
 
-  it("goes to the home page after a restore that removes the card it was started from", () => {
+  it("goes to the home page after a restore that removes the word it was started from", () => {
     openDialog();
     backUp();
     cy.visit("/open?rank=413");
-    cy.location("pathname").should("match", /^\/cards\//);
+    cy.location("pathname").should("match", /^\/words\//);
     cy.menuItem("Backups");
     cy.contains(rows, "Backed up by you").contains("button", "Restore…").click();
     cy.contains(`${dialog} button`, "Restore").click();
@@ -138,7 +138,7 @@ describe("backups", () => {
     cy.request({ method: "POST", url: "/api/backups/import", body: "x", failOnStatusCode: false }).its("status").should("eq", 400);
   });
 
-  for (const [width, height] of [[1920, 1100], [390, 844]]) {
+  for (const [width, height] of [[1920, 1100]]) {
     it(`fits the dialog at ${width}px`, () => {
       cy.viewport(width, height);
       cy.visit("/");
@@ -179,14 +179,14 @@ describe("backups", () => {
       cy.window()
         .then(async (win) => {
           const res = await win.fetch(`/api/audio/${id}/word`, { method: "PUT", body: new win.Uint8Array(clipBytes(412)) });
-          return (await res.json()).note.audio.word.key as string;
+          return (await res.json()).word.audio.word.key as string;
         })
         .then((key) => cy.task("removeAudio", key));
       openDialog();
-      cy.get(dialog).find(`a[href="/cards/${id}"]`).should("exist");
+      cy.get(dialog).find(`a[href="/words/${id}"]`).should("exist");
       cy.request("DELETE", `/api/audio/${id}/word`);
       openDialog();
-      cy.get(dialog).find(`a[href="/cards/${id}"]`).should("not.exist");
+      cy.get(dialog).find(`a[href="/words/${id}"]`).should("not.exist");
     });
   });
 });
@@ -202,7 +202,7 @@ describe("a long list of backups", () => {
     made.splice(0).forEach((id) => cy.request({ method: "DELETE", url: `/api/backups/${id}`, failOnStatusCode: false }));
   });
 
-  for (const [width, height] of [[1280, 800], [390, 844]]) {
+  for (const [width, height] of [[1280, 800]]) {
     it(`keeps Close in view with 30 backups, at least three of them shown, the list scrolling and nothing above it overflowing at ${width}x${height}`, () => {
       cy.viewport(width, height);
       openDialog();

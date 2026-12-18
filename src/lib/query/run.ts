@@ -18,7 +18,7 @@ function sortedBy(rows: WordRow[], sort: NonNullable<Query["sort"]>): WordRow[] 
 function textDistance(row: WordRow, texts: Query["texts"]): number {
   let total = 0;
   for (const { term, phrase } of texts) {
-    const near = Math.min(closeness(term, row.lemma, phrase), closeness(term, row.english, phrase));
+    const near = Math.min(closeness(term, row.headword, phrase), closeness(term, row.english, phrase));
     if (near === Infinity) return Infinity;
     total += near;
   }

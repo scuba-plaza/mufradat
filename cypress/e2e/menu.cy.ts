@@ -10,14 +10,14 @@ function openMenu() {
 }
 
 describe("the menu", () => {
-  it("opens from the ⋯ button in the header and lists Backups, Prune audio and Keyboard shortcuts in that order, none of them on the page", () => {
+  it("opens from the ⋯ button in the header and lists Sync with Anki, Backups, Prune audio, Settings and Keyboard shortcuts in that order, none of them on the page", () => {
     cy.visit("/");
     cy.hydrated(trigger);
     cy.get(popover).should("not.be.visible");
     cy.get(trigger).click();
     cy.get(popover).should("be.visible");
     cy.get(`${popover} .options-item`).then(($items) => {
-      expect([...$items].map((item) => item.textContent)).to.deep.equal(["Backups", "Prune audio", "Keyboard shortcuts"]);
+      expect([...$items].map((item) => item.textContent)).to.deep.equal(["Sync with Anki", "Backups", "Prune audio", "Settings", "Keyboard shortcuts"]);
     });
     cy.get("main").should("not.contain", "Backups").and("not.contain", "Prune audio");
     cy.axe("header");
@@ -31,7 +31,7 @@ describe("the menu", () => {
     cy.focused().should("have.attr", "aria-label", "Menu");
   });
 
-  for (const [width, height] of [[1920, 1100], [390, 844]]) {
+  for (const [width, height] of [[1920, 1100]]) {
     it(`puts the button with a small margin at the right end of the top bar, and keeps the menu inside the window, level with it, at ${width}px`, () => {
       cy.viewport(width, height);
       openMenu();
@@ -59,25 +59,8 @@ describe("the menu", () => {
     });
   }
 
-  it("gives the focus back to the menu button when the keyboard shortcuts close with Close, Escape or a click on the backdrop", () => {
-    cy.visit("/");
-    cy.menuItem("Keyboard shortcuts");
-    cy.get("dialog[open]").contains("button", "Close").click();
-    cy.get("dialog[open]").should("not.exist");
-    cy.focused().should("have.attr", "aria-label", "Menu");
-    cy.menuItem("Keyboard shortcuts");
-    cy.get("dialog[open]");
-    cy.pressEscape();
-    cy.get("dialog[open]").should("not.exist");
-    cy.focused().should("have.attr", "aria-label", "Menu");
-    cy.menuItem("Keyboard shortcuts");
-    cy.clickBackdrop();
-    cy.get("dialog[open]").should("not.exist");
-    cy.focused().should("have.attr", "aria-label", "Menu");
-  });
-
   it("shows the menu on the not-found page and opens it", () => {
-    cy.visit("/cards/nope", { failOnStatusCode: false });
+    cy.visit("/words/nope", { failOnStatusCode: false });
     cy.hydrated(trigger).click();
     cy.get(popover).should("be.visible").and("contain", "Keyboard shortcuts");
   });

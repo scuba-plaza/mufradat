@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { audioFiles, audioKey, audioPath } from "./audio";
+import { NotFound, Refused } from "./errors";
 import { openBackupZip, refuse, type BackupEntry, type BackupZip } from "./backup-zip";
 import { automaticSize, DEFAULT_LIMITS, selectRemovals, type Limits, type RetentionEntry } from "./retention";
 import { openStore, SCHEMA_VERSION, type Store } from "./store";
@@ -17,7 +18,7 @@ interface Manifest {
   schema: number;
   createdAt: string;
   reason: SnapshotReason;
-  cards: number;
+  words: number;
   approved: number;
   audioKeys: string[];
   unavailable: number;
@@ -65,7 +66,7 @@ function infoOf(id: string, manifest: Manifest, dbBytes: number): SnapshotInfo {
     reason: manifest.reason,
     createdAt: manifest.createdAt,
     schema: manifest.schema,
-    cards: manifest.cards,
+    words: manifest.words,
     approved: manifest.approved,
     clips: manifest.audioKeys.length,
     unavailable: manifest.unavailable,
@@ -105,7 +106,8 @@ function writeSnapshot(store: Store, reason: SnapshotReason, now: Date, id: stri
       schema: SCHEMA_VERSION,
       createdAt: now.toISOString(),
       reason,
-      ...store.counts(),
+      words: store.counts().words,
+      approved: store.counts().approved,
       audioKeys: present,
       unavailable: keys.length - present.length,
     };
@@ -117,9 +119,9 @@ export function localDay(date: Date): string {
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 }
 
-export function dailyDue(snapshots: Pick<SnapshotInfo, "reason" | "createdAt">[], now: Date, cards: number): boolean {
+export function dailyDue(snapshots: Pick<SnapshotInfo, "reason" | "createdAt">[], now: Date, words: number): boolean {
   const today = localDay(now);
-  return cards > 0 && !snapshots.some((s) => s.reason === "daily" && localDay(new Date(s.createdAt)) === today);
+  return words > 0 && !snapshots.some((s) => s.reason === "daily" && localDay(new Date(s.createdAt)) === today);
 }
 
 function pruneQuietly(root: string, limits?: Limits): void {
@@ -137,11 +139,11 @@ export function createSnapshot(store: Store, reason: SnapshotReason, options: Sn
   return info;
 }
 
-const NEWER = "This backup was written by a newer Mufradat.";
+const wrongSchema = (found: number) => `This backup has schema ${found}; this Mufradat needs ${SCHEMA_VERSION}.`;
 const DAMAGED = "The backup's database is damaged.";
 const CLIPS_GONE = "The backup is missing or has damaged audio clips.";
 
-function inspectDatabase(file: string): { cards: number; approved: number; version: number } | null {
+function inspectDatabase(file: string): { words: number; approved: number; version: number } | null {
   try {
     const db = new Database(file, { readonly: true, fileMustExist: true });
     try {
@@ -149,8 +151,8 @@ function inspectDatabase(file: string): { cards: number; approved: number; versi
       const extras = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type IN ('trigger', 'view')").get() as { n: number };
       if (extras.n > 0) return null;
       const counts = db
-        .prepare("SELECT COUNT(*) AS cards, COALESCE(SUM(status = 'approved'), 0) AS approved FROM notes")
-        .get() as { cards: number; approved: number };
+        .prepare("SELECT COUNT(*) AS words, COALESCE(SUM(approved), 0) AS approved FROM words")
+        .get() as { words: number; approved: number };
       return { ...counts, version: db.pragma("user_version", { simple: true }) as number };
     } finally {
       db.close();
@@ -166,18 +168,18 @@ function clipIsSound(file: string, key: string): boolean {
 
 function knownManifest(root: string, id: string): Manifest {
   const manifest = isSnapshotId(id) ? readManifest(root, id) : null;
-  if (!manifest) throw new Error("There is no such backup.");
+  if (!manifest) throw new NotFound("There is no such backup.");
   return manifest;
 }
 
 function needSoundClips(root: string, manifest: Manifest): void {
-  if (!manifest.audioKeys.every((key) => clipIsSound(snapshotAudioPath(root, key), key))) throw new Error(CLIPS_GONE);
+  if (!manifest.audioKeys.every((key) => clipIsSound(snapshotAudioPath(root, key), key))) throw new Refused(CLIPS_GONE);
 }
 
 function verifiedManifest(root: string, id: string): Manifest {
   const manifest = knownManifest(root, id);
-  if (manifest.schema > SCHEMA_VERSION) throw new Error(NEWER);
-  if (!inspectDatabase(path.join(snapshotDir(root, id), "vocabulary.db"))) throw new Error(DAMAGED);
+  if (manifest.schema !== SCHEMA_VERSION) throw new Refused(wrongSchema(manifest.schema));
+  if (!inspectDatabase(path.join(snapshotDir(root, id), "vocabulary.db"))) throw new Refused(DAMAGED);
   needSoundClips(root, manifest);
   return manifest;
 }
@@ -279,7 +281,7 @@ function openable(dir: string): boolean {
   try {
     const store = openStore(dir);
     try {
-      store.allNotes();
+      store.allWords();
       store.check();
       return true;
     } finally {
@@ -307,7 +309,7 @@ function incomingManifest(bytes: Buffer): { schema: number; audioKeys: string[];
 
 function importFrom(root: string, backup: BackupZip, options: SnapshotOptions): SnapshotInfo {
   const incoming = incomingManifest(backup.read("manifest.json")) ?? refuse();
-  if (incoming.schema > SCHEMA_VERSION) throw new Error(NEWER);
+  if (incoming.schema !== SCHEMA_VERSION) throw new Refused(wrongSchema(incoming.schema));
   const wanted = new Set(incoming.audioKeys.map(entryName));
   const held = backup.names.filter((name) => name.startsWith("audio/"));
   if (held.length !== wanted.size || !held.every((name) => wanted.has(name))) return refuse();
@@ -318,9 +320,9 @@ function importFrom(root: string, backup: BackupZip, options: SnapshotOptions): 
       const database = path.join(partial, "vocabulary.db");
       backup.copyTo("vocabulary.db", database);
       const inspected = inspectDatabase(database);
-      if (!inspected) throw new Error(DAMAGED);
-      if (inspected.version > SCHEMA_VERSION) throw new Error(NEWER);
-      if (!openable(partial)) throw new Error(DAMAGED);
+      if (!inspected) throw new Refused(DAMAGED);
+      if (inspected.version !== SCHEMA_VERSION) throw new Refused(wrongSchema(inspected.version));
+      if (!openable(partial)) throw new Refused(DAMAGED);
       for (const key of incoming.audioKeys) {
         const bytes = backup.read(entryName(key));
         if (audioKey(bytes) !== key) refuse();
@@ -330,7 +332,7 @@ function importFrom(root: string, backup: BackupZip, options: SnapshotOptions): 
         schema: incoming.schema,
         createdAt: now.toISOString(),
         reason: "imported",
-        cards: inspected.cards,
+        words: inspected.words,
         approved: inspected.approved,
         audioKeys: incoming.audioKeys,
         unavailable: incoming.unavailable,

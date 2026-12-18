@@ -42,21 +42,21 @@ describe("the time a re: search takes, from the search bar to the matched rows",
     const store = openStore(":memory:");
     const now = new Date();
     const long = "a".repeat(TEXT_LENGTH) + "!";
-    const card = store.createNote({ lemma: "!", english: long, root: long, pos: "noun" });
-    store.setTags(card.id, ["a".repeat(TAG_LENGTH - 1) + "!"]);
+    const word = store.createWord({ headword: "!", english: long, root: long, pos: "noun" });
+    store.setTags(word.id, ["a".repeat(TAG_LENGTH - 1) + "!"]);
 
     const search = (query: string) => {
       const outcome = within(BUDGET_MS, () => view(store, query, now));
       if (outcome === TOO_SLOW) expect.fail(`"${query}" did not finish within ${BUDGET_MS} ms: a stage of the search is no longer polynomial`);
       return outcome;
     };
-    const finds = (query: string) => search(query).rows.some((row) => row.id === card.id);
+    const finds = (query: string) => search(query).rows.some((row) => row.id === word.id);
 
     for (const killer of KILLERS) {
       for (const field of FIELDS) {
         const found = search(field + killer);
         expect(found.error, field + killer).toBeNull();
-        expect(found.rows.some((row) => row.id === card.id), field + killer).toBe(false);
+        expect(found.rows.some((row) => row.id === word.id), field + killer).toBe(false);
       }
     }
 

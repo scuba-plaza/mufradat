@@ -1,18 +1,17 @@
 "use client";
 import { useEffect, useRef, type ReactNode } from "react";
 import { missingParts, wordStatus } from "@/lib/missing";
-import type { Note } from "@/lib/types";
+import type { Word } from "@/lib/types";
 import StatusMark from "./StatusMark";
 
-/** The one place for what to do with a card, kept at the bottom of the window: where it stands, and how to go on. */
+/** The one place for what to do with a word, kept at the bottom of the window: where it stands, and how to go on. */
 export default function ActionBar(props: {
-  note: Note;
+  word: Word;
   problems: string[];
   leaving: boolean;
   onApprove: () => void;
-  onUnsuspend: () => void;
 }) {
-  const { note } = props;
+  const { word } = props;
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -32,13 +31,12 @@ export default function ActionBar(props: {
     };
   }, []);
 
-  const approved = note.status === "approved";
-  const suspended = note.suspended;
-  const missing = missingParts(note);
+  const approved = word.approved;
+  const suspended = word.anki.suspended;
+  const missing = missingParts(word);
   const mainClass = "action-main col-start-2 w-full sm:w-44";
   let main: ReactNode;
-  if (suspended) main = <button className={mainClass} onClick={props.onUnsuspend}>Unsuspend</button>;
-  else if (approved) main = <a href="/next" className={mainClass}>Next</a>;
+  if (suspended || approved) main = <a href="/next" className={mainClass}>Next</a>;
   else main = <button className={mainClass} disabled={props.leaving} onClick={props.onApprove}>Approve</button>;
 
   return (
@@ -49,10 +47,9 @@ export default function ActionBar(props: {
             {props.problems.map((p) => <li key={p}>{p}</li>)}
           </ul>
         )}
-        <div role="toolbar" aria-label="Card actions" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+        <div role="toolbar" aria-label="Word actions" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
           <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-quiet">
-            <StatusMark status={wordStatus(note)} />
-            {suspended && <span>Found only by the search status:suspended</span>}
+            <StatusMark status={wordStatus(word)} />
             {!approved && !suspended && <span>{missing.length > 0 ? `Still needs ${missing.join(", ")}` : "Ready to approve"}</span>}
           </p>
           <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">{main}</div>

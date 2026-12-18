@@ -1,67 +1,125 @@
 export {};
 
 const rows = '[aria-label="Word list"] > li';
+const tabs = 'nav[aria-label="Status"]';
 const bar = '[role="toolbar"]';
-const suspendButton = '[title="Suspend word"]';
-const unsuspendButton = '[title="Unsuspend word"]';
-const dialog = 'dialog[open]';
+const ankiButton = '[title="In Anki"]';
+const badge = `${ankiButton} [data-badge="suspended"]`;
+const dialog = "dialog[open]";
 
-/** Opens the card of a word, once the page is ready to take input. */
+/** The Suspended switch in the In Anki dialog that is open. */
+const suspension = () => cy.contains(`${dialog} label`, "Suspended").find("input");
+
+/** Opens the screen of a word, once the page is ready to take input. */
 function openWord(rank: number) {
   cy.visit(`/open?rank=${rank}`);
-  cy.hydrated(suspendButton);
+  cy.hydrated(ankiButton);
 }
 
+/** Turns the Suspended switch in the In Anki dialog of the word on screen on or off, and closes the dialog. */
+function setSuspended(on: boolean) {
+  cy.get(ankiButton).click();
+  if (on) suspension().check();
+  else suspension().uncheck();
+  suspension().should(on ? "be.checked" : "not.be.checked");
+  cy.get(dialog).contains("button", "Done").click();
+  cy.get(dialog).should("not.exist");
+}
+
+type Changes = { changes: { id: string; guid: string; ord: number; field: string; value: number }[] };
+
 describe("suspending a word", () => {
-  it("parks a card that is not approved, and only status:suspended finds it", () => {
+  afterEach(() => cy.resetAnki());
+
+  it("suspends a word from its details and keeps it in the list, marked, where a search finds it", () => {
     openWord(30);
     cy.get('[aria-label="Arabic headword"]').invoke("val").then((value) => {
-      const lemma = String(value);
-      cy.get(suspendButton).click();
-      cy.get(unsuspendButton).should("be.visible");
-      cy.get(bar).should("contain", "suspended");
-      cy.visit("/");
-      cy.get(rows).contains(lemma).should("not.exist");
+      const headword = String(value);
+      setSuspended(true);
+      cy.get(badge).should("be.visible");
+      cy.visit("/?q=rank%3A30");
+      cy.get(rows).should("have.length", 1).first().should("contain", headword).and("contain", "suspended");
       cy.visit("/?q=status%3Asuspended");
-      cy.get(rows).contains(lemma).should("exist");
+      cy.get(rows).contains(headword).should("exist");
     });
   });
 
-  it("asks first when the card is approved, and takes the approval back", () => {
-    cy.finishCard(32);
-    cy.location("pathname").then((card) => {
-      cy.request("POST", `/api/notes/${card.split("/").pop()}/approve`, {});
-      cy.visit(card);
-      cy.hydrated(suspendButton);
-      cy.get(suspendButton).click();
-      cy.get(dialog).contains("h2", "Suspend this word?").should("be.visible");
-      cy.get(dialog).contains("button", "Cancel").click();
-      cy.get(suspendButton).should("be.visible");
-      cy.get(suspendButton).click();
-      cy.get(dialog).contains("button", "Suspend").click();
-      cy.get(unsuspendButton).should("be.visible");
-      cy.get(bar).should("contain", "suspended");
-      cy.get(bar).contains("button", "Unsuspend").should("be.visible");
+  it("says on the word screen that the word is suspended, without opening anything, and the bar below says nothing long", () => {
+    openWord(35);
+    cy.get(badge).should("not.exist");
+    setSuspended(true);
+    cy.get(badge).should("exist").and("have.attr", "title", "Suspended");
+    cy.get(bar).should("not.contain", "skip");
+    cy.get(bar).contains("a", "Next").should("be.visible");
+    cy.get(bar).contains("button", "Unsuspend").should("not.exist");
+    cy.get(bar).contains("button", "Approve").should("not.exist");
+    cy.axeBoth();
+    cy.get(ankiButton).click();
+    cy.get(dialog).should("be.visible");
+    suspension().should("be.checked").uncheck();
+    cy.get(dialog).contains("button", "Done").click();
+    cy.get(badge).should("not.exist");
+    cy.get(bar).contains("button", "Approve").should("be.visible");
+  });
+
+  it("keeps the approval, asks nothing, and tells Anki to suspend both of its Anki cards", () => {
+    cy.finishWord(32);
+    cy.location("pathname").then((address) => {
+      const id = address.split("/").pop()!;
+      cy.request("POST", `/api/words/${id}/approve`, {});
+      cy.visit(address);
+      cy.hydrated(ankiButton);
+      cy.get(ankiButton).click();
+      suspension().check();
+      cy.get(dialog).contains("h2", " in Anki").should("be.visible");
+      cy.get(dialog).should("not.contain", "Suspend this word?");
+      suspension().should("be.checked");
+      cy.get(dialog).contains("button", "Done").click();
+      cy.get(badge).should("be.visible");
+      cy.get(bar).contains("a", "Next").should("be.visible");
       cy.get(bar).contains("button", "Approve").should("not.exist");
+      cy.task("ankiChanges").then((file) => {
+        expect((file as Changes).changes.filter((c) => c.guid === id).map((c) => [c.ord, c.field, c.value])).to.deep.equal([[0, "suspended", 1], [1, "suspended", 1]]);
+      });
+      setSuspended(false);
+      cy.get(badge).should("not.exist");
+      cy.get(bar).contains("a", "Next").should("be.visible");
+      cy.get(bar).contains("button", "Approve").should("not.exist");
+      cy.task("ankiChanges").then((file) => {
+        expect((file as Changes).changes.filter((c) => c.guid === id).map((c) => [c.ord, c.field, c.value])).to.deep.equal([[0, "suspended", 0], [1, "suspended", 0]]);
+      });
     });
   });
 
-  it("comes back everywhere once it is unsuspended", () => {
+  it("comes back to the state it had once it is unsuspended", () => {
     openWord(31);
-    cy.get(suspendButton).click();
-    cy.get(unsuspendButton).click();
-    cy.get(suspendButton).should("be.visible");
-    cy.visit("/");
-    cy.wordRow(31).should("exist");
-    cy.visit("/?q=status%3Asuspended");
-    cy.get(rows).should("not.contain", "31");
+    setSuspended(true);
+    setSuspended(false);
+    cy.get(badge).should("not.exist");
+    cy.visit("/?q=rank%3A31");
+    cy.wordRow(31).should("exist").and("not.contain", "suspended");
+    cy.visit("/?q=status%3Asuspended%20rank%3A31");
+    cy.contains("Nothing matches");
   });
 
-  it("keeps the keyboard arrows off the suspended card", () => {
+  it("has a tab of its own, with the count of suspended words", () => {
+    openWord(34);
+    setSuspended(true);
+    cy.visit("/");
+    cy.get(tabs).contains("a", "Suspended").invoke("text").then((label) => {
+      expect(Number(label.match(/\d+/)![0])).to.be.at.least(1);
+    });
+    cy.get(tabs).contains("a", "Suspended").click();
+    cy.location("search").should("eq", "?q=status%3Asuspended");
+    cy.get(tabs).contains("a", "Suspended").should("have.attr", "aria-current", "page");
+    cy.get(rows).first().should("contain", "suspended");
+  });
+
+  it("is skipped by the keyboard arrows over the whole list, which still lead away from a suspended Anki card", () => {
     openWord(133);
-    cy.get(suspendButton).click();
-    cy.get(unsuspendButton).should("be.visible");
-    cy.visit(`/open?rank=134`);
+    setSuspended(true);
+    cy.get("body").type("{ctrl}{rightarrow}");
+    cy.contains("Word 134 of 5000");
     cy.hydrated('[aria-label="Arabic headword"]');
     cy.get("body").type("{ctrl}{leftarrow}");
     cy.contains("Word 132 of 5000");

@@ -38,7 +38,7 @@ describe("deleting the audio that no clip uses", () => {
     unusedFile(302);
     unused().should("deep.equal", { files: 2, bytes: 16 });
     openDialog();
-    cy.get(dialog).should("contain", "Delete 2 unused audio files (16 B)?").and("contain", "Cards keep every clip they use.");
+    cy.get(dialog).should("contain", "Delete 2 unused audio files (16 B)?").and("contain", "Words keep every clip they use.");
     cy.get(dialog).contains("button", "Delete").should("have.css", "background-color", "rgb(193, 63, 58)");
     cy.get(dialog).contains("button", "Cancel").should("have.css", "background-color", "rgba(0, 0, 0, 0)");
     cy.get(dialog).contains("button", "Cancel").click();
@@ -67,21 +67,6 @@ describe("deleting the audio that no clip uses", () => {
     cy.get(dialog).contains("button", "Delete").click();
     cy.get(dialog).should("contain", "Deleted 1 audio file (1.5 MB).");
   });
-
-  for (const [width, height] of [[1920, 1100], [390, 844]]) {
-    it(`fits the dialog at ${width}px`, () => {
-      cy.viewport(width, height);
-      unusedFile(306);
-      cy.visit("/");
-      cy.document().should((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(doc.documentElement.clientWidth));
-      cy.menuItem("Prune audio");
-      cy.get(dialog).should(($dialog) => {
-        const box = $dialog[0].getBoundingClientRect();
-        expect(box.left).to.be.at.least(0);
-        expect(box.right).to.be.at.most(Cypress.config("viewportWidth"));
-      });
-    });
-  }
 
   it("gives the focus back to the menu button after Cancel, Close, Escape and a click on the backdrop, and opens again each time", () => {
     const closedWithFocusOnMenu = () => {

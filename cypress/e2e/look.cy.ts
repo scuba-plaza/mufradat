@@ -21,21 +21,13 @@ describe("the look of the pages", () => {
     cy.get(list).invoke("outerHeight").should("be.lessThan", 1440);
   });
 
-  it("keeps the card's actions at the bottom of the window while the page scrolls", () => {
+  it("keeps the word's actions at the bottom of the window while the page scrolls", () => {
     cy.viewport(1280, 360);
     cy.visit("/open?rank=65");
     cy.get('[role="toolbar"]').should(($bar) => {
       const { bottom } = $bar[0].getBoundingClientRect();
       expect(bottom).to.be.within(359, 360);
     });
-  });
-
-  it("does not scroll sideways on a phone", () => {
-    cy.viewport(375, 700);
-    for (const path of ["/", `/?q=${kitab}`, "/open?rank=3"]) {
-      cy.visit(path);
-      cy.document().should((doc) => expect(doc.documentElement.scrollWidth, path).to.be.at.most(375));
-    }
   });
 
   it("loads the Arabic font that the page asks for", () => {

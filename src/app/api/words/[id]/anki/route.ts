@@ -1,0 +1,19 @@
+import { NextResponse } from "next/server";
+import { writeChanges } from "@/lib/anki/changes";
+import { parseAnkiRequest } from "@/lib/anki/view";
+import { context, fail, handle, readJson } from "@/lib/server";
+import type { IdContext } from "../../../route-helpers";
+
+export const dynamic = "force-dynamic";
+
+/** Sets what Anki should have for one of the word's Anki cards, or for the word's leech tag or suspension; null takes the change back. The word itself is not changed. */
+export const PUT = (req: Request, { params }: IdContext) =>
+  handle(async () => {
+    const { store } = context();
+    const word = store.needWord((await params).id);
+    const parsed = parseAnkiRequest(word, await readJson(req));
+    if ("error" in parsed) return fail(parsed.error);
+    const updated = parsed.field === "suspended" ? store.setSuspended(word.id, parsed.value) : store.requestAnkiChange(word.id, parsed.ord, parsed.field, parsed.value);
+    writeChanges(store);
+    return NextResponse.json({ word: updated });
+  });

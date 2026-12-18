@@ -30,7 +30,7 @@ export default function ExampleText(props: { value: string; words: string[]; onS
 
   const unmarked = props.value !== "" && !splitExample(props.value);
   const warning = unmarked && (
-    <p className="mt-1 text-sm text-warn">It is not clear which word to highlight. Click the sentence and select the letters you are teaching.</p>
+    <p className="mt-1 text-sm text-warn">No target is marked. Click the sentence and select its letters.</p>
   );
 
   if (!editing) {
@@ -63,7 +63,6 @@ export default function ExampleText(props: { value: string; words: string[]; onS
           value={draft}
           lang="ar"
           dir="rtl"
-          title="Select the letters you are teaching; they are marked when you leave the field"
           aria-describedby="example-hint"
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {

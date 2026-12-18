@@ -1,24 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { missingParts, wordStatus } from "./missing";
-import type { Clip, Note } from "./types";
+import type { Clip, Word } from "./types";
 
-const clip = (over: Partial<Clip> = {}): Clip => ({ key: "abc", source: "tts", text: "", error: null, outdated: false, ...over });
+const clip = (over: Partial<Clip> = {}): Clip => ({ key: "abc", text: "", error: null, outdated: false, ...over });
 
-const bare: Note = {
-  id: "1", lemma: "كِتَاب", english: "book", pos: "noun", gender: "", root: "", verbForm: "", hint: "", hintAr: "",
-  example: "", exampleEn: "", exampleError: null, rank: 120, status: "draft", suspended: false, lemmaSource: "wiktionary",
-  exampleSource: "", createdAt: "", updatedAt: "", forms: [], audio: {}, tags: [],
+const bare: Word = {
+  id: "1", headword: "كِتَاب", english: "book", pos: "noun", gender: "", root: "", verbForm: "", hintEn: "", hintAr: "",
+  example: "", exampleEn: "", exampleError: null, rank: 120, approved: false,
+  createdAt: "", editedAt: "", tagsEditedAt: null, forms: [], audio: {}, tags: [],
+  anki: { synced: true, present: true, cards: [], leech: false, marked: false, suspended: false, partlySuspended: false, edited: false, waiting: [] },
 };
+const suspended: Word = { ...bare, anki: { ...bare.anki, suspended: true } };
 
-describe("what a card is", () => {
-  it("calls a suspended card suspended, whatever it still lacks", () => {
-    expect(wordStatus({ ...bare, suspended: true })).toBe("suspended");
-    expect(wordStatus({ ...bare, suspended: true, example: "\u0647\u0670\u0630\u064e\u0627 [\u0643\u0650\u062a\u064e\u0627\u0628\u064c]", exampleEn: "this is a book", audio: { word: clip() } })).toBe("suspended");
+describe("what a word is", () => {
+  it("calls a suspended word suspended, whatever it still lacks", () => {
+    expect(wordStatus(suspended)).toBe("suspended");
+    expect(wordStatus({ ...suspended, example: "\u0647\u0670\u0630\u064e\u0627 [\u0643\u0650\u062a\u064e\u0627\u0628\u064c]", exampleEn: "this is a book", audio: { word: clip() } })).toBe("suspended");
   });
 });
 
-describe("what a card still lacks", () => {
-  it("names the example and the audio of the word on a bare card", () => {
+describe("what a word still lacks", () => {
+  it("names the example and the audio of the word on a bare word", () => {
     expect(missingParts(bare)).toEqual(["an example", "audio for the word"]);
   });
 
@@ -42,7 +44,7 @@ describe("what a card still lacks", () => {
     expect(missingParts(n)).toEqual(["an example", "new audio for the word"]);
   });
 
-  it("is empty for a card that has everything", () => {
+  it("is empty for a word that has everything", () => {
     const n = {
       ...bare, example: "هٰذَا [كِتَابٌ]", exampleEn: "This is a book.",
       forms: [{ id: "f1", label: "pl.", arabic: "كُتُب" }],

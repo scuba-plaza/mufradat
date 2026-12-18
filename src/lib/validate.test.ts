@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { autoMark, markSelection, sentenceProblems, skeleton, translationProblems } from "./validate";
 
-describe("marking the word of the card in an unmarked example", () => {
+describe("marking the headword in an unmarked example", () => {
   it("marks the headword as it stands in the sentence, whatever its vowels", () => {
     expect(autoMark("لَدَيْهِ كِتَابٌ جَمِيلٌ", ["كِتَاب"])).toBe("لَدَيْهِ [كِتَابٌ] جَمِيلٌ");
   });
