@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { writeChanges } from "@/lib/anki/changes";
-import { parseAnkiRequest } from "@/lib/anki/state";
+import { parseAnkiRequest } from "@/lib/anki/view";
 import { context, fail, handle, readJson } from "@/lib/server";
 import type { IdContext } from "../../../route-helpers";
 

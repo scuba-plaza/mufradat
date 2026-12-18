@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AnkiCard, AnkiRow, WordRow } from "../types";
+import type { AnkiCardView, AnkiChange, AnkiView, WordRow } from "../types";
 import { parseQuery } from "./parse";
 import { runQuery } from "./run";
 
@@ -7,7 +7,7 @@ const now = new Date(2026, 10, 6, 12, 0, 0);
 const at = (day: number, hour = 12) => new Date(2026, 10, day, hour, 0, 0).toISOString();
 
 const row = (over: Partial<WordRow>): WordRow => ({
-  id: null, rank: null, headword: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "not-started", edited: null, tags: [], anki: null, pending: false, ...over,
+  id: null, rank: null, headword: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "not-started", edited: null, tags: [], anki: null, ...over,
 });
 
 const rows: WordRow[] = [
@@ -238,9 +238,13 @@ describe("a pattern is folded like the text it looks in", () => {
 });
 
 describe("finding words by what Anki shows of their cards", () => {
-  const card = (flag: number, over: Partial<AnkiCard> = {}): AnkiCard => ({ ord: 0, flag, suspended: false, deck: "Arabic MSA Core", ...over });
-  const inDeck = (cards: AnkiCard[], over: Partial<AnkiRow> = {}): AnkiRow => ({ leech: false, marked: false, edited: false, cards, ...over });
-  const word = (english: string, anki: AnkiRow | null) => row({ english, id: english, anki });
+  const card = (flag: number, over: Partial<AnkiCardView> = {}): AnkiCardView => ({ ord: 0, flag, suspended: false, deck: "Arabic MSA Core", ...over });
+  const inDeck = (cards: AnkiCardView[], over: Partial<AnkiView> = {}): AnkiView => ({
+    synced: true, present: cards.length > 0, cards, leech: false, marked: false, edited: false, suspended: false, partlySuspended: false, waiting: [], ...over,
+  });
+  const neverSynced = inDeck([], { synced: false });
+  const waitingChange: AnkiChange = { ord: 0, field: "flag", value: 1, waiting: true };
+  const word = (english: string, anki: AnkiView | null) => row({ english, id: english, anki });
   const synced: WordRow[] = [
     word("purple", inDeck([card(7), card(0, { ord: 1 })])),
     word("red and suspended", inDeck([card(1, { suspended: true })])),
@@ -282,13 +286,17 @@ describe("finding words by what Anki shows of their cards", () => {
   });
 
   it("finds the words with a change waiting for Anki, synced or not", () => {
-    const waiting = [...synced, row({ english: "waiting, never synced", id: "w", anki: null, pending: true }), row({ english: "waiting in anki", id: "x", anki: inDeck([card(0)]), pending: true })];
+    const waiting = [
+      ...synced,
+      row({ english: "waiting, never synced", id: "w", anki: { ...neverSynced, waiting: [waitingChange] } }),
+      row({ english: "waiting in anki", id: "x", anki: inDeck([card(0)], { waiting: [waitingChange] }) }),
+    ];
     expect(findIn(waiting, "anki:waiting")).toEqual(["waiting, never synced", "waiting in anki"]);
     expect(findIn(waiting, "-anki:waiting").length).toBe(waiting.length - 2);
   });
 
   it("finds nothing by any of these before a sync, and never calls a word without a card missing", () => {
-    const before = [word("never synced", null), row({ english: "no card", anki: null })];
+    const before = [word("never synced", neverSynced), row({ english: "no card", anki: null })];
     for (const text of ["flag:any", "flag:none", "flag:audio", "anki:leech", "anki:marked", "anki:edited", "anki:missing"]) {
       expect(findIn(before, text)).toEqual([]);
     }

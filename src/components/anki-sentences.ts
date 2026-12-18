@@ -1,6 +1,6 @@
 import type { SyncSummary } from "@/lib/anki/sync";
 import { ankiDeck, deckKey } from "@/lib/anki/deck";
-import { type Word } from "@/lib/types";
+import { type AnkiView } from "@/lib/types";
 import { flagOf } from "@/lib/anki/flags";
 import { plural, when } from "./format";
 
@@ -60,9 +60,9 @@ export const subdeckHint = (root: string | null): string =>
   `Inside ${root === null ? "the Anki deck" : ankiDeck(root)}. Leave it blank to use that deck itself; write :: for a deeper level.`;
 
 /** Where a word is in Anki, when it is not in the Anki deck that is synced; null when it is. A suspended word is left out of an export. */
-export function ankiStatus(anki: Word["anki"], approved: boolean, suspended: boolean): string | null {
-  if (anki === null) return "Not synced yet. Choose Sync with Anki in the menu.";
-  if (anki.cards.length > 0) return null;
-  if (suspended) return approved ? "Not in Anki. It is exported once it is no longer suspended." : "Not in Anki. It is exported once it is approved and no longer suspended.";
+export function ankiStatus(anki: Pick<AnkiView, "synced" | "present" | "suspended">, approved: boolean): string | null {
+  if (!anki.synced) return "Not synced yet. Choose Sync with Anki in the menu.";
+  if (anki.present) return null;
+  if (anki.suspended) return approved ? "Not in Anki. It is exported once it is no longer suspended." : "Not in Anki. It is exported once it is approved and no longer suspended.";
   return approved ? "Not in Anki. Export it to add it." : "Not in Anki. It is exported once it is approved.";
 }

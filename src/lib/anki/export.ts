@@ -2,11 +2,10 @@ import Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { cardOrds, inAnki } from "./state";
-import { exportMod } from "./time";
+import { cardOrds, exportMod } from "./view";
 import { audioFileName, slotLabel, type ClipPlace } from "../audio";
 import { plainExample, splitExample } from "../validate";
-import { POS_LABELS, type Word } from "../types";
+import { POS_LABELS, type AnkiView, type Word } from "../types";
 import { zipStored } from "../zip";
 
 const MODEL_NAME = "Arabic MSA Word";
@@ -25,7 +24,7 @@ const FIELDS = [
 type Field = (typeof FIELDS)[number];
 
 /** What an export holds: a word that is approved and not suspended. */
-export const exportable = (w: Pick<Word, "status" | "suspended">): boolean => w.status === "approved" && !w.suspended;
+export const exportable = (w: Pick<Word, "status"> & { anki: Pick<AnkiView, "suspended"> }): boolean => w.status === "approved" && !w.anki.suspended;
 
 interface ExportOptions {
   /** The root deck: every card goes in it or in a deck inside it. */
@@ -204,7 +203,7 @@ export function buildApkg(notes: Word[], readAudio: (key: string, place: ClipPla
       v.Production = "y";
       cards.push({ ord: 1, due: due + PRODUCTION_DELAY });
     }
-    return { n, v, cards, deck: inAnki(n.anki) ? opts.deckName : target, mod: exportMod(n), tags: [...new Set(["pos::" + n.pos, rankBucket(n.rank), ...n.tags])] };
+    return { n, v, cards, deck: n.anki.present ? opts.deckName : target, mod: exportMod(n), tags: [...new Set(["pos::" + n.pos, rankBucket(n.rank), ...n.tags])] };
   });
 
   const latest = Math.max(CREATED, TEMPLATES_REVISED, ...rows.map((r) => r.mod * 1000));

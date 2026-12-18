@@ -1,8 +1,7 @@
 "use client";
-import { cardName, cardOrds, effectiveFlag, effectiveLeech, effectiveSuspended, takeBackWaiting, type AnkiRequest } from "@/lib/anki/state";
-import { changedHere } from "@/lib/anki/time";
+import { cardName, takeBackWaiting, type AnkiRequest } from "@/lib/anki/view";
 import { FLAGS, flagTitle } from "@/lib/anki/flags";
-import type { Word } from "@/lib/types";
+import type { AnkiCardView, Word } from "@/lib/types";
 import { ankiStatus } from "./anki-sentences";
 import Modal from "./Modal";
 
@@ -15,10 +14,9 @@ function Switch({ label, checked, title, onChange }: { label: string; checked: b
   );
 }
 
-function AnkiCardBlock({ word, ord, edit }: { word: Word; ord: number; edit: (requests: AnkiRequest[]) => void }) {
+function AnkiCardBlock({ card, edit }: { card: AnkiCardView; edit: (requests: AnkiRequest[]) => void }) {
+  const { ord, flag } = card;
   const name = cardName(ord);
-  const flag = effectiveFlag(word, ord);
-  const seen = word.anki?.cards.find((c) => c.ord === ord);
   const set = (value: number) => edit([{ field: "flag", ord, value }]);
   return (
     <li className="grid gap-1.5">
@@ -30,10 +28,10 @@ function AnkiCardBlock({ word, ord, edit }: { word: Word; ord: number; edit: (re
         <option value={0}>No flag</option>
         {FLAGS.map((f) => <option key={f.number} value={f.number}>{flagTitle(f)}</option>)}
       </select>
-      {(seen || effectiveSuspended(word, ord)) && (
+      {(card.deck !== null || card.suspended) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {seen && <span className="min-w-0 break-all text-xs text-quiet">{seen.deck}</span>}
-          {effectiveSuspended(word, ord) && <span>Suspended</span>}
+          {card.deck !== null && <span className="min-w-0 break-all text-xs text-quiet">{card.deck}</span>}
+          {card.suspended && <span>Suspended</span>}
         </div>
       )}
     </li>
@@ -50,8 +48,8 @@ export default function AnkiDialog(props: {
 }) {
   const { word, edit } = props;
   const anki = word.anki;
-  const said = ankiStatus(anki, word.status === "approved", word.suspended);
-  const waiting = takeBackWaiting(word);
+  const said = ankiStatus(anki, word.status === "approved");
+  const waiting = takeBackWaiting(anki);
   return (
     <Modal open={props.open} onClose={props.onClose} labelledBy="anki-title" className="max-h-[90vh] max-w-lg overflow-y-auto p-0">
       <div className="p-6 text-sm">
@@ -60,17 +58,17 @@ export default function AnkiDialog(props: {
         </h2>
         {said && <p className="mt-3 text-quiet">{said}</p>}
         <ul className="mt-5 grid gap-4">
-          {cardOrds(word).map((ord) => <AnkiCardBlock key={ord} word={word} ord={ord} edit={edit} />)}
+          {anki.cards.map((card) => <AnkiCardBlock key={card.ord} card={card} edit={edit} />)}
         </ul>
         <div role="group" aria-label="The word in Anki" className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-1">
           <Switch
             label="Suspended"
-            checked={word.suspended}
+            checked={anki.suspended}
             title="Skipped by Continue, the arrows and the export; the add-on in Anki suspends its Anki cards."
             onChange={(on) => edit([{ field: "suspended", value: on }])}
           />
-          <Switch label="Leech in Anki" checked={effectiveLeech(word)} onChange={(on) => edit([{ field: "leech", value: on }])} />
-          {anki?.marked && <span>Marked in Anki</span>}
+          <Switch label="Leech in Anki" checked={anki.leech} onChange={(on) => edit([{ field: "leech", value: on }])} />
+          {anki.marked && <span>Marked in Anki</span>}
         </div>
         {waiting.length > 0 && (
           <div role="status" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-warn">
@@ -79,7 +77,7 @@ export default function AnkiDialog(props: {
           </div>
         )}
         {waiting.length > 0 && <p className="mt-2 text-quiet">The Mufradat add-on in Anki applies waiting changes after an import, or from Tools, Apply Mufradat changes.</p>}
-        {changedHere(word) && <p className="mt-4 text-warn">Edited in Mufradat since Anki last had it. Export again to update it.</p>}
+        {anki.edited && <p className="mt-4 text-warn">Edited in Mufradat since Anki last had it. Export again to update it.</p>}
         <div className="mt-6 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1 break-words text-danger">
             {props.problems.length > 0 && (

@@ -70,7 +70,8 @@ describe("hearing back from the add-on", () => {
     applied({ applied: [first.id, "an-id-nobody-knows"] });
     expect(ingestAcks(s)).toBe(1);
     expect(changes().changes).toEqual([second]);
-    expect(s.getWord(a.id)!.ankiChanges.map((e) => [e.ord, e.waiting])).toEqual([[0, false], [1, true]]);
+    expect(s.getWord(a.id)!.anki.waiting.map((e) => [e.ord, e.waiting])).toEqual([[1, true]]);
+    expect(s.getWord(a.id)!.anki.cards.map((c) => c.flag)).toEqual([7, 1]);
     expect(ingestAcks(s)).toBe(0);
   });
 
@@ -82,6 +83,6 @@ describe("hearing back from the add-on", () => {
     s.requestAnkiChange(a.id, 0, "flag", 2);
     applied({ applied: [old.id] });
     expect(ingestAcks(s)).toBe(0);
-    expect(s.getWord(a.id)!.ankiChanges).toEqual([{ ord: 0, field: "flag", value: 2, waiting: true }]);
+    expect(s.getWord(a.id)!.anki.waiting).toEqual([{ ord: 0, field: "flag", value: 2, waiting: true }]);
   });
 });

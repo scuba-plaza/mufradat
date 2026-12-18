@@ -13,7 +13,7 @@ function finish(s: Store, id: string) {
 }
 
 const blank: WordRow = {
-  id: null, rank: null, headword: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "not-started", edited: null, tags: [], anki: null, pending: false,
+  id: null, rank: null, headword: "", english: "", pos: "noun", gender: "", root: "", verbForm: "", status: "not-started", edited: null, tags: [], anki: null,
 };
 
 const row = (rank: number | null, status: WordRow["status"], edited: string | null, headword = String(rank)): WordRow => ({
@@ -100,8 +100,13 @@ describe("what a row says about a word", () => {
     const s = openStore(":memory:");
     const id = openWord(s, { rank: 6 })!;
     s.setAudio(id, "word", mp3);
+    const card = { flag: 0, suspended: false, deck: null };
     expect(wordRows(s)[5]).toEqual({
       ...blank, id, rank: 6, headword: "كَانَ", english: "to be", pos: "verb", verbForm: "I", status: "in-progress", edited: s.getWord(id)!.editedAt,
+      anki: {
+        synced: false, present: false, cards: [{ ord: 0, ...card }, { ord: 1, ...card }], leech: false, marked: false,
+        suspended: false, partlySuspended: false, edited: false, waiting: [],
+      },
     });
   });
 });
@@ -538,7 +543,8 @@ describe("the list after a sync with Anki", () => {
   it("shows nothing of Anki before a sync, on a card or on a word without one", () => {
     const s = openStore(":memory:");
     s.createWord({ headword: "1", english: "x", pos: "noun", rank: 1 });
-    expect(wordRows(s).every((r) => r.anki === null)).toBe(true);
+    expect(wordRows(s).filter((r) => r.anki !== null).every((r) => !r.anki!.synced)).toBe(true);
+    expect(wordRows(s).filter((r) => r.anki === null).length).toBeGreaterThan(0);
     expect(found(s, "anki:missing")).toEqual([]);
   });
 });

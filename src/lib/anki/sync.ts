@@ -1,7 +1,6 @@
 import { readAnki, withCollection, type TreeCard } from "./collection";
 import { isInside } from "./deck";
 import { exportable } from "./export";
-import { changedHere } from "./time";
 import type { Config } from "../config";
 import type { Store } from "../store";
 import { FLAGS } from "./flags";
@@ -58,9 +57,9 @@ export function syncAnki(store: Store, cfg: Pick<Config, "ankiCollection" | "dec
     halfSuspended: held.filter((w) => w.some((c) => c.suspended) && !w.every((c) => c.suspended)).length,
     leeches: held.filter((w) => w[0].leech).length,
     marked: held.filter((w) => w[0].marked).length,
-    changed: synced.filter(changedHere).length,
-    waiting: synced.filter((w) => w.ankiChanges.some((e) => e.waiting)).length,
-    notInAnki: synced.filter((w) => exportable(w) && w.anki && w.anki.cards.length === 0).length,
+    changed: synced.filter((w) => w.anki.edited).length,
+    waiting: synced.filter((w) => w.anki.waiting.length > 0).length,
+    notInAnki: synced.filter((w) => exportable(w) && !w.anki.present).length,
     outside: { cards: outside.length, decks: [...new Set(outside.map((c) => c.deck))].sort().slice(0, OUTSIDE_DECKS_SHOWN) },
     strangers: new Set(seen.filter((c) => !known.has(c.guid)).map((c) => c.guid)).size,
   };

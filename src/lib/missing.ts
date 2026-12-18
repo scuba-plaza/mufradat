@@ -2,7 +2,7 @@ import type { Word, WordStatus } from "./types";
 import { splitExample } from "./validate";
 
 export function wordStatus(n: Word): Exclude<WordStatus, "not-started"> {
-  if (n.suspended) return "suspended";
+  if (n.anki.suspended) return "suspended";
   if (n.status === "approved") return "approved";
   return missingParts(n).length === 0 ? "ready" : "in-progress";
 }

@@ -32,7 +32,7 @@ export default function ActionBar(props: {
   }, []);
 
   const approved = note.status === "approved";
-  const suspended = note.suspended;
+  const suspended = note.anki.suspended;
   const missing = missingParts(note);
   const mainClass = "action-main col-start-2 w-full sm:w-44";
   let main: ReactNode;

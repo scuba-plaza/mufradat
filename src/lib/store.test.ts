@@ -514,8 +514,8 @@ describe("suspending a card", () => {
     s.approve(n.id);
     const before = s.getWord(n.id)!;
     const suspended = s.suspend(n.id);
-    expect(suspended).toMatchObject({ suspended: true, status: "approved", editedAt: before.editedAt });
-    expect(suspended.ankiChanges).toEqual([{ ord: 0, field: "suspended", value: 1, waiting: true }, { ord: 1, field: "suspended", value: 1, waiting: true }]);
+    expect(suspended).toMatchObject({ status: "approved", editedAt: before.editedAt, anki: { suspended: true } });
+    expect(suspended.anki.waiting).toEqual([{ ord: 0, field: "suspended", value: 1, waiting: true }, { ord: 1, field: "suspended", value: 1, waiting: true }]);
     expect(s.pendingAnkiChanges().map((p) => [p.guid, p.ord, p.field, p.value])).toEqual([[n.id, 0, "suspended", 1], [n.id, 1, "suspended", 1]]);
   });
 
@@ -525,8 +525,8 @@ describe("suspending a card", () => {
     s.approve(n.id);
     s.suspend(n.id);
     const back = s.unsuspend(n.id);
-    expect(back).toMatchObject({ suspended: false, status: "approved" });
-    expect(back.ankiChanges.map((e) => [e.ord, e.value, e.waiting])).toEqual([[0, 0, true], [1, 0, true]]);
+    expect(back).toMatchObject({ status: "approved", anki: { suspended: false } });
+    expect(back.anki.waiting.map((e) => [e.ord, e.value, e.waiting])).toEqual([[0, 0, true], [1, 0, true]]);
   });
 
   it("refuses to approve a suspended card", () => {
@@ -543,14 +543,14 @@ describe("suspending a card", () => {
     const s = openStore(":memory:");
     const n = s.createWord(kitab);
     s.suspend(n.id);
-    expect(s.updateWord(n.id, { english: "a book" }).suspended).toBe(true);
-    expect(s.setTags(n.id, ["a"]).suspended).toBe(true);
+    expect(s.updateWord(n.id, { english: "a book" }).anki.suspended).toBe(true);
+    expect(s.setTags(n.id, ["a"]).anki.suspended).toBe(true);
   });
 
   it("suspends only the cards a word will have: one for a word outside the thousand commonest", () => {
     const s = openStore(":memory:");
     const n = s.createWord({ ...kitab, rank: 2000 });
-    expect(s.suspend(n.id).ankiChanges.map((e) => e.ord)).toEqual([0]);
+    expect(s.suspend(n.id).anki.waiting.map((e) => e.ord)).toEqual([0]);
   });
 
   it("stays suspended when Anki has taken the edits, and after the next sync shows the cards suspended", () => {
@@ -558,20 +558,21 @@ describe("suspending a card", () => {
     const n = s.createWord(kitab);
     s.suspend(n.id);
     s.markAnkiApplied(s.pendingAnkiChanges().map((p) => p.id));
-    expect(s.getWord(n.id)).toMatchObject({ suspended: true, ankiChanges: [{ waiting: false }, { waiting: false }] });
+    expect(s.getWord(n.id)!.anki).toMatchObject({ suspended: true, waiting: [] });
+    expect(s.pendingAnkiChanges()).toEqual([]);
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, true)));
-    expect(s.getWord(n.id)).toMatchObject({ suspended: true, ankiChanges: [] });
+    expect(s.getWord(n.id)!.anki).toMatchObject({ suspended: true, waiting: [] });
   });
 
   it("sees the Anki cards of a word wherever they are, and what Anki has taken replaces what Mufradat asked", () => {
     const s = openStore(":memory:");
     const n = s.createWord(kitab);
     s.replaceAnkiSync("Arabic MSA Core", [seen(n.id, { deck: "Other", suspended: true }), seen(n.id, { ord: 1, deck: "Other", suspended: true })]);
-    expect(s.getWord(n.id)).toMatchObject({ suspended: true, anki: { cards: [{ deck: "Other" }, { deck: "Other" }] } });
+    expect(s.getWord(n.id)!.anki).toMatchObject({ suspended: true, cards: [{ deck: "Other" }, { deck: "Other" }] });
     s.unsuspend(n.id);
     s.markAnkiApplied(s.pendingAnkiChanges().map((p) => p.id));
     s.replaceAnkiSync("Arabic MSA Core", [seen(n.id, { deck: "Other" }), seen(n.id, { ord: 1, deck: "Other" })]);
-    expect(s.getWord(n.id)).toMatchObject({ suspended: false, ankiChanges: [] });
+    expect(s.getWord(n.id)!.anki).toMatchObject({ suspended: false, waiting: [] });
   });
 
   it("goes by Anki alone once the sync has seen the word again", () => {
@@ -580,28 +581,28 @@ describe("suspending a card", () => {
     s.suspend(n.id);
     s.markAnkiApplied(s.pendingAnkiChanges().map((p) => p.id));
     s.replaceAnkiSync("Arabic MSA Core", both(n.id, false, false));
-    expect(s.getWord(n.id)).toMatchObject({ suspended: false, ankiChanges: [] });
+    expect(s.getWord(n.id)!.anki).toMatchObject({ suspended: false, waiting: [] });
   });
 
   it("follows Anki: a word whose cards Anki suspends is suspended, and is free when Anki unsuspends them", () => {
     const s = openStore(":memory:");
     const n = s.createWord(kitab);
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, true)));
-    expect(s.getWord(n.id)).toMatchObject({ suspended: true, status: "draft" });
+    expect(s.getWord(n.id)).toMatchObject({ status: "draft", anki: { suspended: true } });
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, false, false)));
-    expect(s.getWord(n.id)!.suspended).toBe(false);
+    expect(s.getWord(n.id)!.anki.suspended).toBe(false);
   });
 
   it("is not suspended when only some of its cards are, and a change made in Mufradat wins over what Anki showed", () => {
     const s = openStore(":memory:");
     const n = s.createWord(kitab);
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, false)));
-    expect(s.getWord(n.id)!.suspended).toBe(false);
-    expect(s.suspend(n.id).suspended).toBe(true);
+    expect(s.getWord(n.id)!.anki).toMatchObject({ suspended: false, partlySuspended: true });
+    expect(s.suspend(n.id).anki.suspended).toBe(true);
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, true)));
     s.unsuspend(n.id);
     s.replaceAnkiSync("Arabic MSA Core", tree(both(n.id, true, true)));
-    expect(s.getWord(n.id)!.suspended).toBe(false);
+    expect(s.getWord(n.id)!.anki.suspended).toBe(false);
   });
 });
 
@@ -616,8 +617,8 @@ describe("what the last sync saw in Anki", () => {
     const s = openStore(":memory:");
     const n = s.createWord(kitab);
     expect(s.ankiSync()).toBeNull();
-    expect(s.getWord(n.id)!.anki).toBeNull();
-    expect(s.allWords()[0].anki).toBeNull();
+    expect(s.getWord(n.id)!.anki).toMatchObject({ synced: false, present: false });
+    expect(s.allWords()[0].anki.synced).toBe(false);
   });
 
   it("keeps the state of every Anki card as Anki has it, wherever it is, and a word Anki has no card of as having none", () => {
@@ -636,17 +637,18 @@ describe("what the last sync saw in Anki", () => {
     expect(matched).toBe(2);
     expect(s.ankiSync()).toEqual({ root: "Arabic MSA Core", syncedAt: "2026-11-10T08:00:00.000Z" });
     const expected = {
-      modified: 1_700_000_000, leech: true, marked: false,
+      synced: true, present: true, leech: true, marked: false, suspended: false, partlySuspended: true, edited: true, waiting: [],
       cards: [
         { ord: 0, flag: 7, suspended: false, deck: "Arabic MSA Core" },
         { ord: 1, flag: 3, suspended: true, deck: "Arabic MSA Core::Lec 2" },
       ],
     };
     expect(s.getWord(a.id)!.anki).toEqual(expected);
-    const none = { modified: 0, leech: false, marked: false, cards: [] };
+    const none = s.getWord(b.id)!.anki;
+    expect(none).toMatchObject({ synced: true, present: false, leech: false, marked: false, edited: false });
+    expect(none.cards.map((x) => x.deck)).toEqual([null, null]);
     const elsewhere = s.getWord(c.id)!.anki;
-    expect(s.getWord(b.id)!.anki).toEqual(none);
-    expect(elsewhere!.cards.map((x) => [x.ord, x.deck])).toEqual([[0, "Other"], [1, "Archive"]]);
+    expect(elsewhere.cards.map((x) => [x.ord, x.deck])).toEqual([[0, "Other"], [1, "Archive"]]);
     expect(Object.fromEntries(s.allWords().map((n) => [n.id, n.anki]))).toEqual({ [a.id]: expected, [b.id]: none, [c.id]: elsewhere });
   });
 
@@ -658,8 +660,8 @@ describe("what the last sync saw in Anki", () => {
     const matched = s.replaceAnkiSync("Another", [seen(b.id, { flag: 1 }), seen("a-stranger")]);
     expect(matched).toBe(1);
     expect(s.ankiSync()!.root).toBe("Another");
-    expect(s.getWord(a.id)!.anki).toEqual({ modified: 0, leech: false, marked: false, cards: [] });
-    expect(s.getWord(b.id)!.anki).toMatchObject({ cards: [{ flag: 1 }] });
+    expect(s.getWord(a.id)!.anki).toMatchObject({ synced: true, present: false });
+    expect(s.getWord(b.id)!.anki).toMatchObject({ present: true, cards: [{ flag: 1 }] });
   });
 
   it("changes nothing of the card, its approval or its edit times", () => {
@@ -710,21 +712,21 @@ describe("changing a card in Anki from here", () => {
   it("keeps an edit with the card, one per card and field, the later one replacing the earlier, and an edit taken back gone", () => {
     const s = openStore(":memory:");
     const n = s.createWord(kitab);
-    expect(n.ankiChanges).toEqual([]);
+    expect(n.anki.waiting).toEqual([]);
     s.requestAnkiChange(n.id, 0, "flag", 7);
     s.requestAnkiChange(n.id, 1, "flag", 1);
     s.requestAnkiChange(n.id, 0, "suspended", 1);
     s.requestAnkiChange(n.id, -1, "leech", 1);
     const replaced = s.requestAnkiChange(n.id, 0, "flag", 3);
-    expect(replaced.ankiChanges).toEqual([
+    expect(replaced.anki.waiting).toEqual([
       { ord: -1, field: "leech", value: 1, waiting: true },
       { ord: 0, field: "flag", value: 3, waiting: true },
       { ord: 0, field: "suspended", value: 1, waiting: true },
       { ord: 1, field: "flag", value: 1, waiting: true },
     ]);
-    expect(s.allWords()[0].ankiChanges).toEqual(replaced.ankiChanges);
+    expect(s.allWords()[0].anki.waiting).toEqual(replaced.anki.waiting);
     const back = s.requestAnkiChange(n.id, 0, "flag", null);
-    expect(back.ankiChanges.map((e) => [e.ord, e.field])).toEqual([[-1, "leech"], [0, "suspended"], [1, "flag"]]);
+    expect(back.anki.waiting.map((e) => [e.ord, e.field])).toEqual([[-1, "leech"], [0, "suspended"], [1, "flag"]]);
     expect(() => s.requestAnkiChange("no-such-card", 0, "flag", 1)).toThrow("There is no such word.");
   });
 
@@ -733,9 +735,9 @@ describe("changing a card in Anki from here", () => {
     const n = withExample(s);
     s.setTags(n.id, ["lesson_1"]);
     s.approve(n.id);
-    const before = { ...s.getWord(n.id)!, ankiChanges: [] };
+    const before = { ...s.getWord(n.id)!, anki: null };
     s.requestAnkiChange(n.id, 0, "flag", 7);
-    expect({ ...s.getWord(n.id)!, ankiChanges: [] }).toEqual(before);
+    expect({ ...s.getWord(n.id)!, anki: null }).toEqual(before);
     expect(s.getWord(n.id)!.status).toBe("approved");
   });
 
@@ -769,10 +771,8 @@ describe("changing a card in Anki from here", () => {
     expect(s.markAnkiApplied([old.id, "not-an-id"])).toBe(0);
     expect(s.markAnkiApplied([current.id])).toBe(1);
     expect(s.markAnkiApplied([current.id])).toBe(0);
-    expect(s.getWord(n.id)!.ankiChanges).toEqual([
-      { ord: 0, field: "flag", value: 2, waiting: false },
-      { ord: 1, field: "flag", value: 1, waiting: true },
-    ]);
+    expect(s.getWord(n.id)!.anki.waiting).toEqual([{ ord: 1, field: "flag", value: 1, waiting: true }]);
+    expect(s.getWord(n.id)!.anki.cards.map((c) => c.flag)).toEqual([2, 1]);
     expect(s.pendingAnkiChanges().map((p) => p.ord)).toEqual([1]);
   });
 
@@ -783,7 +783,7 @@ describe("changing a card in Anki from here", () => {
     s.requestAnkiChange(n.id, 1, "flag", 1);
     s.markAnkiApplied(s.pendingAnkiChanges().filter((p) => p.ord === 0).map((p) => p.id));
     s.replaceAnkiSync("Arabic MSA Core", tree([seen(n.id, { flag: 7 })]));
-    expect(s.getWord(n.id)!.ankiChanges).toEqual([{ ord: 1, field: "flag", value: 1, waiting: true }]);
+    expect(s.getWord(n.id)!.anki.waiting).toEqual([{ ord: 1, field: "flag", value: 1, waiting: true }]);
   });
 
   it("goes with the card when it is deleted, and comes back with a restored workspace", () => {

@@ -1,6 +1,6 @@
-import { badgesOf, badgeText, type Badge } from "@/lib/anki/state";
+import { badgesOf, badgeText, type Badge } from "@/lib/anki/view";
 import type { Flag } from "@/lib/anki/flags";
-import type { AnkiRow } from "@/lib/types";
+import type { AnkiView } from "@/lib/types";
 
 /** A flag in its colour. The colour is never alone: every use carries the flag's name as text. */
 function FlagGlyph({ flag }: { flag: Flag }) {
@@ -21,8 +21,8 @@ const SHAPES: Record<Exclude<Badge["kind"], "flag">, React.ReactNode> = {
 };
 
 /** The small symbols on a word, beside its English in the list and in the In Anki button of the card: each with its name as a title and as text. */
-export default function WordBadges({ anki, suspended, waiting }: { anki: AnkiRow | null; suspended?: boolean; waiting?: boolean }) {
-  const badges = badgesOf(anki, { suspended, waiting });
+export default function WordBadges({ anki, status }: { anki: AnkiView | null; status?: boolean }) {
+  const badges = badgesOf(anki, { status });
   if (badges.length === 0) return null;
   return (
     <span className="flex shrink-0 items-center gap-1 text-quiet" data-badges>

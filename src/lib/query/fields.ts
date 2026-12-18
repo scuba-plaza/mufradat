@@ -90,15 +90,16 @@ const flagsOf = (row: WordRow) => (row.anki?.cards ?? []).flatMap((c) => flagOf(
 
 /** A flag is found by its colour or by what it stands for, so flag:red and flag:audio are the same; any and none count every flag. */
 const flag = choice([...FLAGS.map((f) => f.colour), ...FLAGS.flatMap((f) => f.fix ?? []), "any", "none"], (row) => {
-  if (!row.anki || row.anki.cards.length === 0) return [];
+  if (!row.anki?.present) return [];
   const flags = flagsOf(row);
   return [...flags.flatMap((f) => (f.fix ? [f.colour, f.fix] : [f.colour])), flags.length > 0 ? "any" : "none"];
 });
 
 const anki = choice(["leech", "marked", "missing", "edited", "waiting"], (row) => {
-  const waiting = row.pending ? ["waiting"] : [];
-  if (!row.anki) return waiting;
-  if (row.anki.cards.length === 0) return ["missing", ...waiting];
+  if (!row.anki) return [];
+  const waiting = row.anki.waiting.length > 0 ? ["waiting"] : [];
+  if (!row.anki.synced) return waiting;
+  if (!row.anki.present) return ["missing", ...waiting];
   return [
     ...(row.anki.leech ? ["leech"] : []),
     ...(row.anki.marked ? ["marked"] : []),

@@ -21,10 +21,10 @@ describe("changing a card in Anki through the API", () => {
   it("saves a flag and the leech tag, answers with the card, and lists them for the add-on", async () => {
     const { store } = context();
     const id = openWord(store, { rank: 10 })!;
-    expect((await (await put(id, { field: "flag", ord: 1, value: 7 })).json()).note.ankiChanges).toEqual([{ ord: 1, field: "flag", value: 7, waiting: true }]);
+    expect((await (await put(id, { field: "flag", ord: 1, value: 7 })).json()).note.anki.waiting).toEqual([{ ord: 1, field: "flag", value: 7, waiting: true }]);
     const res = await put(id, { field: "leech", value: true });
     expect(res.status).toBe(200);
-    expect((await res.json()).note.ankiChanges.map((e: { ord: number; field: string; value: number }) => [e.ord, e.field, e.value])).toEqual([[-1, "leech", 1], [1, "flag", 7]]);
+    expect((await res.json()).note.anki.waiting.map((e: { ord: number; field: string; value: number }) => [e.ord, e.field, e.value])).toEqual([[-1, "leech", 1], [1, "flag", 7]]);
     expect(changesOf(store.root).map(({ guid, ord, field, value }) => ({ guid, ord, field, value }))).toEqual([
       { guid: id, ord: -1, field: "leech", value: 1 },
       { guid: id, ord: 1, field: "flag", value: 7 },
@@ -38,7 +38,7 @@ describe("changing a card in Anki through the API", () => {
     expect(store.approve(id).ok).toBe(true);
     await put(id, { field: "flag", ord: 0, value: 3 });
     const res = await put(id, { field: "flag", ord: 0, value: null });
-    expect((await res.json()).note).toMatchObject({ ankiChanges: [], status: "approved" });
+    expect((await res.json()).note).toMatchObject({ status: "approved", anki: { waiting: [] } });
     expect(changesOf(store.root)).toEqual([]);
   });
 
@@ -55,7 +55,7 @@ describe("changing a card in Anki through the API", () => {
     expect(await refused({ field: "leech", ord: 0, value: true })).toBe("leech belongs to the word, not to one of its Anki cards.");
     expect(await refused({})).toBe("field must be flag, leech or suspended.");
     expect(await refused({ field: "suspended", ord: 0, value: true })).toBe("suspended belongs to the word, not to one of its Anki cards.");
-    expect(store.getWord(id)!.ankiChanges).toEqual([]);
+    expect(store.getWord(id)!.anki.waiting).toEqual([]);
   });
 
   it("learns that the add-on has applied an edit from its file, on the next request, and stops listing it", async () => {
@@ -66,7 +66,7 @@ describe("changing a card in Anki through the API", () => {
     const [first] = changesOf(store.root);
     fs.writeFileSync(path.join(store.root, APPLIED_FILE), JSON.stringify({ applied: [first.id] }));
     const { store: again } = context();
-    expect(again.getWord(id)!.ankiChanges.map((e) => [e.ord, e.waiting])).toEqual([[0, false], [1, true]]);
+    expect(again.getWord(id)!.anki.waiting.map((e) => [e.ord, e.waiting])).toEqual([[1, true]]);
     expect(changesOf(store.root).map((c) => c.ord)).toEqual([1]);
   });
 
@@ -76,7 +76,7 @@ describe("changing a card in Anki through the API", () => {
     expect(store.approve(id).ok).toBe(true);
     const res = await put(id, { field: "suspended", value: true });
     expect(res.status).toBe(200);
-    expect((await res.json()).note).toMatchObject({ suspended: true, status: "approved" });
+    expect((await res.json()).note).toMatchObject({ status: "approved", anki: { suspended: true } });
     expect(changesOf(store.root).map(({ guid, ord, field, value }) => ({ guid, ord, field, value }))).toEqual([
       { guid: id, ord: 0, field: "suspended", value: 1 },
       { guid: id, ord: 1, field: "suspended", value: 1 },
@@ -88,10 +88,10 @@ describe("changing a card in Anki through the API", () => {
     const id = openWord(store, { rank: 10 })!;
     await put(id, { field: "suspended", value: true });
     const res = await put(id, { field: "suspended", value: false });
-    expect((await res.json()).note.suspended).toBe(false);
+    expect((await res.json()).note.anki.suspended).toBe(false);
     expect(changesOf(store.root).map((c) => [c.ord, c.field, c.value])).toEqual([[0, "suspended", 0], [1, "suspended", 0]]);
     await put(id, { field: "suspended", value: null });
-    expect(store.getWord(id)!.ankiChanges).toEqual([]);
+    expect(store.getWord(id)!.anki.waiting).toEqual([]);
     expect(changesOf(store.root)).toEqual([]);
   });
 
@@ -108,8 +108,8 @@ describe("changing a card in Anki through the API", () => {
     context();
     store.markAnkiApplied = take;
     logged.mockRestore();
-    expect(store.getWord(id)!.ankiChanges.map((e) => e.waiting)).toEqual([true]);
-    expect(context().store.getWord(id)!.ankiChanges.map((e) => e.waiting)).toEqual([false]);
+    expect(store.getWord(id)!.anki.waiting.map((e) => e.waiting)).toEqual([true]);
+    expect(context().store.getWord(id)!.anki.waiting).toEqual([]);
   });
 
   it("writes the list again when the workspace is opened, so a restored backup cannot leave an old one", async () => {

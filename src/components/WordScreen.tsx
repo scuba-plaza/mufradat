@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ankiRow, type AnkiRequest } from "@/lib/anki/state";
+import { type AnkiRequest } from "@/lib/anki/view";
 import { listPath } from "@/lib/paging";
 import type { Word } from "@/lib/types";
 import { plainExample } from "@/lib/validate";
@@ -188,7 +188,7 @@ export default function WordScreen({ initial, total, q }: { initial: Word; total
               <rect x="3" y="6" width="14" height="14" rx="2" /><path d="M7 6V4a1 1 0 0 1 1-1h11a2 2 0 0 1 2 2v11a1 1 0 0 1-1 1h-3" />
             </svg>
             <span className="sr-only">In Anki</span>
-            <WordBadges anki={ankiRow(note)} suspended={note.suspended} waiting={note.ankiChanges.some((c) => c.waiting)} />
+            <WordBadges anki={note.anki} status />
           </button>
         </div>
         <div className="flex min-w-0 items-center gap-3">

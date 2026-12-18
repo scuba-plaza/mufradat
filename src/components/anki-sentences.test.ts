@@ -75,15 +75,15 @@ describe("what the export dialog says", () => {
 });
 
 describe("what the card page says of a word's place in Anki", () => {
-  const absent = { modified: 0, leech: false, marked: false, cards: [] };
-  const present = { ...absent, cards: [{ ord: 0, flag: 0, suspended: false, deck: "Default" }] };
+  const absent = { synced: true, present: false, suspended: false };
+  const present = { ...absent, present: true };
 
   it("says before a sync that nothing is known, and after one that the word is not in Anki, and says nothing of a word Anki has", () => {
-    expect(ankiStatus(null, true, false)).toBe("Not synced yet. Choose Sync with Anki in the menu.");
-    expect(ankiStatus(absent, true, false)).toBe("Not in Anki. Export it to add it.");
-    expect(ankiStatus(absent, false, false)).toBe("Not in Anki. It is exported once it is approved.");
-    expect(ankiStatus(absent, true, true)).toBe("Not in Anki. It is exported once it is no longer suspended.");
-    expect(ankiStatus(absent, false, true)).toBe("Not in Anki. It is exported once it is approved and no longer suspended.");
-    expect(ankiStatus(present, true, false)).toBeNull();
+    expect(ankiStatus({ ...absent, synced: false }, true)).toBe("Not synced yet. Choose Sync with Anki in the menu.");
+    expect(ankiStatus(absent, true)).toBe("Not in Anki. Export it to add it.");
+    expect(ankiStatus(absent, false)).toBe("Not in Anki. It is exported once it is approved.");
+    expect(ankiStatus({ ...absent, suspended: true }, true)).toBe("Not in Anki. It is exported once it is no longer suspended.");
+    expect(ankiStatus({ ...absent, suspended: true }, false)).toBe("Not in Anki. It is exported once it is approved and no longer suspended.");
+    expect(ankiStatus(present, true)).toBeNull();
   });
 });

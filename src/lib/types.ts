@@ -52,8 +52,6 @@ export interface Word {
   exampleError: string | null;
   rank: number;
   status: Approval;
-  /** True when every Anki card of the word is suspended, in Anki or by a change not yet applied there; such a word is skipped by Continue, the arrows and the export. */
-  suspended: boolean;
   createdAt: string;
   editedAt: string;
   /** When the tags last really changed. Tags never touch editedAt, so the export reads this one too. */
@@ -61,10 +59,8 @@ export interface Word {
   forms: Form[];
   audio: Record<Slot, Clip>;
   tags: string[];
-  /** What the last sync saw of the word in Anki: null before any sync. */
-  anki: AnkiState | null;
-  /** Changes made in Mufradat to the word's Anki cards; they win over what the sync saw until Anki has taken them. */
-  ankiChanges: AnkiChange[];
+  /** What Anki has of the word, and what Mufradat has asked of Anki, as one: what the word will have in Anki. */
+  anki: AnkiView;
 }
 
 export type AnkiChangeField = "flag" | "suspended" | "leech";
@@ -95,6 +91,37 @@ export interface AnkiState {
   leech: boolean;
   marked: boolean;
   cards: AnkiCard[];
+}
+
+/** One Anki card of a word as it will be in Anki: the flag and the suspension include the changes not yet applied. */
+export interface AnkiCardView {
+  ord: number;
+  flag: number;
+  suspended: boolean;
+  /** The Anki deck it is in; null while Anki does not have it. */
+  deck: string | null;
+}
+
+/**
+ * What a word will have in Anki, from what the last sync saw and the changes made in Mufradat (`ankiView` in anki/view.ts). The Anki
+ * cards are the ones Anki has when it has the word, and else the ones it will have once the word is exported.
+ */
+export interface AnkiView {
+  /** A sync has run: before the first one, nothing is known of Anki. */
+  synced: boolean;
+  /** Anki has an Anki card of the word. */
+  present: boolean;
+  cards: AnkiCardView[];
+  leech: boolean;
+  marked: boolean;
+  /** Every one of its Anki cards is suspended: such a word is skipped by Continue, the arrows and the export. */
+  suspended: boolean;
+  /** Only some of them are: only Anki can do that, and the word does not count as suspended. */
+  partlySuspended: boolean;
+  /** An export would update the Anki note. */
+  edited: boolean;
+  /** The changes made in Mufradat that the add-on has not applied. */
+  waiting: AnkiChange[];
 }
 
 export interface NewWord {
@@ -135,18 +162,8 @@ export interface WordRow {
   status: WordStatus;
   edited: string | null;
   tags: string[];
-  /** What Anki will show once the changes made in Mufradat have reached it. */
-  anki: AnkiRow | null;
-  /** A change made in Mufradat is waiting for Anki to take it. */
-  pending: boolean;
-}
-
-/** What a search needs of a word's Anki side; edited is set when an export would update the Anki note. */
-export interface AnkiRow {
-  leech: boolean;
-  marked: boolean;
-  edited: boolean;
-  cards: AnkiCard[];
+  /** What the word will have in Anki; null for a word not started. */
+  anki: AnkiView | null;
 }
 
 interface MissingAudio {

@@ -1,10 +1,9 @@
-import { ankiRow, inAnki } from "./anki/state";
 import { wordForRank, lookup, rankedEntries, wiktionaryEntries } from "./lexicon";
 import { wordStatus } from "./missing";
 import { parseQuery, type Query } from "./query/parse";
 import { runQuery } from "./query/run";
 import type { Store } from "./store";
-import { POS_VALUES, type AnkiRow, type NewWord, type Word, type POS, type WordRow } from "./types";
+import { POS_VALUES, type NewWord, type Word, type POS, type WordRow } from "./types";
 
 const fromWord = (n: Word): WordRow => ({
   id: n.id,
@@ -18,8 +17,7 @@ const fromWord = (n: Word): WordRow => ({
   status: wordStatus(n),
   edited: n.editedAt,
   tags: n.tags,
-  anki: ankiRow(n),
-  pending: n.ankiChanges.some((e) => e.waiting),
+  anki: n.anki,
 });
 
 const notStarted = (row: Pick<WordRow, "rank" | "headword" | "english" | "pos" | "gender" | "root" | "verbForm">): WordRow => ({
@@ -29,7 +27,6 @@ const notStarted = (row: Pick<WordRow, "rank" | "headword" | "english" | "pos" |
   edited: null,
   tags: [],
   anki: null,
-  pending: false,
 });
 
 const entryKey = (headword: string, pos: POS) => `${headword}|${pos}`;
@@ -103,7 +100,7 @@ export const approvedIds = (rows: WordRow[]): string[] =>
 
 /** How many of the approved cards among the rows the last sync found in Anki. */
 export const approvedInAnki = (rows: WordRow[]): number =>
-  rows.filter((r) => r.status === "approved" && r.id !== null && inAnki(r.anki)).length;
+  rows.filter((r) => r.status === "approved" && r.id !== null && r.anki?.present === true).length;
 
 interface View {
   rows: WordRow[];

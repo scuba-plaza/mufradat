@@ -7,7 +7,7 @@ import { audioFiles, audioKey, audioPath, mp3Problem, slotLabel, slotText, type 
 import { NotFound, Refused } from "./errors";
 import { approvalProblems } from "./validate";
 import type { TreeCard } from "./anki/collection";
-import { suspensionOrds, wordSuspended } from "./anki/state";
+import { ankiView } from "./anki/view";
 import type { AnkiChange, AnkiChangeField, AnkiState, Clip, Form, Word, WordEdit, NewWord, POS, Slot, WorkspaceCheck } from "./types";
 
 export const SCHEMA_VERSION = 8;
@@ -144,7 +144,7 @@ export function openStore(dir: string) {
 
   const ankiChange = (r: AnkiChangeRow): AnkiChange => ({ ord: r.ord, field: r.field, value: r.value, waiting: r.applied === 0 });
 
-  function build(row: StoredWord, forms: Form[], clips: ClipRow[], tags: string[], tagsEditedAt: string | null, anki: AnkiState | null, ankiChanges: AnkiChange[]): Word {
+  function build(row: StoredWord, forms: Form[], clips: ClipRow[], tags: string[], tagsEditedAt: string | null, seen: AnkiState | null, changes: AnkiChange[]): Word {
     const card = { headword: row.lemma, example: row.example, forms };
     const audio: Record<Slot, Clip> = {};
     for (const c of clips) {
@@ -156,8 +156,9 @@ export function openStore(dir: string) {
       id: row.id, headword: row.lemma, english: row.english, pos: row.pos, gender: row.gender,
       root: row.root, verbForm: row.verb_form, hintEn: row.hint, hintAr: row.hint_ar, example: row.example,
       exampleEn: row.example_en, exampleError: row.example_error, rank: row.rank,
-      status: row.status, suspended: wordSuspended({ rank: row.rank, anki, ankiChanges }),
-      createdAt: row.created_at, editedAt: row.updated_at, tagsEditedAt, forms, audio, tags, anki, ankiChanges,
+      status: row.status,
+      createdAt: row.created_at, editedAt: row.updated_at, tagsEditedAt, forms, audio, tags,
+      anki: ankiView({ rank: row.rank, editedAt: row.updated_at, tagsEditedAt, seen, changes }),
     };
   }
 
@@ -347,7 +348,7 @@ export function openStore(dir: string) {
 
   function approve(id: string): { ok: true; note: Word } | { ok: false; errors: string[] } {
     const before = need(id);
-    if (before.suspended) return { ok: false, errors: ["Unsuspend the word before approving it."] };
+    if (before.anki.suspended) return { ok: false, errors: ["Unsuspend the word before approving it."] };
     const errors = approvalProblems(before);
     if (errors.length > 0) return { ok: false, errors };
     db.prepare("UPDATE notes SET status = 'approved', updated_at = ? WHERE id = ?").run(now(), id);
@@ -356,9 +357,9 @@ export function openStore(dir: string) {
 
   /** Suspends or unsuspends the word in Anki, one edit per Anki card, which the add-on applies. Nothing about the card itself changes. */
   function setSuspended(id: string, value: number | null): Word {
-    const note = need(id);
+    const word = need(id);
     db.transaction(() => {
-      for (const ord of suspensionOrds(note)) requestAnkiChange(id, ord, "suspended", value);
+      for (const { ord } of word.anki.cards) requestAnkiChange(id, ord, "suspended", value);
     })();
     return getWord(id)!;
   }

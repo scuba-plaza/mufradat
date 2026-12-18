@@ -6,14 +6,16 @@ const clip = (over: Partial<Clip> = {}): Clip => ({ key: "abc", text: "", error:
 
 const bare: Word = {
   id: "1", headword: "كِتَاب", english: "book", pos: "noun", gender: "", root: "", verbForm: "", hintEn: "", hintAr: "",
-  example: "", exampleEn: "", exampleError: null, rank: 120, status: "draft", suspended: false,
-  createdAt: "", editedAt: "", tagsEditedAt: null, forms: [], audio: {}, tags: [], anki: null, ankiChanges: [],
+  example: "", exampleEn: "", exampleError: null, rank: 120, status: "draft",
+  createdAt: "", editedAt: "", tagsEditedAt: null, forms: [], audio: {}, tags: [],
+  anki: { synced: true, present: true, cards: [], leech: false, marked: false, suspended: false, partlySuspended: false, edited: false, waiting: [] },
 };
+const suspended: Word = { ...bare, anki: { ...bare.anki, suspended: true } };
 
 describe("what a card is", () => {
   it("calls a suspended card suspended, whatever it still lacks", () => {
-    expect(wordStatus({ ...bare, suspended: true })).toBe("suspended");
-    expect(wordStatus({ ...bare, suspended: true, example: "\u0647\u0670\u0630\u064e\u0627 [\u0643\u0650\u062a\u064e\u0627\u0628\u064c]", exampleEn: "this is a book", audio: { word: clip() } })).toBe("suspended");
+    expect(wordStatus(suspended)).toBe("suspended");
+    expect(wordStatus({ ...suspended, example: "\u0647\u0670\u0630\u064e\u0627 [\u0643\u0650\u062a\u064e\u0627\u0628\u064c]", exampleEn: "this is a book", audio: { word: clip() } })).toBe("suspended");
   });
 });
 

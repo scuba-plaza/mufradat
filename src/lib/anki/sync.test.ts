@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { exportMod } from "./time";
+import { exportMod } from "./view";
 import { syncAnki } from "./sync";
 import { openStore, type Store } from "../store";
 import { ankiCollection, type FixtureNote } from "../testing/anki-collection";
@@ -70,7 +70,7 @@ describe("syncing with Anki", () => {
       strangers: 1,
     });
     expect(s.getWord(a)!.anki).toMatchObject({ cards: [{ flag: 7 }, { flag: 0 }] });
-    expect(s.getWord(c)!.anki).toEqual({ modified: 0, leech: false, marked: false, cards: [] });
+    expect(s.getWord(c)!.anki).toMatchObject({ synced: true, present: false });
     expect(s.getWord(d)!.anki!.cards.map((x) => x.deck)).toEqual(["Other", "Archive"]);
   });
 
