@@ -10,6 +10,7 @@ export function parseTags(input: unknown): { tags: string[] } | { error: string 
     const tag = entry.trim().toLowerCase().replace(/[\s\u0085]+/g, "_");
     if (tag === "") continue;
     if (/[,"*]/.test(tag)) return { error: "A tag cannot contain commas, quotes or *." };
+    if (tag === "leech" || tag === "marked") return { error: "A tag cannot be leech or marked: Anki sets those itself." };
     if (tag.length > MAX_TAG_LENGTH) return { error: `A tag is at most ${MAX_TAG_LENGTH} characters.` };
     tags.add(tag);
   }

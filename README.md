@@ -52,7 +52,7 @@ The text is edited where it is shown and saves when you leave a field or press E
 The top row has the word counter and three buttons. What each holds follows who owns it: the **Details** dialog holds what only Mufradat owns, which reaches Anki with an export, and the **In Anki** dialog holds what Anki owns, which Mufradat can ask the add-on to change.
 
 - **Reset word**, the ↺ button, asks first, and then deletes the word with its example, forms, tags, changes waiting for Anki and clip rows, so that it is back to Not started: an approved word leaves the export, and a word you added outside the frequency list leaves the list and is found again by searching for it. The clip files stay in the workspace until Prune audio removes them. The word keeps the id it had, so that when you make it again an export updates the Anki note it already has.
-- **Details**, the tag icon, opens the part of speech, gender, root, verb form and the tags. A tag has no spaces (typing Lesson 1 stores lesson_1), is saved when you press Enter or leave the field, and does not take an approval back.
+- **Details**, the tag icon, opens the part of speech, gender, root, verb form and the tags. A tag has no spaces (typing Lesson 1 stores lesson_1), is saved when you press Enter or leave the field, and does not take an approval back. The tags leech and marked are refused, as Anki sets those two itself.
 - **In Anki**, next to it, opens what Anki shows of the word and the changes Mufradat can ask for: a flag for each Anki card (the Recognition card, and the Production card of the thousand commonest words), and the suspension and the leech tag of the word. The button carries the badges of the word (Anki).
 - **Suspended**, a switch in the In Anki dialog, sets the word aside at once, keeping its approval: Continue and the arrows skip it and the export leaves it out, while it stays in the list and in every search, marked suspended and last in the default list, and the Suspended tab of the list shows all such words. It asks Anki to suspend the word's Anki cards too, once the add-on has applied the change. A word is suspended when all of its Anki cards are, so a word that Anki suspends, a leech for example, is suspended in Mufradat after the next sync, and a word with only some of its Anki cards suspended is not. Switching it off brings the word back, and Reset word also takes back a suspension that Anki has not taken yet.
 
@@ -96,24 +96,24 @@ Six of Anki's seven flags are reserved, one kind of error each, so that a flag s
 
 Tested against Anki 26.09. Anki matches an Anki note by the id Mufradat writes into it and never by deck or by field text:
 
-- An Anki note that Anki already has is not duplicated and its Anki cards stay in the deck they are in, whatever deck the package names. The package's deck decides only where a note that is new to Anki goes. Anki creates a deck for any Anki card of the package that points at it, also when that Anki card's note is elsewhere, which is how an empty deck can appear; so an export names the subdeck only for the Anki cards that are new to Anki as far as the last sync knew, and a sync that is out of date can still leave an empty subdeck behind. An import never moves an Anki card: to put the Anki cards you already have into subdecks, use Change Deck in Anki (Browse, select the Anki cards, Ctrl+D); the next sync sees them there.
-- Its fields are updated when the package's note is newer than Anki's (always, if Update notes is set to Always), and its tags are replaced by the package's. Tags you added in Anki and the leech and marked tags are removed, and a package cannot carry leech or marked.
+- An Anki note that Anki already has is not duplicated and its Anki cards stay in the deck they are in, whatever deck the package names. The package's deck decides only where an Anki note that is new to Anki goes. Anki creates a deck for any Anki card of the package that points at it, also when that Anki card's Anki note is elsewhere, which is how an empty deck can appear; so an export names the subdeck only for the Anki cards that are new to Anki as far as the last sync knew, and a sync that is out of date can still leave an empty subdeck behind. An import never moves an Anki card: to put the Anki cards you already have into subdecks, use Change Deck in Anki (Browse, select the Anki cards, Ctrl+D); the next sync sees them there.
+- Its fields are updated when the package's Anki note is newer than Anki's (always, if Update notes is set to Always), and its tags are replaced by the package's. Tags you added in Anki and the leech and marked tags are removed, and a package cannot carry leech or marked.
 - The description of an Anki deck is set from the package: an import replaces the one Anki has with `deck_description`.
 - The flag, the suspension, the due date, the intervals, the memory state and the review history of an Anki card Anki already has are never touched by an import, so importing again cannot lose what you learned. For the same reason it cannot set or clear a flag or a suspension: that is the add-on's work.
 
 ### The Anki add-on
 
-An import cannot change an Anki card Anki already has, so the flags, suspensions and leech tags you set in Mufradat reach Anki through a small add-on, `anki-addon/mufradat`, that runs inside Anki. Mufradat writes the changes still waiting to `anki-changes.json` in the workspace; the add-on applies each one once, when a profile opens, after an import or any edit of a note, and from Tools, Apply Mufradat changes, and lists the ones it has applied in `anki-applied.json`, which Mufradat reads on its next request. Each change is one undo step in Anki. A change for an Anki card Anki does not have yet waits and is applied once an import has brought the Anki card.
+An import cannot change an Anki card Anki already has, so the flags, suspensions and leech tags you set in Mufradat reach Anki through a small add-on, `anki-addon/mufradat`, that runs inside Anki. Mufradat writes the changes still waiting to `anki-changes.json` in the workspace; the add-on applies each one once, when a profile opens, after an import or any edit of an Anki note, and from Tools, Apply Mufradat changes, and lists the ones it has applied in `anki-applied.json`, which Mufradat reads on its next request. Each change is one undo step in Anki. A change for an Anki card Anki does not have yet waits and is applied once an import has brought the Anki card.
 
-It changes an Anki card only with Anki's own operations (set a flag, suspend, unsuspend, add or remove a tag), never in the collection file, so the due date, the intervals, the memory state and the review history of an Anki card stay exactly as they were, also for an Anki card in learning; unsuspending brings an Anki card back to where it was, and a buried card stays buried. Its tests prove that on review and learning Anki cards (`cd anki-addon && python -m unittest discover -s tests`, with Anki's Python library, which ships with Anki or installs with `pip install anki`).
+It changes an Anki card only with Anki's own operations (set a flag, suspend, unsuspend, add or remove a tag), never in the collection file, so the due date, the intervals, the memory state and the review history of an Anki card stay exactly as they were, also for an Anki card in learning; unsuspending brings an Anki card back to where it was, and a buried Anki card stays buried. Its tests prove that on review and learning Anki cards (`cd anki-addon && python -m unittest discover -s tests`, with Anki's Python library, which ships with Anki or installs with `pip install anki`).
 
 Install it once, with a symlink, and restart Anki; take a backup in Anki first (File, Create Backup):
 
     ln -s "$PWD/anki-addon/mufradat" ~/.local/share/Anki2/addons21/mufradat
 
-If your workspace is not `~/.local/share/mufradat`, change the two paths in the add-on's config (Tools, Add-ons, Mufradat changes, Config). Anki's own flag, suspension and leech remain yours to set in Anki too; a change made in Mufradat and applied once is never applied again, so what you then set in Anki stays. An import still removes the leech tag of every note it updates, as above; set it again in Mufradat if you want it back. A leech change also moves Anki's time on the note, which a flag or a suspension does not, so an import skips a text edit made in Mufradat before it and not yet exported, unless Update notes is set to Always: export the word before you change its leech tag.
+If your workspace is not `~/.local/share/mufradat`, change the two paths in the add-on's config (Tools, Add-ons, Mufradat changes, Config). Anki's own flag, suspension and leech remain yours to set in Anki too; a change made in Mufradat and applied once is never applied again, so what you then set in Anki stays. An import still removes the leech tag of every Anki note it updates, as above; set it again in Mufradat if you want it back. A leech change also moves Anki's time on the Anki note, which a flag or a suspension does not, so an import skips a text edit made in Mufradat before it and not yet exported, unless Update notes is set to Always: export the word before you change its leech tag.
 
-Learning is lost only when an Anki note is deleted in Anki: a word that is reset and made again has the id it had, so an import updates its note.
+Learning is lost only when an Anki note is deleted in Anki: a word that is reset and made again has the id it had, so an import updates its Anki note.
 
 ## The search bar
 
@@ -161,7 +161,7 @@ On a word, while no field has focus and no dialog is open: Ctrl+← and Ctrl+→
 ## Pages
 
 - `/` every word, 30 a page, found with the search bar. With nothing typed: the words you are working on first (latest edit on top, "in progress" or "ready"), then the words you have not started by frequency, then the approved ones. The tabs above the list show how many words are in each state and filter by it. A word made outside the frequency list shows a dash for its rank. `/?q=…&page=N` is a query and a page
-- `/next` goes to the card Continue opens, creating it the first time
+- `/next` goes to the word Continue opens, creating it the first time
 - `/words/<id>` one word
 - `/open?rank=N` and `/open?headword=…&pos=…` go to a word, creating it the first time
 
@@ -185,7 +185,7 @@ On a word, while no field has focus and no dialog is open: Ctrl+← and Ctrl+→
 
   `MISTRAL_API_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`, `MUFRADAT_ANKI_COLLECTION` and `MUFRADAT_WORKSPACE` override the file.
   Settings, in the menu, shows every one of these keys, each as its label and a field (the voice is chosen from the list of Arabic voices of Google), and changes the file: it keeps the comments and the keys it does not know, keeps the file readable only by you, takes a key out when its field is emptied so that its default applies, never shows the Mistral API key again once it is set, and shows a value that an environment variable decides without letting you change it. A change is in use from the next request, also a change of the workspace folder, which opens the folder named, with the words that are in it, or none. What a label cannot say is behind an info icon: Settings and the other dialogs keep their text short, and an icon shows its text on hover, when Tab reaches it and on a tap, and Escape takes it away without closing the dialog. The deck description is written into the package of an export, and importing the package sets it on the deck in Anki, replacing the one there.
-  To update notes already in Anki that were exported under another note type id, set `model_id` to the value they were first exported with.
+  To update the Anki notes Anki already has that were exported under another note type id, set `model_id` to the value they were first exported with.
 
 ## Development
 
@@ -202,4 +202,4 @@ Cypress downloads its own binary on `pnpm install`; on NixOS that and the downlo
 
 The design follows the Notion design system: warm neutrals, soft surfaces, small corners and the system UI font. The colours are CSS variables in `src/app/globals.css` (light, and dark under `prefers-color-scheme`) and the Tailwind names in `tailwind.config.js` point at them, so no component names a colour of its own. Every text, border, focus and fill pair meets WCAG 2.2 AA in both schemes. Controls are 36px high, and 44px from 1024px up and on touch screens. Arabic uses Scheherazade New (in `public/`, the Anki card uses it too).
 
-The card templates and CSS in `data/template/` are the note type "Arabic MSA Word"; the export test pins them.
+The Recognition and Production card templates and CSS in `data/template/` are the note type "Arabic MSA Word"; the export test pins them.

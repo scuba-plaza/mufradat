@@ -195,7 +195,7 @@ describe("Anki", () => {
     cy.get('select[aria-label="Recognition flag"]').should("have.value", "3");
     cy.get(panel).should("not.contain", "waiting for Anki");
     cy.task("ankiChanges").then((file) => expect((file as { changes: unknown[] }).changes).to.have.length(0));
-    cy.visit("/?q=anki%3Apending");
+    cy.visit("/?q=anki%3Awaiting");
     cy.get('[aria-label="Word list"] > li').should("have.length", 0);
 
     cy.task("ankiCollection", {

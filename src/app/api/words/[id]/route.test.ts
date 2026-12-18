@@ -111,6 +111,13 @@ describe("setting the tags of a word through the API", () => {
     });
   });
 
+  it.each([["leech"], ["Marked"], [" LEECH "]])("refuses %s, as Anki sets the leech and marked tags itself", async (tag) => {
+    expect(await refusal({ tags: ["fine", tag] })).toEqual({
+      status: 400,
+      body: { error: "A tag cannot be leech or marked: Anki sets those itself." },
+    });
+  });
+
   it("refuses a tag of more than 40 characters and takes one of exactly 40", async () => {
     expect(await refusal({ tags: ["x".repeat(41)] })).toEqual({
       status: 400,

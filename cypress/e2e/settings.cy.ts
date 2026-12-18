@@ -68,7 +68,7 @@ describe("the settings", () => {
     cy.get(dialog).find(`button[aria-label="About Mistral agent id"], button[aria-label="About Mistral API key"]`).should("not.exist");
   });
 
-  it("chooses the voice from the list, writes it, shows it again, and leaves the file alone when the default is chosen again", () => {
+  it("chooses the voice from the list, writes it, shows it again, and offers no save while the choice is the one in the file", () => {
     openSettings();
     cy.get(field("tts_voice")).select("ar-XA-Wavenet-B");
     save();
@@ -79,6 +79,7 @@ describe("the settings", () => {
     cy.get(dialog).contains("button", "Save").should("not.be.disabled");
     cy.get(field("tts_voice")).select("ar-XA-Wavenet-B");
     cy.get(dialog).contains("button", "Save").should("be.disabled");
+    cy.task("configFile").should("eq", 'tts_voice = "ar-XA-Wavenet-B"\n');
   });
 
   it("writes what is changed into the config file, shows it again, and the app uses it", () => {
