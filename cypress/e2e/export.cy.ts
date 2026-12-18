@@ -22,7 +22,7 @@ function approvedWord(rank: number, tags: string[] = []) {
     const id = path.split("/").pop()!;
     tagged.push(id);
     cy.request("POST", `/api/words/${id}/approve`, {});
-    cy.request("PUT", `/api/words/${id}/tags`, { tags });
+    cy.request("PUT", `/api/words/${id}`, { tags });
   });
 }
 
@@ -40,7 +40,7 @@ function visit(path: string) {
 describe("the export icon", () => {
   afterEach(() => {
     tagged.splice(0).forEach((id) => {
-      cy.request("PUT", `/api/words/${id}/tags`, { tags: [] });
+      cy.request("PUT", `/api/words/${id}`, { tags: [] });
       cy.request("PUT", `/api/words/${id}`, {});
     });
   });

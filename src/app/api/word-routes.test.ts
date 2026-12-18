@@ -7,7 +7,6 @@ import * as mistral from "./mistral/route";
 import * as word from "./words/[id]/route";
 import * as anki from "./words/[id]/anki/route";
 import * as approve from "./words/[id]/approve/route";
-import * as tags from "./words/[id]/tags/route";
 import * as tts from "./tts/route";
 
 const json = (method: string, body: unknown) => new Request("http://127.0.0.1/api", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -20,7 +19,7 @@ const NO_SUCH = { error: "There is no such word." };
 const asking = (id: string): [string, () => Promise<Response>][] => [
   ["PUT a word", () => word.PUT(json("PUT", { english: "x" }), withParams({ id }))],
   ["POST approve", () => approve.POST(plain("POST"), withParams({ id }))],
-  ["PUT tags", () => tags.PUT(json("PUT", { tags: [] }), withParams({ id }))],
+  ["PUT tags", () => word.PUT(json("PUT", { tags: [] }), withParams({ id }))],
   ["PUT Anki changes", () => anki.PUT(json("PUT", { field: "flag", ord: 0, value: 1 }), withParams({ id }))],
   ["PUT a suspension", () => anki.PUT(json("PUT", { field: "suspended", value: true }), withParams({ id }))],
   ["GET a clip", () => audio.GET(plain("GET"), withParams({ id, slot: "word" }))],

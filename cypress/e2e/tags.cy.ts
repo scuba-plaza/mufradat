@@ -13,7 +13,7 @@ function openWord(rank: number) {
 }
 
 function setTags(tags: string[]) {
-  cy.location("pathname").then((path) => cy.request("PUT", `/api/words/${path.split("/").pop()}/tags`, { tags }));
+  cy.location("pathname").then((path) => cy.request("PUT", `/api/words/${path.split("/").pop()}`, { tags }));
 }
 
 function reopen() {
@@ -25,7 +25,7 @@ function reopen() {
 describe("the tags and details of a card", () => {
   afterEach(() => {
     tagged.splice(0).forEach((id) => {
-      cy.request("PUT", `/api/words/${id}/tags`, { tags: [] });
+      cy.request("PUT", `/api/words/${id}`, { tags: [] });
       cy.request("PUT", `/api/words/${id}`, {});
     });
   });

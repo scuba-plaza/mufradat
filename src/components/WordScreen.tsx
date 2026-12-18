@@ -69,7 +69,7 @@ export default function WordScreen({ initial, total, q }: { initial: Word; total
     return new Promise((resolve) =>
       later(async () => {
         try {
-          const next = (await put<{ note: Word }>(`/api/words/${note.id}/tags`, { tags: change(tags.current) })).note;
+          const next = (await put<{ note: Word }>(`/api/words/${note.id}`, { tags: change(tags.current) })).note;
           tags.current = next.tags;
           setWord(next);
           setTagProblem("");
